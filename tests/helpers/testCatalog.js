@@ -4,6 +4,14 @@ import { buildBossCatalog, buildEnemyCatalog, buildItemCatalog } from '../../src
 // na ordem da API (por nome). Os testes não dependem da API nem do banco.
 const ITEMS = [
   {
+    id: 'achocolatado',
+    name: 'Achocolatado',
+    rarity: 'incomum',
+    roomTypes: ['loja'],
+    price: 15,
+    effect: { trigger: 'golpe-acerta', attackSpeedBonus: 0.25, moveSpeedMultiplier: 1.2, bonusDurationMs: 2000 },
+  },
+  {
     id: 'batuta-do-maestro',
     name: 'Batuta do Maestro',
     rarity: 'incomum',
@@ -63,18 +71,18 @@ const ITEMS = [
     },
   },
   {
+    id: 'estalinhos',
+    name: 'Estalinhos',
+    rarity: 'comum',
+    roomTypes: ['tesouro'],
+    effect: { trigger: 'quarto-golpe', attackSpeedBonus: 0.4, pushRange: 60 },
+  },
+  {
     id: 'mucarela',
     name: 'Muçarela',
     rarity: 'incomum',
     roomTypes: ['tesouro'],
     effect: { trigger: 'golpe-acerta', stunDurationMs: 800, restunDelayMs: 2000, maxHealthBonus: 2 },
-  },
-  {
-    id: 'palitos-de-pao',
-    name: 'Palitos de Pão',
-    rarity: 'comum',
-    roomTypes: ['tesouro'],
-    effect: { trigger: 'quarto-golpe', attackSpeedBonus: 0.4, pushRange: 60 },
   },
   {
     id: 'parmesao-curado',
@@ -90,18 +98,10 @@ const ITEMS = [
     roomTypes: ['chefe'],
     effect: { trigger: 'golpe-acerta', pushDistance: 60, wallExtraDamage: 2 },
   },
-  {
-    id: 'tiramisu',
-    name: 'Tiramisu',
-    rarity: 'incomum',
-    roomTypes: ['loja'],
-    price: 15,
-    effect: { trigger: 'golpe-acerta', attackSpeedBonus: 0.25, moveSpeedMultiplier: 1.2, bonusDurationMs: 2000 },
-  },
 ]
 
 export const TEST_CATALOG = buildItemCatalog(ITEMS).items
-export const TREASURE_ITEMS = ['cafe-duplo', 'concha-longa', 'mucarela', 'palitos-de-pao', 'parmesao-curado']
+export const TREASURE_ITEMS = ['cafe-duplo', 'concha-longa', 'mucarela', 'estalinhos', 'parmesao-curado']
 
 // Inimigos no formato de GET /api/catalog, com os números do seed 0003_enemies.sql da API (na ordem da API:
 // andar mínimo e depois nome)

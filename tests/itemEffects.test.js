@@ -183,9 +183,9 @@ describe('Concha Longa', () => {
   })
 })
 
-describe('Palitos de Pão', () => {
+describe('Estalinhos', () => {
   test('o 4º golpe é mais rápido (attackSpeedBonus) e empurra os alvos a até pushRange', () => {
-    let run = runWithTarget(['palitos-de-pao'])
+    let run = runWithTarget(['estalinhos'])
     for (let i = 0; i < 3; i++) run = swing(run)
     const home = run.targets[0].y
     run = updateRun(run, { movement: { x: 0, y: 0 }, attackDirection: 'up' }, STEP)
@@ -197,7 +197,7 @@ describe('Palitos de Pão', () => {
   })
 
   test('os golpes 1 a 3 são normais, e o bônus some quando o 4º acaba', () => {
-    let run = runWithTarget(['palitos-de-pao'])
+    let run = runWithTarget(['estalinhos'])
     run = updateRun(run, { movement: { x: 0, y: 0 }, attackDirection: 'up' }, STEP)
     assert.equal(run.swing.fast, false)
     for (let i = 0; i < 4; i++) run = swing(run)
@@ -237,9 +237,9 @@ describe('Muçarela', () => {
   })
 })
 
-describe('Tiramisu', () => {
+describe('Achocolatado', () => {
   test('o golpe que acerta deixa o golpe attackSpeedBonus mais rápido por bonusDurationMs', () => {
-    let run = updateRun(runWithTarget(['tiramisu']), { movement: { x: 0, y: 0 }, attackDirection: 'up' }, STEP)
+    let run = updateRun(runWithTarget(['achocolatado']), { movement: { x: 0, y: 0 }, attackDirection: 'up' }, STEP)
     while (!run.swing.hitAny) run = updateRun(run, IDLE, STEP)
     assert.equal(run.effects.sugarMs, 2000)
     assert.ok(Math.abs(getRunStats(run).attackSpeed - 1.25) < 1e-9)
@@ -250,8 +250,8 @@ describe('Tiramisu', () => {
   })
 
   test('cada acerto renova os 2 s; golpe no vazio não liga', () => {
-    assert.equal(swing(runWithTarget(['tiramisu']), 'down').effects.sugarMs, 0, 'errou: nada')
-    let run = steps(swing(runWithTarget(['tiramisu'])), 1000 / STEP_MS)
+    assert.equal(swing(runWithTarget(['achocolatado']), 'down').effects.sugarMs, 0, 'errou: nada')
+    let run = steps(swing(runWithTarget(['achocolatado'])), 1000 / STEP_MS)
     assert.ok(run.effects.sugarMs > 0 && run.effects.sugarMs < 1000, `quase acabando: ${run.effects.sugarMs}`)
     run = updateRun(run, { movement: { x: 0, y: 0 }, attackDirection: 'up' }, STEP)
     while (!run.swing.hitAny) run = updateRun(run, IDLE, STEP)
@@ -436,8 +436,8 @@ describe('Elixir Elétrico', () => {
 })
 
 describe('bônus de velocidade do golpe de itens diferentes', () => {
-  test('somam (Tiramisu + Palitos + Dente com 3 cargas), com o teto do frenesi', () => {
-    const run = runWith(['tiramisu', 'palitos-de-pao', 'dente-de-tubarao'])
+  test('somam (Achocolatado + Estalinhos + Dente com 3 cargas), com o teto do frenesi', () => {
+    const run = runWith(['achocolatado', 'estalinhos', 'dente-de-tubarao'])
     run.effects = { ...createItemEffects(), sugarMs: 1000, frenzyStacks: 3, frenzyMs: 1000 }
     run.swing = { ...run.swing, fast: true }
     run.player = { ...run.player, attack: { direction: 'up', elapsed: 0 } }

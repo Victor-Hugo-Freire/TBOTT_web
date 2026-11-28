@@ -15,7 +15,7 @@ describe('buildItemCatalog (itens da API por id)', () => {
     const { items, missingSprite, missingInCatalog } = buildItemCatalog(ALL_IDS.map((id) => apiItem(id)))
     assert.equal(ALL_IDS.length, 12)
     assert.deepEqual(Object.keys(items), ALL_IDS)
-    assert.deepEqual(items.tiramisu, apiItem('tiramisu'))
+    assert.deepEqual(items.achocolatado, apiItem('achocolatado'))
     assert.deepEqual([missingSprite, missingInCatalog], [[], []])
   })
 
@@ -26,15 +26,15 @@ describe('buildItemCatalog (itens da API por id)', () => {
   })
 
   test('sprite sem item no catálogo também é anotado', () => {
-    const { items, missingInCatalog } = buildItemCatalog([apiItem('tiramisu')])
-    assert.deepEqual(Object.keys(items), ['tiramisu'])
+    const { items, missingInCatalog } = buildItemCatalog([apiItem('achocolatado')])
+    assert.deepEqual(Object.keys(items), ['achocolatado'])
     assert.equal(missingInCatalog.length, 11)
-    assert.ok(!missingInCatalog.includes('tiramisu'))
+    assert.ok(!missingInCatalog.includes('achocolatado'))
   })
 
   test('a ordem é a da API (por nome)', () => {
-    const { items } = buildItemCatalog([apiItem('tiramisu'), apiItem('batuta-do-maestro')])
-    assert.deepEqual(Object.keys(items), ['tiramisu', 'batuta-do-maestro'])
+    const { items } = buildItemCatalog([apiItem('achocolatado'), apiItem('batuta-do-maestro')])
+    assert.deepEqual(Object.keys(items), ['achocolatado', 'batuta-do-maestro'])
   })
 
   test('resposta estranha não quebra: lista vazia e entradas inválidas são ignoradas', () => {

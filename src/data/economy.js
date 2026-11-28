@@ -18,7 +18,7 @@ export const HEART_HEAL = 2
 // Adega: no chão, sempre um grupo de grãos e um garfo
 export const CELLAR_GRAINS = 3
 
-// Loja: preço, em grãos, do garfo e do coração (o item tem o preço do catálogo da API: o Tiramisu custa 15)
+// Loja: preço, em grãos, do garfo e do coração (o item tem o preço do catálogo da API: o Achocolatado custa 15)
 export const SHOP_PRICES = { garfo: 7, coracao: 5 }
 
 // Fliperama: a porta abre pagando grão; cada jogada no tambor custa grãos e gira por um tempo antes do prêmio

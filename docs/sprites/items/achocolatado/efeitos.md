@@ -1,4 +1,4 @@
-# Efeitos: Tiramisu
+# Efeitos: Achocolatado
 
 Tudo aqui é proposta para o Victor avaliar. Vida, dano, sorte, moeda, lentidão, empurrão e item coletável **ainda não existem** no jogo; o que depende deles está marcado.
 

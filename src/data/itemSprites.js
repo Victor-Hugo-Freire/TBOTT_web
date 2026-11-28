@@ -245,9 +245,9 @@ export const ITEM_SPRITES = {
       },
     },
   },
-  'palitos-de-pao': {
-    id: 'palitos-de-pao',
-    path: '/sprites/items/palitos-de-pao/palitos-de-pao.png',
+  estalinhos: {
+    id: 'estalinhos',
+    path: '/sprites/items/estalinhos/estalinhos.png',
     scale: 3,
     frameWidth: 100,
     frameHeight: 128,
@@ -258,11 +258,11 @@ export const ITEM_SPRITES = {
       pedestal: { row: 0, frames: 6, durations: [120, 120, 120, 120, 120, 120] },
       coleta: { row: 1, frames: 6, durations: [90, 90, 90, 160, 160, 120] },
     },
-    icon: '/sprites/items/palitos-de-pao/palitos-de-pao-icone.png',
+    icon: '/sprites/items/estalinhos/estalinhos-icone.png',
     variants: {
       estalo: {
-        id: 'palitos-de-pao-estalo',
-        path: '/sprites/items/palitos-de-pao/palitos-de-pao-estalo.png',
+        id: 'estalinhos-estalo',
+        path: '/sprites/items/estalinhos/estalinhos-estalo.png',
         scale: 3,
         frameWidth: 56,
         frameHeight: 44,
@@ -329,9 +329,9 @@ export const ITEM_SPRITES = {
       },
     },
   },
-  tiramisu: {
-    id: 'tiramisu',
-    path: '/sprites/items/tiramisu/tiramisu.png',
+  achocolatado: {
+    id: 'achocolatado',
+    path: '/sprites/items/achocolatado/achocolatado.png',
     scale: 3,
     frameWidth: 100,
     frameHeight: 128,
@@ -342,11 +342,11 @@ export const ITEM_SPRITES = {
       pedestal: { row: 0, frames: 6, durations: [120, 120, 120, 120, 120, 120] },
       coleta: { row: 1, frames: 6, durations: [90, 90, 90, 160, 160, 120] },
     },
-    icon: '/sprites/items/tiramisu/tiramisu-icone.png',
+    icon: '/sprites/items/achocolatado/achocolatado-icone.png',
     variants: {
       'po-de-cacau': {
-        id: 'tiramisu-po-de-cacau',
-        path: '/sprites/items/tiramisu/tiramisu-po-de-cacau.png',
+        id: 'achocolatado-po-de-cacau',
+        path: '/sprites/items/achocolatado/achocolatado-po-de-cacau.png',
         scale: 3,
         frameWidth: 48,
         frameHeight: 40,

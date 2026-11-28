@@ -1,9 +1,9 @@
 {
-  "id": "tiramisu",
-  "nome": "TIRAMISU",
+  "id": "estalinhos",
+  "nome": "ESTALINHOS",
   "grupo": "itens",
-  "sala": "Loja",
-  "raridade": "incomum",
+  "sala": "Sala do Tesouro",
+  "raridade": "comum",
   "frameWidth": 300,
   "frameHeight": 384,
   "framesPerRow": 6,
@@ -11,12 +11,12 @@
   "feetPadding": 30,
   "escalaGrade": 3,
   "camadas": {
-    "item": "tiramisu_sheet.png"
+    "item": "estalinhos_sheet.png"
   },
   "camadas1x": {
-    "item": "tiramisu_sheet@1x.png"
+    "item": "estalinhos_sheet@1x.png"
   },
-  "icone": "tiramisu.png",
+  "icone": "estalinhos.png",
   "vista": "o item e a camada da frente; o pedestal vem de itens/_comum/pedestal-<variante>.png (mesma celula e mesmos pes)",
   "animacoes": {
     "pedestal": {

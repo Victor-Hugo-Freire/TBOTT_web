@@ -1,9 +1,9 @@
 {
-  "id": "palitos-de-pao",
-  "nome": "PALITOS DE PAO",
+  "id": "achocolatado",
+  "nome": "ACHOCOLATADO",
   "grupo": "itens",
-  "sala": "Sala do Tesouro",
-  "raridade": "comum",
+  "sala": "Loja",
+  "raridade": "incomum",
   "frameWidth": 300,
   "frameHeight": 384,
   "framesPerRow": 6,
@@ -11,12 +11,12 @@
   "feetPadding": 30,
   "escalaGrade": 3,
   "camadas": {
-    "item": "palitos-de-pao_sheet.png"
+    "item": "achocolatado_sheet.png"
   },
   "camadas1x": {
-    "item": "palitos-de-pao_sheet@1x.png"
+    "item": "achocolatado_sheet@1x.png"
   },
-  "icone": "palitos-de-pao.png",
+  "icone": "achocolatado.png",
   "vista": "o item e a camada da frente; o pedestal vem de itens/_comum/pedestal-<variante>.png (mesma celula e mesmos pes)",
   "animacoes": {
     "pedestal": {

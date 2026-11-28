@@ -244,9 +244,9 @@ export function drawPlayerAuras(ctx, player, effects, timeMs) {
   if (effects.coffeeBoostMs > 0) {
     drawEffectFrame(ctx, 'cafe-duplo', 'vapor-de-cafe', getEffectFrame('cafe-duplo', 'vapor-de-cafe', timeMs, true), player.x, player.y - 20)
   }
-  // Tiramisu: pó de cacau caindo em volta dos pés enquanto o golpe está mais rápido
+  // Achocolatado: pó de cacau caindo em volta dos pés enquanto o golpe está mais rápido
   if (effects.sugarMs > 0) {
-    drawEffectFrame(ctx, 'tiramisu', 'po-de-cacau', getEffectFrame('tiramisu', 'po-de-cacau', timeMs, true), player.x, player.y - 25)
+    drawEffectFrame(ctx, 'achocolatado', 'po-de-cacau', getEffectFrame('achocolatado', 'po-de-cacau', timeMs, true), player.x, player.y - 25)
   }
 }
 

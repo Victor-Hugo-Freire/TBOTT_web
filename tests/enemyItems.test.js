@@ -60,9 +60,9 @@ describe('itens de vários alvos em inimigos', () => {
     assert.equal(byId(run, 'atras').health, behind.maxHealth - 3, 'a onda tira o dano do golpe (3)')
   })
 
-  test('Palitos de Pão: o 4º golpe empurra para longe quem está perto, mesmo fora do golpe', () => {
+  test('Estalinhos: o 4º golpe empurra para longe quem está perto, mesmo fora do golpe', () => {
     const behind = enemyAt('cannolo-carica', TUNG.x, TUNG.y + 60, 'atras') // a 60 u (pushRange), embaixo do Tung
-    let run = swings(runWith(['palitos-de-pao'], [behind]), 3, 'up')
+    let run = swings(runWith(['estalinhos'], [behind]), 3, 'up')
     assert.equal(byId(run, 'atras').y, behind.y)
     run = swing(run, 'up')
     assert.ok(byId(run, 'atras').y > behind.y + 40, `empurrado para baixo (y ${Math.round(byId(run, 'atras').y)})`)

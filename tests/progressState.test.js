@@ -253,8 +253,8 @@ describe('rede no progresso', () => {
 
 describe('itens e pedestais no progresso', () => {
   test('itens pegos: ids na ordem, sem repetição e sem lixo', () => {
-    const { items } = normalizeProgressPayload({ items: ['cafe-duplo', 'mucarela', 'cafe-duplo', 7, '', 'Com Espaço', 'x'.repeat(41), 'tiramisu'] })
-    assert.deepEqual(items, ['cafe-duplo', 'mucarela', 'tiramisu'])
+    const { items } = normalizeProgressPayload({ items: ['cafe-duplo', 'mucarela', 'cafe-duplo', 7, '', 'Com Espaço', 'x'.repeat(41), 'achocolatado'] })
+    assert.deepEqual(items, ['cafe-duplo', 'mucarela', 'achocolatado'])
   })
 
   test('save antigo (sem itens) ou valor inválido: nenhum item', () => {
@@ -284,6 +284,23 @@ describe('itens vistos no progresso (seenItems e offered)', () => {
   test('save que ainda tinha o branchOffered (itens do Pacto e do God): eles contam como vistos', () => {
     assert.deepEqual(normalizeProgressPayload({ branchOffered: ['caldo-da-mamae'] }).seenItems, ['caldo-da-mamae'])
     assert.deepEqual(normalizeProgressPayload({ seenItems: ['mucarela'], branchOffered: ['caldo-da-mamae'] }).seenItems, ['mucarela'], 'o campo novo vale mais')
+  })
+
+  test('save de antes da troca de nomes: Tiramisu e Palitos de Pão viram Achocolatado e Estalinhos, em todos os campos de itens', () => {
+    const saved = normalizeProgressPayload({
+      items: ['tiramisu', 'palitos-de-pao', 'mucarela'],
+      seenItems: ['palitos-de-pao', 'cafe-duplo'],
+      roomStates: { '4-2': { offered: ['tiramisu'], prize: 'palitos-de-pao' } },
+    })
+    assert.deepEqual(saved.items, ['achocolatado', 'estalinhos', 'mucarela'])
+    assert.deepEqual(saved.seenItems, ['estalinhos', 'cafe-duplo'])
+    assert.deepEqual(saved.roomStates['4-2'].offered, ['achocolatado'])
+    assert.equal(saved.roomStates['4-2'].prize, 'estalinhos')
+  })
+
+  test('o id antigo e o novo no mesmo save não repetem o item', () => {
+    assert.deepEqual(normalizeProgressPayload({ items: ['tiramisu', 'achocolatado'] }).items, ['achocolatado'])
+    assert.deepEqual(normalizeProgressPayload({ items: ['constructor', '__proto__x'] }).items, ['constructor'], 'nome de objeto não confunde a tabela')
   })
 
   test('createProgressSnapshot guarda os itens vistos', () => {

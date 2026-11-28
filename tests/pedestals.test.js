@@ -227,11 +227,11 @@ describe('itens das salas, sorteados quando o jogador as vê (offerRoomItems)', 
   test('Loja: vende um item só por Loja, tirado da lista do tipo; sem item na lista, o pedestal vende coração', () => {
     const run = { seed: 7, catalog: TEST_CATALOG, itemPools: buildItemPools(7, TEST_CATALOG), seenItems: [], items: [] }
     const shop = { id: '4-4', type: 'loja', layoutId: 'loja', offered: null }
-    assert.deepEqual(offerRoomItems(run, 1, shop), ['tiramisu'], 'a lista de vistos ganha o item da Loja')
-    assert.deepEqual(shop.offered, ['tiramisu'])
+    assert.deepEqual(offerRoomItems(run, 1, shop), ['achocolatado'], 'a lista de vistos ganha o item da Loja')
+    assert.deepEqual(shop.offered, ['achocolatado'])
     const nextShop = { id: '2-2', type: 'loja', layoutId: 'loja', offered: null }
-    offerRoomItems({ ...run, seenItems: ['tiramisu'] }, 2, nextShop)
-    assert.deepEqual(nextShop.offered, [], 'o Tiramisu já foi visto')
+    offerRoomItems({ ...run, seenItems: ['achocolatado'] }, 2, nextShop)
+    assert.deepEqual(nextShop.offered, [], 'o Achocolatado já foi visto')
   })
 })
 
@@ -246,7 +246,7 @@ describe('pedestais da sala (getRoomPedestals)', () => {
 
   test('salas sem pedestal de item: inicial, comum e Descanso', () => {
     for (const type of ['inicial', 'comum', 'descanso']) {
-      assert.deepEqual(getRoomPedestals(fakeRun({ id: '4-4' }, ['tiramisu']), { id: '4-4', type, layoutId: type === 'comum' ? 'comum-01' : type, cleared: true, emptied: [] }), [], type)
+      assert.deepEqual(getRoomPedestals(fakeRun({ id: '4-4' }, ['achocolatado']), { id: '4-4', type, layoutId: type === 'comum' ? 'comum-01' : type, cleared: true, emptied: [] }), [], type)
     }
   })
 
@@ -320,22 +320,22 @@ describe('Loja: o balcão vende garfo, o item da Loja e coração, por grãos', 
     assert.deepEqual([middle.consumable, middle.itemId], ['coracao', null])
   })
 
-  test('da esquerda para a direita: garfo (7), Tiramisu (preço do catálogo, 15) e coração (5), no pedestal da Loja (a plaquinha da arte só tem o grão)', () => {
+  test('da esquerda para a direita: garfo (7), Achocolatado (preço do catálogo, 15) e coração (5), no pedestal da Loja (a plaquinha da arte só tem o grão)', () => {
     const shop = fakeRoom('loja')
-    const pedestals = getRoomPedestals(fakeRun(shop, ['tiramisu']), shop)
+    const pedestals = getRoomPedestals(fakeRun(shop, ['achocolatado']), shop)
     assert.deepEqual(
       pedestals.map((pedestal) => [pedestal.id, pedestal.consumable, pedestal.itemId, pedestal.price, pedestal.variant]),
       [
         ['4-3', 'garfo', null, SHOP_PRICES.garfo, 'loja'],
-        ['6-3', null, 'tiramisu', TEST_CATALOG.tiramisu.price, 'loja'],
+        ['6-3', null, 'achocolatado', TEST_CATALOG.achocolatado.price, 'loja'],
         ['8-3', 'coracao', null, SHOP_PRICES.coracao, 'loja'],
       ],
     )
   })
 
-  test('com o Tiramisu já pego, o pedestal do meio vende um coração', () => {
+  test('com o Achocolatado já pego, o pedestal do meio vende um coração', () => {
     const shop = fakeRoom('loja')
-    const middle = getRoomPedestals(fakeRun(shop, ['tiramisu'], { items: ['tiramisu'] }), shop)[1]
+    const middle = getRoomPedestals(fakeRun(shop, ['achocolatado'], { items: ['achocolatado'] }), shop)[1]
     assert.deepEqual([middle.consumable, middle.itemId, middle.price], ['coracao', null, SHOP_PRICES.coracao])
   })
 
@@ -394,14 +394,16 @@ describe('Fliperama: o pedestal à frente do tambor', () => {
 })
 
 // Itens (por 'andar:sala') das salas de Tesouro, Chefe e Palco da seed 12345 quando o jogador passa por todas, na ordem.
-// É a fotografia de antes do sorteio pelo item visto (e antes das regras do Elixir e do Pacto/God): quem visita todas as
-// salas na ordem recebe os mesmos itens de sempre, então as seeds antigas não mudam.
+// Fotografia tirada em 2026-11-28, depois de o Tiramisu virar o Achocolatado e os Palitos de Pão virarem os Estalinhos: a API
+// ordena os itens por nome, então os ids novos mudam o lugar deles no catálogo e a lista embaralhada do Tesouro (só ela mudou;
+// o Chefe e o Palco ficaram iguais). Antes da troca, '1:6-4' tinha Café Duplo e Muçarela e '2:2-3' tinha os Palitos de Pão.
+// Se o sorteio dos itens mudar de novo, esta lista muda e o teste avisa.
 const SEED_12345_ITEM_ROOMS = {
   '1:4-0': ['rolo-de-bronze'],
-  '1:6-4': ['cafe-duplo', 'mucarela'],
+  '1:6-4': ['cafe-duplo', 'estalinhos'],
   '2:3-4': ['batuta-do-maestro'],
   '2:2-1': [],
-  '2:2-3': ['palitos-de-pao'],
+  '2:2-3': ['mucarela'],
   '3:6-3': [],
   '3:6-0': [],
   '3:7-1': ['concha-longa', 'parmesao-curado'],

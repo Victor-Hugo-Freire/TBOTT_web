@@ -1524,7 +1524,8 @@ describe('pedestais: coleta, banner e custo do Pacto', () => {
 
   test('tecla I também mostra o banner, e o item dado não aparece mais no pedestal da sala dele', () => {
     let run = runInRoom(1, 'chefe')
-    for (let i = 0; i < 11; i++) run = giveNextItem(run) // na ordem do catálogo, o Rolo é o 11º
+    const position = Object.keys(TEST_CATALOG).indexOf('rolo-de-bronze') + 1 // a API ordena por nome: o Rolo é o 12º
+    for (let i = 0; i < position; i++) run = giveNextItem(run)
     assert.ok(run.items.includes('rolo-de-bronze'))
     assert.equal(run.banner.subtitle, ITEM_BANNERS['rolo-de-bronze'])
     assert.deepEqual(getRoomPedestals(run, getCurrentRoom(run)), [])

@@ -1,11 +1,12 @@
-# Tiramisu
-- id: tiramisu
+# Achocolatado
+- id: achocolatado
+- nome anterior: Tiramisu (id `tiramisu`). Trocado em 2026-11-28: só o nome, o id e a aparência mudam; o efeito e o preço são os mesmos.
 - sala: Loja  (a loja vende itens por grãos de café, a moeda do jogo) (sala proposta na issue #18, ainda não confirmada pelo Victor)
 - raridade: incomum
 - como se obtém: Comprado na Loja por 15 grãos de café (decisão do Victor, 2026-11-21).
-- frase do banner: ME LEVANTA!
-- aparência: Fatia de tiramisu em camadas, com cacau e um grão de café em cima.
-- humor/ideia: "Tiramisu" quer dizer "me puxa para cima": cada grão de café dá um gás.
+- frase do banner: ENERGIA DE RECREIO
+- aparência: Caixinha de achocolatado marrom com uma faixa de leite e um canudo vermelho.
+- humor/ideia: Achocolatado: açúcar e cacau, e o Tung vira o mais rápido do recreio.
 - efeito visual: `po-de-cacau` (sprites/po-de-cacau_sheet.png)
 - estado da arte: ícone, pedestal (6 quadros), coleta (6 quadros), banner e efeito visual: feitos
 

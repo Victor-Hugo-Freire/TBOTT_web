@@ -1,11 +1,12 @@
-# Palitos de Pão
-- id: palitos-de-pao
+# Estalinhos
+- id: estalinhos
+- nome anterior: Palitos de Pão (id `palitos-de-pao`). Trocado em 2026-11-28: só o nome, o id e a aparência mudam; o efeito e o preço são os mesmos.
 - sala: Sala do Tesouro  (sala do tesouro: um item de graça no pedestal comum) (sala proposta na issue #18, ainda não confirmada pelo Victor)
 - raridade: comum
 - como se obtém: De graça, na Sala do Tesouro.
-- frase do banner: LEVE, SECO E RAPIDO
-- aparência: Três palitos de pão dourados amarrados com uma fita vermelha.
-- humor/ideia: Palito de pão: leve, seco e estala.
+- frase do banner: ESTALA E EMPURRA
+- aparência: Saquinho de papel pardo com um estouro estampado e bolinhas de estalinho soltas na frente.
+- humor/ideia: Estalinho: pequeno, barulhento e some no chão.
 - efeito visual: `estalo` (sprites/estalo_sheet.png)
 - estado da arte: ícone, pedestal (6 quadros), coleta (6 quadros), banner e efeito visual: feitos
 

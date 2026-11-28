@@ -1,4 +1,4 @@
-# Status: Palitos de Pão
+# Status: Estalinhos
 
 So mudancas de atributo (propostas). Os efeitos estao em efeitos.md.
 

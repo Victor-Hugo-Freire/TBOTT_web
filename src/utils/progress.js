@@ -95,7 +95,7 @@ function normalizeRoomStates(value) {
     const drops = normalizeDrops(state.drops)
     const rewards = normalizeCount(state.rewards, MAX_COUNT)
     const plays = normalizeCount(state.plays, MAX_COUNT)
-    const prize = typeof state.prize === 'string' && ITEM_ID.test(state.prize) ? state.prize : null
+    const prize = typeof state.prize === 'string' && ITEM_ID.test(state.prize) ? getCurrentItemId(state.prize) : null
     const offered = Array.isArray(state.offered) ? normalizeItems(state.offered) : null
     const changed = removed.length > 0 || hits > 0 || unlocked || slept || emptied.length > 0
     if (changed || drops !== null || rewards > 0 || plays > 0 || prize !== null || offered !== null) {
@@ -105,13 +105,26 @@ function normalizeRoomStates(value) {
   return states
 }
 
+// Itens que mudaram de id (2026-11-28: o Tiramisu virou o Achocolatado e os Palitos de Pão viraram os Estalinhos).
+// Um save de antes da troca continua valendo, com o id novo.
+const RENAMED_ITEMS = new Map([
+  ['tiramisu', 'achocolatado'],
+  ['palitos-de-pao', 'estalinhos'],
+])
+
+function getCurrentItemId(id) {
+  return RENAMED_ITEMS.get(id) ?? id
+}
+
 // Itens pegos, na ordem: lista de ids sem repetição. Save antigo, sem o campo, começa sem itens.
 // Id que não está no catálogo (item que saiu do banco) continua na lista, mas não faz nada.
 function normalizeItems(value) {
   if (!Array.isArray(value)) return []
   const items = []
-  for (const id of value) {
-    if (typeof id === 'string' && ITEM_ID.test(id) && !items.includes(id)) items.push(id)
+  for (const savedId of value) {
+    if (typeof savedId !== 'string' || !ITEM_ID.test(savedId)) continue
+    const id = getCurrentItemId(savedId)
+    if (!items.includes(id)) items.push(id)
   }
   return items.slice(0, MAX_ITEMS)
 }

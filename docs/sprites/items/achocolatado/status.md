@@ -1,4 +1,4 @@
-# Status: Tiramisu
+# Status: Achocolatado
 
 So mudancas de atributo (propostas). Os efeitos estao em efeitos.md.
 

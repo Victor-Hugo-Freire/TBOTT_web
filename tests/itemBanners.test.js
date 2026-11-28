@@ -17,7 +17,7 @@ describe('frases do banner dos itens', () => {
 describe('nome do item na faixa (fonte em pixel do jogo)', () => {
   test('sem os acentos, todo nome do catálogo só usa letras que a fonte tem', () => {
     const names = ['Batuta do Maestro', 'Café Duplo', 'Caldo da Mamãe', 'Chifre da Sorte', 'Concha Longa', 'Dente de Tubarão']
-    names.push('Elixir Elétrico', 'Muçarela', 'Palitos de Pão', 'Parmesão Curado', 'Rolo de Bronze', 'Tiramisu')
+    names.push('Elixir Elétrico', 'Muçarela', 'Estalinhos', 'Parmesão Curado', 'Rolo de Bronze', 'Achocolatado')
     for (const name of names) {
       for (const char of removeAccents(name)) assert.ok(char.toUpperCase() in SMALL_FONT.glyphs, `${name}: "${char}"`)
     }
@@ -35,6 +35,6 @@ describe('removeAccents (a fonte não tem acentos)', () => {
 
   test('maiúsculas acentuadas também, e o resto do texto não muda', () => {
     assert.equal(removeAccents('ÁGUA, PÃO!'), 'aGUA, PaO!')
-    assert.equal(removeAccents('Tiramisu 4'), 'Tiramisu 4')
+    assert.equal(removeAccents('Achocolatado 4'), 'Achocolatado 4')
   })
 })

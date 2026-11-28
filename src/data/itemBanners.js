@@ -3,6 +3,7 @@
 // com minúsculas e acentos: a frase é desenhada na fonte das descrições (Pixelify Sans), que tem os dois.
 // O nome do item vem do catálogo e usa a fonte em pixel do jogo (só maiúsculas, sem acento).
 export const ITEM_BANNERS = {
+  achocolatado: 'Energia de recreio',
   'batuta-do-maestro': 'Rege o golpe no compasso',
   'cafe-duplo': 'Dois cafés, zero sono',
   'caldo-da-mamae': 'A mamãe cura qualquer coisa',
@@ -10,9 +11,8 @@ export const ITEM_BANNERS = {
   'concha-longa': 'Cabo longo, golpe longo',
   'dente-de-tubarao': 'O Tralalero cobra caro',
   'elixir-eletrico': 'Um gole e o Tung vira raio',
+  estalinhos: 'Estala e empurra',
   mucarela: 'Estica e não solta',
-  'palitos-de-pao': 'Leve, seco e rápido',
   'parmesao-curado': 'Quanto mais velho, mais forte',
   'rolo-de-bronze': 'Achata até chefe de fase',
-  tiramisu: 'Me levanta!',
 }

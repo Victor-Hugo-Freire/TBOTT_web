@@ -473,7 +473,7 @@ describe('Nonna Lasagnona', () => {
     assert.equal(nonna.layerVariant, 'camadas2')
   })
 
-  test('o chefe não é empurrado (Rolo de Bronze, Palitos de Pão): empurrado ele pararia de agir', () => {
+  test('o chefe não é empurrado (Rolo de Bronze, Estalinhos): empurrado ele pararia de agir', () => {
     const nonna = spawn('nonna-lasagnona')
     assert.equal(pushTarget(nonna, 1, 0, 100), nonna)
   })

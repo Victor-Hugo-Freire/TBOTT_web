@@ -30,10 +30,10 @@ const DIRECTION_VECTORS = { up: { x: 0, y: -1 }, down: { x: 0, y: 1 }, left: { x
 export function createItemEffects(floorHealsUsed = 0) {
   return {
     coffeeBoostMs: 0, // Café Duplo: corrida depois do dano
-    sugarMs: 0, // Tiramisu: golpe rápido depois de um golpe que acertou
+    sugarMs: 0, // Achocolatado: golpe rápido depois de um golpe que acertou
     frenzyStacks: 0, // Dente de Tubarão: cargas do frenesi
     frenzyMs: 0, // Dente de Tubarão: tempo que falta do frenesi (renova a cada abate)
-    swingCount: 0, // Palitos de Pão: golpes dados (o 4º, o 8º... são rápidos)
+    swingCount: 0, // Estalinhos: golpes dados (o 4º, o 8º... são rápidos)
     rhythmCombo: 0, // Batuta do Maestro: golpes seguidos no ritmo
     sinceSwingEndMs: Infinity, // Batuta do Maestro: tempo desde que o golpe anterior acabou
     hitStreak: 0, // Elixir Elétrico: golpes seguidos que acertaram
@@ -78,14 +78,14 @@ export function getItemBonuses(run) {
   const coffee = getEffect(run, 'cafe-duplo')
   if (coffee?.speedMultiplier) bonuses.push({ stat: 'moveSpeed', multiply: coffee.speedMultiplier })
   if (coffee?.boostSpeedMultiplier && effects.coffeeBoostMs > 0) bonuses.push({ stat: 'moveSpeed', multiply: coffee.boostSpeedMultiplier })
-  // Tiramisu: depois de um golpe que acertou, golpe e passo mais rápidos (o açúcar)
-  const sugar = getEffect(run, 'tiramisu')
+  // Achocolatado: depois de um golpe que acertou, golpe e passo mais rápidos (o açúcar)
+  const sugar = getEffect(run, 'achocolatado')
   if (sugar && effects.sugarMs > 0) {
     if (sugar.attackSpeedBonus) bonuses.push({ stat: 'attackSpeed', add: sugar.attackSpeedBonus })
     if (sugar.moveSpeedMultiplier) bonuses.push({ stat: 'moveSpeed', multiply: sugar.moveSpeedMultiplier })
   }
-  // Palitos de Pão: o 4º golpe é mais rápido (só enquanto ele acontece)
-  const sticks = getEffect(run, 'palitos-de-pao')
+  // Estalinhos: o 4º golpe é mais rápido (só enquanto ele acontece)
+  const sticks = getEffect(run, 'estalinhos')
   if (sticks?.attackSpeedBonus && run.swing.fast && run.player.attack) {
     bonuses.push({ stat: 'attackSpeed', add: sticks.attackSpeedBonus })
   }
@@ -212,11 +212,11 @@ export function startSwing(run, freshPress, stats) {
   const flashes = [...run.flashes]
   const { player } = run
 
-  // Palitos de Pão: o 4º golpe sai mais rápido e solta um estalo que empurra quem está perto
-  const sticks = getEffect(run, 'palitos-de-pao')
+  // Estalinhos: o 4º golpe sai mais rápido e solta um estalo que empurra quem está perto
+  const sticks = getEffect(run, 'estalinhos')
   if (sticks && effects.swingCount % 4 === 0) {
     swing.fast = true
-    flashes.push(createFlash('palitos-de-pao', 'estalo', player.x, player.y - 50))
+    flashes.push(createFlash('estalinhos', 'estalo', player.x, player.y - 50))
     if (sticks.pushRange) {
       for (const index of findTargetsNear(targets, player.x, player.y, sticks.pushRange)) {
         const target = targets[index]
@@ -360,9 +360,9 @@ export function hitWithSwing(run, hitbox, direction, stats, solids = []) {
     }
   }
 
-  // Tiramisu: acertou, o golpe fica mais rápido por bonusDurationMs (cada acerto renova o tempo)
+  // Achocolatado: acertou, o golpe fica mais rápido por bonusDurationMs (cada acerto renova o tempo)
   let effects = run.effects
-  const sugar = getEffect(run, 'tiramisu')
+  const sugar = getEffect(run, 'achocolatado')
   if (sugar?.bonusDurationMs) effects = { ...effects, sugarMs: sugar.bonusDurationMs }
 
   return { ...run, targets, flashes, puddles, swing, effects }

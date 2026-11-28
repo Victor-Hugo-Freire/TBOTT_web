@@ -48,7 +48,7 @@ São cópias exatas dos JSONs da arte (md5 igual), então guardam os nomes e as 
 
 - as medidas estão em pixels da folha grande (3×); divida por 3 para a `@1x`;
 - `camadas` e `arquivo` citam os nomes de lá: `pernas.png` → `<id>-pernas.png`, `tronco.png` → `<id>-tronco.png`, `<id>_sheet.png` → `<id>.png`, `<efeito>_sheet.png` → `<item>-<efeito>.png`;
-- o `id` das folhas de efeito dos itens é só o do efeito (`po-de-cacau`); nos dados ele vira `tiramisu-po-de-cacau`.
+- o `id` das folhas de efeito dos itens é só o do efeito (`po-de-cacau`); nos dados ele vira `achocolatado-po-de-cacau`.
 
 O jogo deve ler os arquivos de `src/data/`, não esses JSONs.
 
