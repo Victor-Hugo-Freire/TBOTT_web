@@ -55,7 +55,7 @@ import { ITEM_SPRITES } from '../../data/itemSprites.js'
 import { getMenuNavigationAction } from '../../utils/menuKeyboard.js'
 import { canPauseRun } from '../../utils/pause.js'
 import { getGameMusicContext, isSameGameMusicContext, notifyGameMusic } from '../../audio/music/contextoDoJogo.js'
-import { useAudio } from '../../context/useAudio.js'
+import { useSoundEffects } from '../../context/useSoundEffects.js'
 import { captureRoomAudioState, getRoomInteractionSounds } from '../../audio/AudioEffects/rooms/roomInteractionEffects.js'
 import { captureMobAudioState, getMobInteractionSounds } from '../../audio/AudioEffects/mobs/mobInteractionEffects.js'
 import { captureCharacterAudioState, getCharacterInteractionSounds } from '../../audio/AudioEffects/Characters/characterInteractionEffects.js'
@@ -143,7 +143,7 @@ function getEndingMessage(ending) {
 // enquanto o personagem anda. O estado do React só guarda o andar (para o leitor de tela)
 // e o aviso de fim da run.
 export default function SalaInicial() {
-  const { playEffect } = useAudio()
+  const soundEffects = useSoundEffects()
   const navigate = useNavigate()
   const location = useLocation()
   const roomRef = useRef(null)
@@ -674,17 +674,18 @@ export default function SalaInicial() {
             { movement: getRoomMovement(pressedKeys), attackDirection: getAttackDirection(pressedKeys) },
             stepMs / 1000,
           )
-          for (const effect of getRoomInteractionSounds(previousAudioState, captureRoomAudioState(run))) {
-            playEffect(effect)
+          // A comparação de estado ainda emite os nomes antigos (AudioEffects/): o catálogo traduz cada um para o id
+          for (const legacyName of getRoomInteractionSounds(previousAudioState, captureRoomAudioState(run))) {
+            soundEffects.playLegacy(legacyName)
           }
-          for (const effect of getMobInteractionSounds(previousMobAudioState, captureMobAudioState(run))) {
-            playEffect(effect)
+          for (const legacyName of getMobInteractionSounds(previousMobAudioState, captureMobAudioState(run))) {
+            soundEffects.playLegacy(legacyName)
           }
-          for (const effect of getCharacterInteractionSounds(previousCharacterAudioState, captureCharacterAudioState(run))) {
-            playEffect(effect)
+          for (const legacyName of getCharacterInteractionSounds(previousCharacterAudioState, captureCharacterAudioState(run))) {
+            soundEffects.playLegacy(legacyName)
           }
-          for (const effect of getBossInteractionSounds(previousBossAudioState, captureBossAudioState(run))) {
-            playEffect(effect)
+          for (const legacyName of getBossInteractionSounds(previousBossAudioState, captureBossAudioState(run))) {
+            soundEffects.playLegacy(legacyName)
           }
         }
 
@@ -891,7 +892,7 @@ export default function SalaInicial() {
       isCancelled = true
       void saveProgress() // ao sair da sala (depois do fim da run, não salva)
     }
-  }, [navigate, playEffect, selectedCharacter.id])
+  }, [navigate, soundEffects, selectedCharacter.id])
 
   const characterName = selectedCharacter.name || 'Tung Tung Sahur'
 

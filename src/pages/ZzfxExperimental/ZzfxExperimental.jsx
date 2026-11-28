@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useAudio } from '../../context/useAudio.js'
-import { createZzfxAudioSource } from '../../audio/zzfxExperimental.js'
-import { createZzfxmAudioSource } from '../../audio/zzfxmExperimental.js'
+import { createZzfxAudioSource } from '../../audio/zzfxGenerator.js'
+import { createZzfxmAudioSource } from '../../audio/zzfxmGenerator.js'
 import {
   ZZFX_EXPERIMENTAL_PRESETS,
   ZZFXM_EXPERIMENTAL_SONG,

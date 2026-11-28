@@ -1,8 +1,19 @@
-// ZzFX-compatible pure sample generator used by the isolated TBOTT experiment.
-// Adapted from ZzFX 1.4.0: MIT, Copyright (c) 2019 Frank Force.
-// This module intentionally never creates or starts an AudioContext.
+// Gerador de amostras ZzFX sem AudioContext: porta linha a linha do buildSamples do ZzFX 1.4.0.
+// ZzFX 1.4.0: MIT, Copyright (c) 2019 Frank Force.
+// Este módulo nunca cria nem inicia um AudioContext (o pacote zzfx cria um ao ser carregado).
+//
+// O resultado é idêntico, amostra por amostra, ao do pacote: tests/zzfxMatchesLibrary.test.js compara os dois
+// (recursos um a um, sorteios de parâmetros e todos os instrumentos da trilha). Assim, o que se desenha no
+// designer do ZzFX soa igual no jogo. A única diferença é de propósito: com volume 0 o pacote divide o eco por
+// zero e devolve NaN; aqui sai silêncio.
+//
+// Gera sempre a 44,1 kHz. Quem cria um AudioBuffer com estas amostras precisa declará-lo a 44,1 kHz
+// (ZZFX_SAMPLE_RATE_HZ), mesmo que o contexto de áudio rode a 48 kHz: o navegador converte na reprodução.
 
-export const ZZFX_EXPERIMENTAL_SAMPLE_RATE = 44100
+export const ZZFX_SAMPLE_RATE_HZ = 44100
+
+// Amostras mínimas de ataque, para o som não começar com um estalo quando o ataque é 0
+const MINIMUM_ATTACK_SAMPLES = 9
 
 export function generateZzfxSamples(parameters = []) {
   let [
@@ -29,7 +40,7 @@ export function generateZzfxSamples(parameters = []) {
     filter = 0,
   ] = parameters
 
-  const sampleRate = ZZFX_EXPERIMENTAL_SAMPLE_RATE
+  const sampleRate = ZZFX_SAMPLE_RATE_HZ
   const pi2 = Math.PI * 2
   const abs = Math.abs
   const sign = (value) => value < 0 ? -1 : 1
@@ -57,7 +68,7 @@ export function generateZzfxSamples(parameters = []) {
   let y2 = 0
   let y1 = 0
 
-  attack = attack * sampleRate || 9
+  attack = attack * sampleRate || MINIMUM_ATTACK_SAMPLES
   decay *= sampleRate
   sustain *= sampleRate
   release *= sampleRate
@@ -99,8 +110,9 @@ export function generateZzfxSamples(parameters = []) {
                 ? (length - i - delay) / release * sustainVolume
                 : 0)
 
+      // O eco usa a amostra já multiplicada pelo volume, por isso divide por ele (samples[i] = s * volume, no fim do laço)
       s = delay
-        ? s / 2 + (delay > i ? 0 : (i < length - delay ? 1 : (length - i) / delay) * samples[i - delay | 0] / 2)
+        ? s / 2 + (delay > i || volume === 0 ? 0 : (i < length - delay ? 1 : (length - i) / delay) * samples[i - delay | 0] / 2 / volume)
         : s
 
       if (filter) {
@@ -120,6 +132,7 @@ export function generateZzfxSamples(parameters = []) {
     if (repeatTime && !(++repeat % repeatTime)) {
       frequency = startFrequency
       slide = startSlide
+      jump ||= 1 // a repetição recomeça também o salto de altura
     }
 
     samples[i] = s * volume
@@ -138,7 +151,8 @@ export function createZzfxAudioSource(context, parameters) {
     throw new Error('O ZzFX não produziu samples válidos.')
   }
 
-  const buffer = context.createBuffer(1, samples.length, context.sampleRate || ZZFX_EXPERIMENTAL_SAMPLE_RATE)
+  // A taxa do buffer é a das amostras, e não a do contexto: no contexto de 48 kHz o som sairia 1,47 semitom mais agudo
+  const buffer = context.createBuffer(1, samples.length, ZZFX_SAMPLE_RATE_HZ)
   buffer.getChannelData(0).set(samples)
   const source = context.createBufferSource()
   source.buffer = buffer
