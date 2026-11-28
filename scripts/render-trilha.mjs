@@ -14,8 +14,8 @@
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { generateZzfxMusicSamples } from '../src/audio/zzfxmExperimental.js'
-import { generateZzfxSamples, ZZFX_EXPERIMENTAL_SAMPLE_RATE } from '../src/audio/zzfxExperimental.js'
+import { generateZzfxMusicSamples } from '../src/audio/zzfxmGenerator.js'
+import { generateZzfxSamples, ZZFX_SAMPLE_RATE_HZ } from '../src/audio/zzfxGenerator.js'
 import { CADEIA_DO_MASTER, prepararFaixa } from '../src/audio/masterizacao.js'
 import { INSTRUMENTOS, midiParaFrequencia } from '../src/audio/music/instrumentos.js'
 import { FAIXAS as REGISTRO, FAIXAS_COMPOSTAS, ganhoDoNivel } from '../src/audio/music/faixas.js'
@@ -26,7 +26,7 @@ import { VILA_ESPERA_SONG as VILA_ESPERA_ANTIGA_SONG, VILA_ESPERA_INSTRUMENTS as
 import { ENTRADA_DO_CORPO } from '../src/audio/fonteComIntro.js'
 import { aplicarCadeiaDoMaster, bandasDeEnergia, distribuicaoEspectral, energiaAcimaDe, energiaPonderada, inarmonicidade, maiorSaltoPerto, medirFaixa, mono, niveisPorTrecho, salvarWav, volumePercebido } from './trilha/analise.mjs'
 
-const SAMPLE_RATE = ZZFX_EXPERIMENTAL_SAMPLE_RATE
+const SAMPLE_RATE = ZZFX_SAMPLE_RATE_HZ
 const PASTA = join(fileURLToPath(new URL('..', import.meta.url)), 'tmp', 'trilha')
 
 // O `randomness` do ZzFX usa Math.random: com semente, dois renders saem iguais

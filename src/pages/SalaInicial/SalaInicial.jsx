@@ -55,6 +55,11 @@ import { ITEM_SPRITES } from '../../data/itemSprites.js'
 import { getMenuNavigationAction } from '../../utils/menuKeyboard.js'
 import { canPauseRun } from '../../utils/pause.js'
 import { getGameMusicContext, isSameGameMusicContext, notifyGameMusic } from '../../audio/music/contextoDoJogo.js'
+import { useSoundEffects } from '../../context/useSoundEffects.js'
+import { captureRoomAudioState, getRoomInteractionSounds } from '../../audio/AudioEffects/rooms/roomInteractionEffects.js'
+import { captureMobAudioState, getMobInteractionSounds } from '../../audio/AudioEffects/mobs/mobInteractionEffects.js'
+import { captureCharacterAudioState, getCharacterInteractionSounds } from '../../audio/AudioEffects/Characters/characterInteractionEffects.js'
+import { captureBossAudioState, getBossInteractionSounds } from '../../audio/AudioEffects/Boses/bossInteractionEffects.js'
 
 function normalizePauseItemIcon(image) {
   if (!image?.complete || image.dataset.normalized === 'true') return
@@ -138,6 +143,7 @@ function getEndingMessage(ending) {
 // enquanto o personagem anda. O estado do React só guarda o andar (para o leitor de tela)
 // e o aviso de fim da run.
 export default function SalaInicial() {
+  const soundEffects = useSoundEffects()
   const navigate = useNavigate()
   const location = useLocation()
   const roomRef = useRef(null)
@@ -659,11 +665,28 @@ export default function SalaInicial() {
           enterMs += stepMs
           // O contador para com a pausa visual, a janela sem foco, a morte e o fim da run
           if (!run.finished && !run.death) elapsedMs += deltaMs
+          const previousAudioState = captureRoomAudioState(run)
+          const previousMobAudioState = captureMobAudioState(run)
+          const previousCharacterAudioState = captureCharacterAudioState(run)
+          const previousBossAudioState = captureBossAudioState(run)
           run = updateRun(
             run,
             { movement: getRoomMovement(pressedKeys), attackDirection: getAttackDirection(pressedKeys) },
             stepMs / 1000,
           )
+          // A comparação de estado ainda emite os nomes antigos (AudioEffects/): o catálogo traduz cada um para o id
+          for (const legacyName of getRoomInteractionSounds(previousAudioState, captureRoomAudioState(run))) {
+            soundEffects.playLegacy(legacyName)
+          }
+          for (const legacyName of getMobInteractionSounds(previousMobAudioState, captureMobAudioState(run))) {
+            soundEffects.playLegacy(legacyName)
+          }
+          for (const legacyName of getCharacterInteractionSounds(previousCharacterAudioState, captureCharacterAudioState(run))) {
+            soundEffects.playLegacy(legacyName)
+          }
+          for (const legacyName of getBossInteractionSounds(previousBossAudioState, captureBossAudioState(run))) {
+            soundEffects.playLegacy(legacyName)
+          }
         }
 
         // Segurar R escurece a tela e, ao completar, recomeça a run (não vale na morte nem depois do fim)
@@ -869,7 +892,7 @@ export default function SalaInicial() {
       isCancelled = true
       void saveProgress() // ao sair da sala (depois do fim da run, não salva)
     }
-  }, [navigate, selectedCharacter.id])
+  }, [navigate, soundEffects, selectedCharacter.id])
 
   const characterName = selectedCharacter.name || 'Tung Tung Sahur'
 

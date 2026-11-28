@@ -2,7 +2,7 @@
 // ZzFXM: MIT, Copyright (c) 2020 Keith Clark.
 // Original format: https://github.com/keithclark/ZzFXM
 
-import { generateZzfxSamples, ZZFX_EXPERIMENTAL_SAMPLE_RATE } from './zzfxExperimental.js'
+import { generateZzfxSamples, ZZFX_SAMPLE_RATE_HZ } from './zzfxGenerator.js'
 
 // Opções (extensões do TBOTT; sem elas o resultado é o do ZzFXM original):
 // - loop: a cauda das notas que passa do fim do áudio é somada no começo, como
@@ -11,7 +11,7 @@ import { generateZzfxSamples, ZZFX_EXPERIMENTAL_SAMPLE_RATE } from './zzfxExperi
 //   nos dois canais juntos, para não desequilibrar o estéreo).
 // - cauda: sem loop, o áudio ganha depois do fim o espaço da nota mais longa, para as últimas
 //   notas soarem inteiras (a introdução de uma faixa, que toca uma vez só antes do loop).
-export function generateZzfxMusicSamples(song, sampleRate = ZZFX_EXPERIMENTAL_SAMPLE_RATE, { loop = false, normalize = true, cauda = false } = {}) {
+export function generateZzfxMusicSamples(song, sampleRate = ZZFX_SAMPLE_RATE_HZ, { loop = false, normalize = true, cauda = false } = {}) {
   if (!Array.isArray(song) || song.length < 3) {
     throw new TypeError('A música ZzFXM precisa dos instrumentos, padrões e sequência.')
   }
@@ -105,12 +105,13 @@ export function createZzfxmAudioSource(context, song) {
     throw new TypeError('Um AudioContext compatível é obrigatório.')
   }
 
-  const channels = generateZzfxMusicSamples(song, context.sampleRate || ZZFX_EXPERIMENTAL_SAMPLE_RATE)
+  // As notas são sempre geradas a 44,1 kHz (generateZzfxSamples): a música e o buffer usam essa taxa, e não a do contexto
+  const channels = generateZzfxMusicSamples(song, ZZFX_SAMPLE_RATE_HZ)
   if (channels.some((channel) => !(channel instanceof Float32Array) || channel.length === 0)) {
     throw new Error('O ZzFXM não produziu canais válidos.')
   }
 
-  const buffer = context.createBuffer(2, channels[0].length, context.sampleRate || ZZFX_EXPERIMENTAL_SAMPLE_RATE)
+  const buffer = context.createBuffer(2, channels[0].length, ZZFX_SAMPLE_RATE_HZ)
   buffer.getChannelData(0).set(channels[0])
   buffer.getChannelData(1).set(channels[1])
   const source = context.createBufferSource()

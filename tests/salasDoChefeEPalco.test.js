@@ -18,7 +18,7 @@ import {
 import { getBossTrack, getTrackForContext } from '../src/audio/music/trackSelection.js'
 import { getGameMusicContext } from '../src/audio/music/contextoDoJogo.js'
 import { criarMesaDoJogo, decidirMusica, FADES, faixasParaPreparar } from '../src/audio/music/mesaDoJogo.js'
-import { generateZzfxMusicSamples } from '../src/audio/zzfxmExperimental.js'
+import { generateZzfxMusicSamples } from '../src/audio/zzfxmGenerator.js'
 import { prepararFaixa } from '../src/audio/masterizacao.js'
 import { BAIXOS, unissonosPorMinuto } from '../src/audio/music/analiseDosAndares.js'
 import { bandasDeEnergia, energiaAcimaDe, mono, volumePercebido } from '../scripts/trilha/analise.mjs'

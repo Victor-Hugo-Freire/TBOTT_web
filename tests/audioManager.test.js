@@ -114,8 +114,9 @@ describe('AudioManager', () => {
 
     assert.equal(result.played, true)
     assert.equal(source.startCalls, 1)
-    // master, efeitos, música, entrada do barramento de música e a voz do efeito
-    assert.equal(context.createGainCalls, 5)
+    // mudo (master), volume dos efeitos do jogo, volume dos efeitos das telas, volume da música, ducking da música,
+    // entrada do barramento de música e a voz do efeito
+    assert.equal(context.createGainCalls, 7)
   })
 
   test('solicitação de efeito inexistente é segura', () => {

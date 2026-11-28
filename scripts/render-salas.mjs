@@ -14,8 +14,8 @@
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { generateZzfxMusicSamples } from '../src/audio/zzfxmExperimental.js'
-import { ZZFX_EXPERIMENTAL_SAMPLE_RATE } from '../src/audio/zzfxExperimental.js'
+import { generateZzfxMusicSamples } from '../src/audio/zzfxmGenerator.js'
+import { ZZFX_SAMPLE_RATE_HZ } from '../src/audio/zzfxGenerator.js'
 import { CADEIA_DO_MASTER, prepararFaixa } from '../src/audio/masterizacao.js'
 import { FAIXAS, ganhoDoNivel } from '../src/audio/music/faixas.js'
 import { INSTRUMENTOS_DAS_MUSICAS, METAS_DAS_MUSICAS, METAS_DAS_SALAS, MUSICAS, obterFaixa } from '../src/audio/music/musicas.js'
@@ -23,7 +23,7 @@ import { BAIXOS } from '../src/audio/music/analiseDosAndares.js'
 import { ENTRADA_DO_CORPO } from '../src/audio/fonteComIntro.js'
 import { aplicarCadeiaDoMaster, bandasDeEnergia, energiaAcimaDe, mono, salvarWav, volumePercebido } from './trilha/analise.mjs'
 
-const SAMPLE_RATE = ZZFX_EXPERIMENTAL_SAMPLE_RATE
+const SAMPLE_RATE = ZZFX_SAMPLE_RATE_HZ
 const PASTA = join(fileURLToPath(new URL('..', import.meta.url)), 'tmp', 'trilha', 'salas')
 
 // O `randomness` do ZzFX usa Math.random: com semente, dois renders saem iguais (a mesma dos testes)

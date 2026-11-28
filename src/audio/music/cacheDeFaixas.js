@@ -10,7 +10,7 @@
 //   quadro do jogo). obterBuffer e obterIntro usam esses AudioBuffer; se ainda não estiverem
 //   montados, montam na hora. Depois de montados, os Float32Array são soltos (sem memória em dobro).
 
-import { ZZFX_EXPERIMENTAL_SAMPLE_RATE } from '../zzfxExperimental.js'
+import { ZZFX_SAMPLE_RATE_HZ } from '../zzfxGenerator.js'
 import { prepararFaixa } from '../masterizacao.js'
 
 export const LIMITE_DO_CACHE = 6
@@ -72,7 +72,7 @@ export function montarBufferAosPoucos(canais, sampleRate, { pedaco = AMOSTRAS_PO
 }
 
 // Gera a faixa num worker. Sem Worker (navegador antigo, Node), gera na própria thread.
-export function renderizarNoWorker(id, sampleRate = ZZFX_EXPERIMENTAL_SAMPLE_RATE) {
+export function renderizarNoWorker(id, sampleRate = ZZFX_SAMPLE_RATE_HZ) {
   if (typeof Worker === 'undefined') {
     return import('./musicas.js').then(({ obterFaixa }) => prepararFaixa(obterFaixa(id), sampleRate))
   }
@@ -119,7 +119,7 @@ export function criarCacheDeFaixas({
   renderizar = renderizarNoWorker,
   montarBuffer = montarBufferAosPoucos,
   limite = LIMITE_DO_CACHE,
-  sampleRate = ZZFX_EXPERIMENTAL_SAMPLE_RATE,
+  sampleRate = ZZFX_SAMPLE_RATE_HZ,
 } = {}) {
   const entradas = new Map()
   const fila = []

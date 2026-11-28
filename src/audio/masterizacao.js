@@ -10,8 +10,8 @@
 // As constantes da etapa 2 ficam aqui para o script de render (scripts/render-trilha.mjs)
 // reproduzir a mesma cadeia num WAV.
 
-import { ZZFX_EXPERIMENTAL_SAMPLE_RATE } from './zzfxExperimental.js'
-import { generateZzfxMusicSamples } from './zzfxmExperimental.js'
+import { ZZFX_SAMPLE_RATE_HZ } from './zzfxGenerator.js'
+import { generateZzfxMusicSamples } from './zzfxmGenerator.js'
 
 // Pico final da faixa preparada: -1 dBFS
 export const PICO_DA_FAIXA = 0.89
@@ -61,14 +61,14 @@ export function saturarENormalizar(canais, { drive = DRIVE_DA_SATURACAO, pico = 
 }
 
 // Gera os dois canais finais de uma música ZzFXM: loop contínuo, saturação e normalização.
-export function prepararCanaisDaMusica(song, sampleRate = ZZFX_EXPERIMENTAL_SAMPLE_RATE) {
+export function prepararCanaisDaMusica(song, sampleRate = ZZFX_SAMPLE_RATE_HZ) {
   const canais = generateZzfxMusicSamples(song, sampleRate, { loop: true, normalize: false })
   saturarENormalizar(canais)
   return canais
 }
 
 // Duração (em amostras) dos compassos de uma música ZzFXM, sem a cauda das notas
-export function duracaoDaMusicaEmAmostras(song, sampleRate = ZZFX_EXPERIMENTAL_SAMPLE_RATE) {
+export function duracaoDaMusicaEmAmostras(song, sampleRate = ZZFX_SAMPLE_RATE_HZ) {
   const [, padroes, sequencia, bpm = 125] = song
   const passo = sampleRate / bpm * 60 >> 2
   return sequencia.reduce((total, indice) => total + (padroes[indice][0].length - 2) * passo, 0)
@@ -79,7 +79,7 @@ export function duracaoDaMusicaEmAmostras(song, sampleRate = ZZFX_EXPERIMENTAL_S
 // - intro: toca uma vez antes do corpo, com a cauda inteira (ela soa por cima do começo do corpo)
 // As duas passam pela mesma saturação e pela mesma normalização: o volume não salta na passagem.
 // introAmostras é onde o corpo começa (sempre no início de um compasso).
-export function prepararFaixa({ corpo, intro = null }, sampleRate = ZZFX_EXPERIMENTAL_SAMPLE_RATE) {
+export function prepararFaixa({ corpo, intro = null }, sampleRate = ZZFX_SAMPLE_RATE_HZ) {
   const canais = generateZzfxMusicSamples(corpo, sampleRate, { loop: true, normalize: false })
   const canaisDaIntro = intro ? generateZzfxMusicSamples(intro, sampleRate, { cauda: true, normalize: false }) : null
   saturarENormalizar(canaisDaIntro ? [...canais, ...canaisDaIntro] : canais)
@@ -106,7 +106,7 @@ function criarAleatorio(semente) {
 // diferente em cada lado) com decaimento exponencial, cada vez mais abafado perto do fim
 // (o ar e as paredes absorvem primeiro os agudos). A energia de cada canal é 1, então o
 // nível da reverb é o valor do envio.
-export function criarRespostaDeSala(sampleRate = ZZFX_EXPERIMENTAL_SAMPLE_RATE, {
+export function criarRespostaDeSala(sampleRate = ZZFX_SAMPLE_RATE_HZ, {
   duracao = CADEIA_DO_MASTER.sala.duracao,
   preDelay = CADEIA_DO_MASTER.sala.preDelay,
   semente = CADEIA_DO_MASTER.sala.semente,
