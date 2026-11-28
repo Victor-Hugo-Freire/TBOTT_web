@@ -1,5 +1,7 @@
 import { ITEM_SPRITES } from '../data/itemSprites.js'
-import { overlaps } from './collision.js'
+import { isLineBlocked, overlaps } from './collision.js'
+import { mixSeed, createRandom } from './random.js'
+import { FLY_HOVER } from './player.js'
 import { ROOM_FLOOR } from './roomMovement.js'
 import { getBaseStats } from './stats.js'
 import { damageTarget, findSwingHits, findTargetsNear, getTargetBox, isTargetable, pushTarget, slowTarget, stunTarget } from './targets.js'
@@ -23,6 +25,14 @@ const LUCKY_FLASH_LIFT = 12 // Chifre: o brilho fica um pouco acima do ponto do 
 const LIGHT_FLASH_MS = 350 // God: duração do anel de luz do cetro
 const SPLASH_FLASH_MS = 450 // Sabor: duração das gotas do respingo
 const STAIN_FLASH_MS = 500 // Sabor: duração da mancha de whisky no chão (do tamanho do alcance)
+// Bambolê: tamanho do aro do giro com a área do golpe em 1. A borda de fora do aro tem raio 35 px na folha: 35 x 3 x 0,47 x 2,2 = 109 u,
+// que cabe no alcance (spinRange, 110 u). Com a área maior (Concha Longa), o alcance e o aro crescem juntos (veja showSpinRing).
+const SPIN_RING_SCALE = 2.2
+const SPIN_CENTER_LIFT = 54 // Bambolê: o centro do aro fica no meio do corpo do Tung (ele tem de 105 a 115 u de altura), e não nos pés
+const STONE_SPEED = 700 // Estilingue: velocidade da pedra (u/s)
+const STONE_RADIUS = 7 // Estilingue: raio da pedra (a caixa que acerta os alvos e bate nas paredes)
+const SPRING_BOING_MS = 400 // Tênis de Mola: tempo mínimo entre um "boing" e o próximo
+const CRIT_SEED = 9500 // separa o sorteio do crítico da Lupa dos outros sorteios da run
 
 const DIRECTION_VECTORS = { up: { x: 0, y: -1 }, down: { x: 0, y: 1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } }
 
@@ -39,13 +49,27 @@ export function createItemEffects(floorHealsUsed = 0) {
     hitStreak: 0, // Elixir Elétrico: golpes seguidos que acertaram
     shieldHits: 0, // Caldo da Mamãe: danos que o escudo ainda anula nesta sala
     shieldBreakMs: 0, // Caldo da Mamãe: tempo que falta da animação do escudo estourando (depois de anular um dano)
+    springMs: 0, // Tênis de Mola: tempo até poder mostrar o "boing" de novo
     floorHealsUsed, // Caldo da Mamãe: curas já usadas neste andar
   }
 }
 
 // Como cada golpe começa: o que acertou e quais efeitos valem nele (veja startSwing)
 export function createSwing() {
-  return { hitIds: [], hitAny: false, fast: false, inRhythm: false, elixirReady: false, elixirFired: false, shardsFired: false }
+  return {
+    hitIds: [],
+    hitAny: false,
+    fast: false,
+    inRhythm: false,
+    elixirReady: false,
+    elixirFired: false,
+    shardsFired: false,
+    spin: false, // Bambolê: este golpe é um giro
+    spinShown: false, // Bambolê: o aro do giro já apareceu neste golpe
+    crit: false, // Lupa: este golpe é crítico
+    stoneReady: false, // Estilingue: este golpe solta uma pedra
+    stoneFired: false, // Estilingue: a pedra deste golpe já saiu
+  }
 }
 
 // Números do efeito de um item que o jogador TEM, ou null se ele não tem o item
@@ -57,16 +81,14 @@ export function getEffect(run, itemId) {
 // Bônus dos itens nos atributos (stats.js): os de sempre e os que valem por um tempo
 export function getItemBonuses(run) {
   const bonuses = []
-  // Custo do Pacto: o item com maxHealthCost tira essa vida máxima para sempre
+  // Vida máxima: o item com maxHealthCost tira essa vida para sempre (Pacto); o com maxHealthBonus dá (Muçarela e Marmita)
   for (const id of run.items) {
-    const cost = run.catalog[id]?.effect?.maxHealthCost
-    if (cost) bonuses.push({ stat: 'maxHealth', add: -cost })
+    const itemEffect = run.catalog[id]?.effect
+    if (itemEffect?.maxHealthCost) bonuses.push({ stat: 'maxHealth', add: -itemEffect.maxHealthCost })
+    if (itemEffect?.maxHealthBonus) bonuses.push({ stat: 'maxHealth', add: itemEffect.maxHealthBonus })
   }
   const effects = run.effects
-  // Efeitos secundários, sempre ativos: Muçarela +vida máxima, Batuta +invencibilidade, Elixir passo e golpe
-  // mais rápidos e Concha golpe maior
-  const cheese = getEffect(run, 'mucarela')
-  if (cheese?.maxHealthBonus) bonuses.push({ stat: 'maxHealth', add: cheese.maxHealthBonus })
+  // Efeitos secundários, sempre ativos: Batuta +invencibilidade, Elixir passo e golpe mais rápidos e Concha golpe maior
   const baton = getEffect(run, 'batuta-do-maestro')
   if (baton?.invincibilityBonusMs) bonuses.push({ stat: 'invincibilityMs', add: baton.invincibilityBonusMs })
   const elixir = getEffect(run, 'elixir-eletrico')
@@ -74,6 +96,17 @@ export function getItemBonuses(run) {
   if (elixir?.attackSpeedBonus) bonuses.push({ stat: 'attackSpeed', add: elixir.attackSpeedBonus })
   const ladle = getEffect(run, 'concha-longa')
   if (ladle?.attackAreaMultiplier) bonuses.push({ stat: 'attackArea', multiply: ladle.attackAreaMultiplier })
+  // Atributos dos itens da leva do Tesouro (os que só mudam números, sempre ativos)
+  const spring = getEffect(run, 'tenis-de-mola')
+  if (spring?.speedMultiplier) bonuses.push({ stat: 'moveSpeed', multiply: spring.speedMultiplier })
+  const noodle = getEffect(run, 'macarrao-de-piscina')
+  if (noodle?.attackSpeedBonus) bonuses.push({ stat: 'attackSpeed', add: noodle.attackSpeedBonus })
+  if (noodle?.damageMultiplier) bonuses.push({ stat: 'damage', multiply: noodle.damageMultiplier })
+  const book = getEffect(run, 'dicionario')
+  if (book?.damageBonus) bonuses.push({ stat: 'damage', add: book.damageBonus })
+  if (book?.attackSpeedBonus) bonuses.push({ stat: 'attackSpeed', add: book.attackSpeedBonus })
+  const hoop = getEffect(run, 'bambole')
+  if (hoop?.attackSpeedBonus) bonuses.push({ stat: 'attackSpeed', add: hoop.attackSpeedBonus })
   // Café Duplo: sempre um pouco mais rápido; depois de levar dano, bem mais rápido por um tempo
   const coffee = getEffect(run, 'cafe-duplo')
   if (coffee?.speedMultiplier) bonuses.push({ stat: 'moveSpeed', multiply: coffee.speedMultiplier })
@@ -107,6 +140,7 @@ export function updateEffectTimers(effects, stepMs) {
     sugarMs: Math.max(0, effects.sugarMs - stepMs),
     frenzyMs: Math.max(0, effects.frenzyMs - stepMs),
     shieldBreakMs: Math.max(0, effects.shieldBreakMs - stepMs),
+    springMs: Math.max(0, effects.springMs - stepMs),
     sinceSwingEndMs: effects.sinceSwingEndMs + stepMs,
   }
   if (next.frenzyMs === 0) next.frenzyStacks = 0
@@ -115,7 +149,7 @@ export function updateEffectTimers(effects, stepMs) {
 
 // Efeito visual de um item (variants de itemSprites.js) que toca uma vez num ponto da sala.
 // scale = tamanho a mais (1 = o normal); angle = giro em radianos (0 = a folha como foi desenhada).
-function createFlash(itemId, variant, x, y, scale = 1, angle = 0) {
+export function createFlash(itemId, variant, x, y, scale = 1, angle = 0) {
   const sprite = ITEM_SPRITES[itemId]?.variants?.[variant]
   let durationMs = DEFAULT_FLASH_MS
   if (sprite) {
@@ -138,14 +172,15 @@ function createTargetFlash(itemId, variant, target, scale = 1) {
 }
 
 // Efeitos visuais que acabaram saem da lista. O efeito de um alvo (targetId) acompanha o meio dele:
-// o Rolo empurra o alvo e os fios da Muçarela, a mordida e a faísca vão junto.
-export function updateFlashes(flashes, stepMs, targets = []) {
+// o Rolo empurra o alvo e os fios da Muçarela, a mordida e a faísca vão junto. O de followPlayer acompanha o Tung, followLift u acima dos pés.
+export function updateFlashes(flashes, stepMs, targets = [], player = null) {
   const next = []
   for (const flash of flashes) {
     const elapsedMs = flash.elapsedMs + stepMs
     if (elapsedMs >= flash.durationMs) continue
     const target = flash.targetId ? targets.find((one) => one.id === flash.targetId) : null
-    const center = target ? getTargetCenter(target) : flash
+    let center = target ? getTargetCenter(target) : flash
+    if (flash.followPlayer && player) center = { x: player.x, y: player.y - flash.followLift } // o aro do Bambolê anda com o Tung
     next.push({ ...flash, elapsedMs, x: center.x, y: center.y })
   }
   return next
@@ -154,6 +189,22 @@ export function updateFlashes(flashes, stepMs, targets = []) {
 // Meio do alvo (para os efeitos visuais em cima dele)
 function getTargetCenter(target) {
   return { x: target.x, y: target.y - target.height / 2 }
+}
+
+// ---------- piso ----------
+
+// Tênis de Mola: o piso (grudento, esteira, líquido escorregadio) não o afeta. Chapa quente e cacos continuam machucando.
+export function hasFloorImmunity(run) {
+  return Boolean(getEffect(run, 'tenis-de-mola')?.ignoresFloor)
+}
+
+// Tênis de Mola: ao pisar num piso que o afetaria, um "boing" nos pés (no máximo um a cada SPRING_BOING_MS).
+// badFloor = o efeito do piso que ele teria sem o tênis (getFloorEffect).
+export function showSpringBoing(run, badFloor, x, y) {
+  if (!hasFloorImmunity(run) || run.effects.springMs > 0) return run
+  const affected = badFloor.slippery || badFloor.speedMultiplier < 1 || badFloor.push.x !== 0 || badFloor.push.y !== 0
+  if (!affected) return run
+  return { ...run, flashes: [...run.flashes, createFlash('tenis-de-mola', 'mola', x, y - 10)], effects: { ...run.effects, springMs: SPRING_BOING_MS } }
 }
 
 // ---------- dano no jogador ----------
@@ -248,6 +299,15 @@ export function startSwing(run, freshPress, stats) {
   const elixir = getEffect(run, 'elixir-eletrico')
   if (elixir && effects.hitStreak >= 2) swing.elixirReady = true
 
+  // Bambolê: o golpe vira um giro (o aro aparece no primeiro quadro de acerto; veja showSpinRing)
+  if (getEffect(run, 'bambole')?.spinRange) swing.spin = true
+  // Estilingue: o 3º golpe (6º, 9º...) solta uma pedra no primeiro quadro de acerto (veja fireStone)
+  const sling = getEffect(run, 'estilingue')
+  if (sling?.everySwings && effects.swingCount % sling.everySwings === 0) swing.stoneReady = true
+  // Lupa: este golpe é crítico? Sorteio da seed e do número do golpe: o mesmo golpe dá sempre o mesmo resultado
+  const lens = getEffect(run, 'lupa')
+  if (lens?.critChance) swing.crit = createRandom(mixSeed(mixSeed(run.seed ?? 0, CRIT_SEED), effects.swingCount))() < lens.critChance
+
   return { ...run, effects, swing, targets, flashes }
 }
 
@@ -261,14 +321,83 @@ function fireShards(run, hitbox, direction) {
   return { ...run, shards, swing: { ...run.swing, shardsFired: true } }
 }
 
-// Dano do golpe num alvo: o dano dos atributos, mais o do ritmo (Batuta) e o do raio (Elixir), vezes o do Dente
-// de Tubarão se o alvo estiver com metade da vida ou menos
+// Centro do giro do Bambolê: o meio do corpo do Tung (quem voa, o God, fica FLY_HOVER u mais alto). O aro e o dano têm o mesmo centro
+function getSpinCenter(player, stats) {
+  return { x: player.x, y: player.y - SPIN_CENTER_LIFT - (stats.flying ? FLY_HOVER : 0) }
+}
+
+// Bambolê: no primeiro quadro de acerto do giro, o aro colorido aparece em volta do corpo do Tung, com ele no meio, e anda com ele,
+// com o tamanho do alcance (spinRange vezes a área do golpe): quem está dentro do aro leva o dano (uma vez por golpe)
+function showSpinRing(run, stats) {
+  const hoop = getEffect(run, 'bambole')
+  if (!hoop?.spinRange || !run.swing.spin || run.swing.spinShown) return run
+  const center = getSpinCenter(run.player, stats)
+  const ring = { ...createFlash('bambole', 'giro', center.x, center.y, SPIN_RING_SCALE * stats.attackArea), followPlayer: true, followLift: run.player.y - center.y }
+  return { ...run, flashes: [...run.flashes, ring], swing: { ...run.swing, spinShown: true } }
+}
+
+// Estilingue: o 3º golpe solta uma pedra para a frente, uma vez por golpe, do meio da caixa do golpe
+function fireStone(run, hitbox, direction) {
+  const sling = getEffect(run, 'estilingue')
+  if (!sling || !run.swing.stoneReady || run.swing.stoneFired) return run
+  const vector = DIRECTION_VECTORS[direction]
+  const stone = {
+    kind: 'pedra',
+    x: hitbox.x + hitbox.width / 2,
+    y: hitbox.y + hitbox.height / 2,
+    vx: vector.x * STONE_SPEED,
+    vy: vector.y * STONE_SPEED,
+    damage: sling.stoneDamage ?? 0,
+    bounces: sling.stoneBounces ?? 0,
+  }
+  return { ...run, projectiles: [...run.projectiles, stone], swing: { ...run.swing, stoneFired: true } }
+}
+
+// Distância de um ponto (x, y) até a caixa do corpo de um alvo (a mesma que o golpe normal acerta): 0 se o ponto está dentro dela.
+// Assim quem aparece dentro do aro, mesmo com os pés fora dele (o corpo é alto e sobe do chão), e um chefe grande encostado
+// no Tung contam como perto: o giro vale até a BORDA do alvo, como o golpe normal
+function getDistanceToBody(point, target) {
+  const box = getTargetBox(target)
+  const dx = Math.max(box.x - point.x, 0, point.x - (box.x + box.width))
+  const dy = Math.max(box.y - point.y, 0, point.y - (box.y + box.height))
+  return Math.hypot(dx, dy)
+}
+
+// Bambolê: os alvos que o giro acerta: todos vivos com a borda do corpo a até `range` do centro do aro (e que ainda não
+// levaram dano deste golpe), menos os atrás de obstáculo (como no golpe normal)
+function findSpinHits(run, range, center, solids) {
+  const indexes = []
+  for (let index = 0; index < run.targets.length; index++) {
+    const target = run.targets[index]
+    if (!isTargetable(target) || run.swing.hitIds.includes(target.id)) continue
+    if (getDistanceToBody(center, target) > range) continue
+    if (!target.flying && isLineBlocked(run.player, target, solids)) continue
+    indexes.push(index)
+  }
+  return indexes
+}
+
+// Para onde o golpe empurra um alvo: na direção do golpe; no giro do Bambolê, para longe do Tung
+function getPushVector(run, target, direction) {
+  if (!run.swing.spin) return DIRECTION_VECTORS[direction]
+  const dx = target.x - run.player.x
+  const dy = target.y - run.player.y
+  const distance = Math.hypot(dx, dy)
+  return distance === 0 ? DIRECTION_VECTORS[direction] : { x: dx / distance, y: dy / distance }
+}
+
+// Dano do golpe num alvo: o dano dos atributos, mais o do ritmo (Batuta) e o do raio (Elixir), vezes o do giro
+// (Bambolê) e o do crítico (Lupa), e vezes o do Dente de Tubarão se o alvo estiver com metade da vida ou menos
 function getSwingDamage(run, target, stats, withElixir) {
   let damage = stats.damage
   const baton = getEffect(run, 'batuta-do-maestro')
   if (run.swing.inRhythm && baton?.extraDamage) damage += baton.extraDamage
   const elixir = getEffect(run, 'elixir-eletrico')
   if (withElixir && elixir?.extraDamage) damage += elixir.extraDamage
+  const hoop = getEffect(run, 'bambole')
+  if (run.swing.spin && hoop?.spinDamageMultiplier) damage *= hoop.spinDamageMultiplier
+  const lens = getEffect(run, 'lupa')
+  if (run.swing.crit && lens?.critMultiplier) damage *= lens.critMultiplier
   const tooth = getEffect(run, 'dente-de-tubarao')
   if (tooth?.lowHealthDamageMultiplier && target.health <= target.maxHealth / 2) damage *= tooth.lowHealthDamageMultiplier
   return damage
@@ -279,16 +408,22 @@ function getSwingDamage(run, target, stats, withElixir) {
 // direction = a direção do golpe que gerou a caixa: o golpe pode ter acabado neste mesmo quadro (run.player.attack já é null)
 export function hitWithSwing(run, hitbox, direction, stats, solids = []) {
   run = fireShards(run, hitbox, direction)
-  const indexes = findSwingHits(run.targets, hitbox, run.swing.hitIds, run.player, solids)
+  run = fireStone(run, hitbox, direction)
+  run = showSpinRing(run, stats)
+  const spin = run.swing.spin ? getEffect(run, 'bambole') : null
+  // O alcance do giro cresce com a área do golpe (stats.attackArea, da Concha Longa), como a caixa do golpe normal
+  const indexes = spin ? findSpinHits(run, spin.spinRange * stats.attackArea, getSpinCenter(run.player, stats), solids) : findSwingHits(run.targets, hitbox, run.swing.hitIds, run.player, solids)
   if (indexes.length === 0) return run
   const targets = [...run.targets]
   const flashes = [...run.flashes]
   let puddles = run.puddles
   const swing = { ...run.swing, hitIds: [...run.swing.hitIds], hitAny: true }
-  const vector = DIRECTION_VECTORS[direction]
+  const noodle = getEffect(run, 'macarrao-de-piscina')
+  const book = getEffect(run, 'dicionario')
 
   for (const index of indexes) {
     let target = targets[index]
+    const vector = getPushVector(run, target, direction)
     const withElixir = swing.elixirReady && !swing.elixirFired
 
     // Dente de Tubarão: a mordida aparece no alvo ferido
@@ -315,6 +450,12 @@ export function hitWithSwing(run, hitbox, direction, stats, solids = []) {
     // Rolo de Bronze: empurra o alvo na direção do golpe; batendo em parede ou obstáculo, leva dano a mais
     const roller = getEffect(run, 'rolo-de-bronze')
     if (roller?.pushDistance) target = pushTarget(target, vector.x, vector.y, roller.pushDistance, roller.wallExtraDamage ?? 0)
+    // Dicionário: um empurrão curto (se o Rolo também empurra, vale o do Rolo: ele é o mais forte e vem antes)
+    if (book?.pushDistance && !roller?.pushDistance) target = pushTarget(target, vector.x, vector.y, book.pushDistance)
+    // Efeitos visuais do acerto: a estrela do crítico (Lupa), a espuma (Macarrão) e as folhas (Dicionário)
+    if (run.swing.crit) flashes.push(createTargetFlash('lupa', 'critico', target))
+    if (noodle) flashes.push(createTargetFlash('macarrao-de-piscina', 'espuma', target))
+    if (book) flashes.push(createTargetFlash('dicionario', 'folhas', target))
 
     targets[index] = target
     swing.hitIds.push(target.id)
@@ -436,6 +577,73 @@ export function updateShards(run, deltaSeconds, solids = []) {
     if (!hit && !blocked && !isOutOfRoom(next)) shards.push(next)
   }
   return { ...run, targets, shards }
+}
+
+// ---------- pedras do Estilingue ----------
+
+// As pedras voam e quicam nas paredes e nos obstáculos (stoneBounces vezes; na batida seguinte a pedra some) e acertam o
+// primeiro alvo vivo (dão o dano dela e somem). solids = paredes, obstáculos e pedestais (getRoomSolids): as paredes nunca
+// são tocadas, porque a pedra quica antes, nos limites do piso.
+export function updateProjectiles(run, deltaSeconds, solids = []) {
+  if (run.projectiles.length === 0) return run
+  const targets = [...run.targets]
+  const flashes = [...run.flashes]
+  const projectiles = []
+  const bounds = {
+    minX: ROOM_FLOOR.left + STONE_RADIUS,
+    maxX: ROOM_FLOOR.right - STONE_RADIUS,
+    minY: ROOM_FLOOR.top + STONE_RADIUS + 8, // as paredes de cima passam 8 u do piso (veja ROOM_WALLS)
+    maxY: ROOM_FLOOR.bottom - STONE_RADIUS,
+  }
+  for (const shot of run.projectiles) {
+    let { x, y, vx, vy, bounces } = shot
+    x += vx * deltaSeconds
+    y += vy * deltaSeconds
+
+    // As paredes: quica (a velocidade desse eixo vira ao contrário) ou some, se não sobrou quicada
+    let bounced = false
+    if (x < bounds.minX || x > bounds.maxX) {
+      vx = -vx
+      x = Math.min(bounds.maxX, Math.max(bounds.minX, x))
+      bounced = true
+    }
+    if (y < bounds.minY || y > bounds.maxY) {
+      vy = -vy
+      y = Math.min(bounds.maxY, Math.max(bounds.minY, y))
+      bounced = true
+    }
+    if (bounced && bounces === 0) continue
+    if (bounced) bounces -= 1
+
+    // Acerta o primeiro alvo vivo: dano e impacto, e a pedra some
+    const box = { x: x - STONE_RADIUS, y: y - STONE_RADIUS, width: 2 * STONE_RADIUS, height: 2 * STONE_RADIUS }
+    const hitIndex = targets.findIndex((target) => isTargetable(target) && overlaps(box, getTargetBox(target)))
+    if (hitIndex !== -1) {
+      targets[hitIndex] = damageTarget(targets[hitIndex], shot.damage)
+      flashes.push(createFlash('estilingue', 'pedrada', x, y))
+      continue
+    }
+    // Um obstáculo: quica como na parede, mas só no eixo em que bateu (a pedra volta para onde estava nesse eixo). Para saber o
+    // eixo: com o x de antes e o y de agora ainda bate? Então o que bateu foi o movimento em y; com o y de antes e o x de agora,
+    // o movimento em x. Se nenhum dos dois (quina) ou os dois (já nascia dentro), quica nos dois.
+    const solid = solids.find((one) => overlaps(box, one))
+    if (solid) {
+      if (bounces === 0) continue
+      const hitMovingY = overlaps({ ...box, x: shot.x - STONE_RADIUS }, solid)
+      const hitMovingX = overlaps({ ...box, y: shot.y - STONE_RADIUS }, solid)
+      if (hitMovingY || !hitMovingX) {
+        vy = -vy
+        y = shot.y
+      }
+      if (hitMovingX || !hitMovingY) {
+        vx = -vx
+        x = shot.x
+      }
+      bounces -= 1
+    }
+    projectiles.push({ ...shot, x, y, vx, vy, bounces })
+  }
+  return { ...run, targets, flashes, projectiles }
 }
 
 // ---------- poças da Concha ----------

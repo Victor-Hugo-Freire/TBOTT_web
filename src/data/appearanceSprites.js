@@ -6,12 +6,17 @@
 // arquivo em public/sprites/characters/<id>/aparencia/ (getAppearancePath).
 // - Cada camada é uma imagem do tamanho da célula do tronco (296x259, a mesma de tungTungSahurAndar) e já vem
 //   desenhada no lugar certo do QUADRO 0 do andar. Só existe esse quadro: nos outros, o jogo soma o deslocamento de APPEARANCE_ANCHORS.
-// - Slots: cabeca, costas, bastao e aura (pés não foi feito). No máximo 1 item por slot; se 2 itens disputam o slot,
-//   fica visível o de maior raridade e, empatando, o mais recente (o efeito do escondido continua valendo).
+// - Slots: cabeca, rosto, costas, cintura, bastao, pes e aura. No máximo 1 item por slot; se 2 itens disputam o
+//   slot, fica visível o de maior raridade e, empatando, o mais recente (o efeito do escondido continua valendo).
+//   O rosto (monóculo da Lupa) e a cintura (aro do Bambolê) são da leva A de itens (2026-11-28): o rosto anda com a cabeça e a
+//   cintura anda com o corpo, como as costas.
+// - Uma direção pode ter MAIS DE UMA camada (uma lista em vez de um objeto): o Bambolê tem a metade de trás do aro (antes do
+//   corpo) e a da frente (depois). Use getLayerList para ler as camadas de uma direção.
 // - shift (opcional, na camada de uma direção): [dx, dy] em px da célula, somado ao deslocamento do quadro. Muda o lugar
 //   da camada sem refazer a imagem (o Elixir de lado usa).
 // - position diz quando desenhar a camada:
-//   1) 'aura' (no chão) e 2) 'atras', antes das pernas; 3) pernas; 4) tronco; 5) 'frente', depois do tronco.
+//   1) 'aura' (no chão) e 2) 'atras', antes das pernas; 3) pernas; 4) 'sapatos', logo depois das pernas e dentro do mesmo giro delas
+//   (quem voa balança as pernas, e os tênis vão junto); 5) tronco; 6) 'frente', depois do tronco.
 // - Deslocamento por quadro (px da célula, em relação ao quadro 0 do andar):
 //   cabeca segue APPEARANCE_ANCHORS.<direção>.walk[quadro].head (no golpe, attackHead; no dano, hurtHead);
 //   costas seguem o CORPO, que não se mexe igual à cabeça: de frente e de costas a cabeça balança até 3 px para os
@@ -19,14 +24,16 @@
 //   bastao segue batRing (o anel muda de lugar) e batAngle (o ângulo muda até 8 graus no andar). No golpe o bastão
 //   dá a volta inteira em volta do ombro (shoulder): attackBat[quadro] = [dx, dy, giro em graus] do ombro, com as
 //   mesmas contas que geraram ataque.png (golpe.py); null = a ponta fica atrás da cabeça ou do corpo (some no quadro);
-//   aura não se mexe (os pés ficam parados).
+//   aura não se mexe (os pés ficam parados);
+//   pes: cada tênis (uma camada por pé, com foot: 'left' ou 'right') anda com o pé dele: feet[quadro das PERNAS][pé] (dx, em px da
+//   célula; os pés não sobem). O quadro das pernas é o de pose.legs.frame (no golpe também), e 12 é o parado.
 // - Dano: o 1º quadro é o Tung inteiro branco e os outros são vermelhos; esconda as camadas no dano ou tinja igual.
 // Gerado a partir de ancoras.json e das camadas da arte (docs/sprites/aparencia/).
 
 import { getCharacterFolder } from './characterSprites.js'
 
 // Ordem de desenho das posições (pernas e tronco são do personagem)
-export const APPEARANCE_DRAW_ORDER = ['aura', 'atras', 'pernas', 'tronco', 'frente']
+export const APPEARANCE_DRAW_ORDER = ['aura', 'atras', 'pernas', 'sapatos', 'tronco', 'frente']
 
 // Chave = id do item (o mesmo de itemSprites.js). layers.<direção> = null: a camada não aparece nessa direção.
 export const APPEARANCE_SPRITES = {
@@ -68,6 +75,82 @@ export const APPEARANCE_SPRITES = {
       up: { path: '/sprites/characters/tung-tung-sahur/aparencia/caldo-da-mamae-cima.png', position: 'aura' },
     },
   },
+  // Leva A (2026-11-28). O monóculo da Lupa não tem camada de costas (não há rosto para mostrar) e, como o chifre, tem imagem
+  // por personagem (a cabeça do Sabor e a do God ficam mais baixas).
+  lupa: {
+    slot: 'rosto',
+    perCharacter: true,
+    layers: {
+      down: { path: '/sprites/characters/tung-tung-sahur/aparencia/lupa-baixo.png', position: 'frente' },
+      left: { path: '/sprites/characters/tung-tung-sahur/aparencia/lupa-esquerda.png', position: 'frente' },
+      right: { path: '/sprites/characters/tung-tung-sahur/aparencia/lupa-direita.png', position: 'frente' },
+      up: null,
+    },
+  },
+  // O aro do Bambolê é igual nas quatro direções: as mesmas duas imagens (a de cima do aro atrás do corpo, a de baixo na frente)
+  bambole: {
+    slot: 'cintura',
+    layers: {
+      down: [
+        { path: '/sprites/characters/tung-tung-sahur/aparencia/bambole-atras.png', position: 'atras' },
+        { path: '/sprites/characters/tung-tung-sahur/aparencia/bambole-frente.png', position: 'frente' },
+      ],
+      left: [
+        { path: '/sprites/characters/tung-tung-sahur/aparencia/bambole-atras.png', position: 'atras' },
+        { path: '/sprites/characters/tung-tung-sahur/aparencia/bambole-frente.png', position: 'frente' },
+      ],
+      right: [
+        { path: '/sprites/characters/tung-tung-sahur/aparencia/bambole-atras.png', position: 'atras' },
+        { path: '/sprites/characters/tung-tung-sahur/aparencia/bambole-frente.png', position: 'frente' },
+      ],
+      up: [
+        { path: '/sprites/characters/tung-tung-sahur/aparencia/bambole-atras.png', position: 'atras' },
+        { path: '/sprites/characters/tung-tung-sahur/aparencia/bambole-frente.png', position: 'frente' },
+      ],
+    },
+  },
+  // A luva de espuma cobre a ponta do bastão e gira com ele (como o anel do Rolo de Bronze)
+  'macarrao-de-piscina': {
+    slot: 'bastao',
+    layers: {
+      down: { path: '/sprites/characters/tung-tung-sahur/aparencia/macarrao-de-piscina-baixo.png', position: 'frente' },
+      left: { path: '/sprites/characters/tung-tung-sahur/aparencia/macarrao-de-piscina-esquerda.png', position: 'frente' },
+      right: { path: '/sprites/characters/tung-tung-sahur/aparencia/macarrao-de-piscina-direita.png', position: 'frente' },
+      up: { path: '/sprites/characters/tung-tung-sahur/aparencia/macarrao-de-piscina-cima.png', position: 'frente' },
+    },
+  },
+  // Como a Concha: preso nas costas, com o garfo por cima do ombro (de frente e de lado atrás do tronco; de costas, na frente)
+  estilingue: {
+    slot: 'costas',
+    layers: {
+      down: { path: '/sprites/characters/tung-tung-sahur/aparencia/estilingue-baixo.png', position: 'atras' },
+      left: { path: '/sprites/characters/tung-tung-sahur/aparencia/estilingue-esquerda.png', position: 'atras' },
+      right: { path: '/sprites/characters/tung-tung-sahur/aparencia/estilingue-direita.png', position: 'atras' },
+      up: { path: '/sprites/characters/tung-tung-sahur/aparencia/estilingue-cima.png', position: 'frente' },
+    },
+  },
+  // Tênis de Mola (leva A): um tênis para cada pé, no slot `pes`, desenhado entre as pernas e o tronco
+  'tenis-de-mola': {
+    slot: 'pes',
+    layers: {
+      down: [
+        { path: '/sprites/characters/tung-tung-sahur/aparencia/tenis-de-mola-baixo-esquerdo.png', position: 'sapatos', foot: 'left' },
+        { path: '/sprites/characters/tung-tung-sahur/aparencia/tenis-de-mola-baixo-direito.png', position: 'sapatos', foot: 'right' },
+      ],
+      left: [
+        { path: '/sprites/characters/tung-tung-sahur/aparencia/tenis-de-mola-esquerda-esquerdo.png', position: 'sapatos', foot: 'left' },
+        { path: '/sprites/characters/tung-tung-sahur/aparencia/tenis-de-mola-esquerda-direito.png', position: 'sapatos', foot: 'right' },
+      ],
+      right: [
+        { path: '/sprites/characters/tung-tung-sahur/aparencia/tenis-de-mola-direita-esquerdo.png', position: 'sapatos', foot: 'left' },
+        { path: '/sprites/characters/tung-tung-sahur/aparencia/tenis-de-mola-direita-direito.png', position: 'sapatos', foot: 'right' },
+      ],
+      up: [
+        { path: '/sprites/characters/tung-tung-sahur/aparencia/tenis-de-mola-cima-esquerdo.png', position: 'sapatos', foot: 'left' },
+        { path: '/sprites/characters/tung-tung-sahur/aparencia/tenis-de-mola-cima-direito.png', position: 'sapatos', foot: 'right' },
+      ],
+    },
+  },
   'elixir-eletrico': {
     slot: 'costas',
     layers: {
@@ -82,6 +165,14 @@ export const APPEARANCE_SPRITES = {
   },
 }
 
+// As camadas de um item numa direção, sempre como lista: [] se ele não aparece nessa direção (null), uma só camada, ou
+// várias (o Bambolê)
+export function getLayerList(item, direction) {
+  const layers = item.layers[direction]
+  if (!layers) return []
+  return Array.isArray(layers) ? layers : [layers]
+}
+
 // Caminho da imagem de uma camada: o do Sahur, ou o da pasta do personagem nos itens perCharacter
 export function getAppearancePath(layer, item, characterId) {
   if (!item.perCharacter) return layer.path
@@ -91,6 +182,9 @@ export function getAppearancePath(layer, item, characterId) {
 // Âncoras medidas no Tung (12 quadros do andar, 8 do ataque e 4 do dano, por direção)
 export const APPEARANCE_ANCHORS = {
   down: {
+    // feet: deslocamento horizontal [pé esquerdo, pé direito] em px da célula de cada quadro das pernas (0 a 11 = o andar; 12 = parado),
+    // em relação ao parado. Medido em pernas.png (medir_pes.py): os pés nunca sobem, só andam para os lados.
+    feet: [[0, 0], [1, 0], [6, 0], [6, 0], [6, 0], [1, 0], [0, 0], [0, -1], [0, -6], [0, -6], [0, -6], [0, -1], [0, 0]],
     walk: [
       { head: [0, 0], batRing: [240.2, 213.9], batAngle: -137.8 },
       { head: [1, -2], batRing: [233.3, 220.8], batAngle: -134.2 },
@@ -112,6 +206,9 @@ export const APPEARANCE_ANCHORS = {
     attackBat: [[-17, 9.5, -35.3], null, [-34, 27, -14.2], [-34, 30, 30.8], [-34, 32, 75.8], [-34, 30, 125.8], null, [0, 0, 0]],
   },
   left: {
+    // feet: deslocamento horizontal [pé esquerdo, pé direito] em px da célula de cada quadro das pernas (0 a 11 = o andar; 12 = parado),
+    // em relação ao parado. Medido em pernas.png (medir_pes.py): os pés nunca sobem, só andam para os lados.
+    feet: [[-21, 21], [-12, 15], [-3, 3], [9, -15], [-2, -3], [-15, 6], [-18, 15], [-9, 12], [3, -1], [12, -9], [-5, 0], [-18, 9], [0, 0]],
     walk: [
       { head: [0, 0], batRing: [246.1, 160.8], batAngle: 141.9 },
       { head: [0, -1], batRing: [246.5, 163.0], batAngle: 144.3 },
@@ -133,6 +230,9 @@ export const APPEARANCE_ANCHORS = {
     attackBat: [[-26.5, 6, 28.6], [-53, 12, 52], [-61, 12, 102], [-64, 12, 152], [-66, 12, 202], null, null, [0, 0, 0]],
   },
   right: {
+    // feet: deslocamento horizontal [pé esquerdo, pé direito] em px da célula de cada quadro das pernas (0 a 11 = o andar; 12 = parado),
+    // em relação ao parado. Medido em pernas.png (medir_pes.py): os pés nunca sobem, só andam para os lados.
+    feet: [[-10, 6], [-17, 12], [-3, 0], [12, -9], [3, 0], [-6, 12], [-18, 18], [-12, 6], [0, -3], [9, -12], [0, 5], [-12, 18], [0, 0]],
     walk: [
       { head: [0, 0], batRing: [39.4, 159.6], batAngle: 31.8 },
       { head: [0, -1], batRing: [39.8, 155.6], batAngle: 34.4 },
@@ -154,6 +254,9 @@ export const APPEARANCE_ANCHORS = {
     attackBat: [[26, 13.5, -22.3], [52, 27, 319.5], [60, 27, 269.5], [63, 27, 219.5], [65, 27, 169.5], null, null, [0, 0, 0]],
   },
   up: {
+    // feet: deslocamento horizontal [pé esquerdo, pé direito] em px da célula de cada quadro das pernas (0 a 11 = o andar; 12 = parado),
+    // em relação ao parado. Medido em pernas.png (medir_pes.py): os pés nunca sobem, só andam para os lados.
+    feet: [[-1, 2], [0, 2], [5, 2], [5, 2], [5, 2], [0, 2], [-1, 2], [-1, 1], [-1, -4], [-1, -4], [-1, -4], [-1, 1], [0, 0]],
     walk: [
       { head: [0, 0], batRing: [242.4, 155.3], batAngle: 137.2 },
       { head: [1, -2], batRing: [244.3, 158.0], batAngle: 141.4 },

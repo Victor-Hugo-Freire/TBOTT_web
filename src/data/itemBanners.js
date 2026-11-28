@@ -15,4 +15,11 @@ export const ITEM_BANNERS = {
   mucarela: 'Estica e não solta',
   'parmesao-curado': 'Quanto mais velho, mais forte',
   'rolo-de-bronze': 'Achata até chefe de fase',
+  bambole: 'Gira, gira, bambolê',
+  estilingue: 'Terceiro golpe, pedrada',
+  'tenis-de-mola': 'Nem o piso segura',
+  marmita: 'Comida de casa',
+  'macarrao-de-piscina': 'Mole, mas muito rápido',
+  dicionario: 'Cada palavra pesa',
+  lupa: 'Acha o ponto fraco',
 }

@@ -18,6 +18,7 @@ describe('nome do item na faixa (fonte em pixel do jogo)', () => {
   test('sem os acentos, todo nome do catálogo só usa letras que a fonte tem', () => {
     const names = ['Batuta do Maestro', 'Café Duplo', 'Caldo da Mamãe', 'Chifre da Sorte', 'Concha Longa', 'Dente de Tubarão']
     names.push('Elixir Elétrico', 'Muçarela', 'Estalinhos', 'Parmesão Curado', 'Rolo de Bronze', 'Achocolatado')
+    names.push('Bambolê', 'Estilingue', 'Tênis de Mola', 'Marmita', 'Macarrão de Piscina', 'Dicionário', 'Lupa')
     for (const name of names) {
       for (const char of removeAccents(name)) assert.ok(char.toUpperCase() in SMALL_FONT.glyphs, `${name}: "${char}"`)
     }

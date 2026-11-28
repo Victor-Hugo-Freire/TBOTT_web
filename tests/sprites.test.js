@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import { describe, test } from 'node:test'
-import { APPEARANCE_ANCHORS, APPEARANCE_DRAW_ORDER, APPEARANCE_SPRITES } from '../src/data/appearanceSprites.js'
+import { APPEARANCE_ANCHORS, APPEARANCE_DRAW_ORDER, APPEARANCE_SPRITES, getLayerList } from '../src/data/appearanceSprites.js'
 import { BOSS_SPRITES } from '../src/data/bossSprites.js'
 import { CHARACTER_SPRITES } from '../src/data/characterSprites.js'
 import { EFFECT_SPRITES } from '../src/data/effectSprites.js'
@@ -32,11 +32,11 @@ const sheets = [
 const stills = [...Object.values(PEDESTAL_SPRITES), ...Object.values(UI_SPRITES)]
 
 describe('sprites de inimigos, chefes, itens, efeitos, salas e HUD', () => {
-  test('o elenco tem 10 inimigos, 8 chefes (com o final), 12 itens e 2 consumíveis', () => {
+  test('o elenco tem 10 inimigos, 8 chefes (com o final), 19 itens e 2 consumíveis', () => {
     assert.equal(Object.keys(ENEMY_SPRITES).length, 10)
     assert.equal(Object.keys(BOSS_SPRITES).length, 8)
     assert.ok(BOSS_SPRITES['tralalero-tralala'])
-    assert.equal(Object.keys(ITEM_SPRITES).length, 12)
+    assert.equal(Object.keys(ITEM_SPRITES).length, 19)
     assert.deepEqual(Object.keys(CONSUMABLE_SPRITES), ['garfo', 'grao-de-cafe'])
   })
 
@@ -110,12 +110,14 @@ describe('sprites de inimigos, chefes, itens, efeitos, salas e HUD', () => {
     const walk = CHARACTER_SPRITES.tungTungSahurAndar
     for (const [id, item] of Object.entries(APPEARANCE_SPRITES)) {
       assert.ok(ITEM_SPRITES[id], id)
-      assert.ok(['cabeca', 'costas', 'bastao', 'aura'].includes(item.slot), id)
+      assert.ok(['cabeca', 'rosto', 'costas', 'cintura', 'bastao', 'pes', 'aura'].includes(item.slot), id)
       assert.deepEqual(Object.keys(item.layers), Object.keys(walk.rows), id)
-      for (const layer of Object.values(item.layers)) {
-        if (!layer) continue // a camada não aparece nessa direção
-        assert.deepEqual(pngSize(layer.path), { width: walk.frameWidth, height: walk.frameHeight }, layer.path)
-        assert.ok(APPEARANCE_DRAW_ORDER.includes(layer.position) && !['pernas', 'tronco'].includes(layer.position), layer.path)
+      for (const direction of Object.keys(item.layers)) {
+        // Lista vazia: a camada não aparece nessa direção. O Bambolê tem duas camadas por direção.
+        for (const layer of getLayerList(item, direction)) {
+          assert.deepEqual(pngSize(layer.path), { width: walk.frameWidth, height: walk.frameHeight }, layer.path)
+          assert.ok(APPEARANCE_DRAW_ORDER.includes(layer.position) && !['pernas', 'tronco'].includes(layer.position), layer.path)
+        }
       }
     }
   })

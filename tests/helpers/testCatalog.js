@@ -12,6 +12,13 @@ const ITEMS = [
     effect: { trigger: 'golpe-acerta', attackSpeedBonus: 0.25, moveSpeedMultiplier: 1.2, bonusDurationMs: 2000 },
   },
   {
+    id: 'bambole',
+    name: 'Bambolê',
+    rarity: 'incomum',
+    roomTypes: ['tesouro'],
+    effect: { trigger: 'golpe', spinRange: 110, spinDamageMultiplier: 0.7, attackSpeedBonus: -0.15 },
+  },
+  {
     id: 'batuta-do-maestro',
     name: 'Batuta do Maestro',
     rarity: 'incomum',
@@ -56,6 +63,13 @@ const ITEMS = [
     },
   },
   {
+    id: 'dicionario',
+    name: 'Dicionário',
+    rarity: 'comum',
+    roomTypes: ['tesouro'],
+    effect: { trigger: 'golpe-acerta', damageBonus: 1.5, attackSpeedBonus: -0.2, pushDistance: 30 },
+  },
+  {
     id: 'elixir-eletrico',
     name: 'Elixir Elétrico',
     rarity: 'raro',
@@ -78,6 +92,34 @@ const ITEMS = [
     effect: { trigger: 'quarto-golpe', attackSpeedBonus: 0.4, pushRange: 60 },
   },
   {
+    id: 'estilingue',
+    name: 'Estilingue',
+    rarity: 'comum',
+    roomTypes: ['tesouro'],
+    effect: { trigger: 'terceiro-golpe', everySwings: 3, stoneDamage: 2, stoneBounces: 2 },
+  },
+  {
+    id: 'lupa',
+    name: 'Lupa',
+    rarity: 'comum',
+    roomTypes: ['tesouro'],
+    effect: { trigger: 'golpe-acerta', critChance: 0.15, critMultiplier: 2.5 },
+  },
+  {
+    id: 'macarrao-de-piscina',
+    name: 'Macarrão de Piscina',
+    rarity: 'incomum',
+    roomTypes: ['tesouro'],
+    effect: { trigger: 'passivo', attackSpeedBonus: 0.8, damageMultiplier: 0.5 },
+  },
+  {
+    id: 'marmita',
+    name: 'Marmita',
+    rarity: 'incomum',
+    roomTypes: ['tesouro'],
+    effect: { trigger: 'pegar', maxHealthBonus: 2, healFull: true },
+  },
+  {
     id: 'mucarela',
     name: 'Muçarela',
     rarity: 'incomum',
@@ -98,10 +140,18 @@ const ITEMS = [
     roomTypes: ['chefe'],
     effect: { trigger: 'golpe-acerta', pushDistance: 60, wallExtraDamage: 2 },
   },
+  {
+    id: 'tenis-de-mola',
+    name: 'Tênis de Mola',
+    rarity: 'comum',
+    roomTypes: ['tesouro'],
+    effect: { trigger: 'passivo', speedMultiplier: 1.2, ignoresFloor: true },
+  },
 ]
 
 export const TEST_CATALOG = buildItemCatalog(ITEMS).items
-export const TREASURE_ITEMS = ['cafe-duplo', 'concha-longa', 'mucarela', 'estalinhos', 'parmesao-curado']
+// Os itens do Tesouro no catálogo de teste (12 depois da leva A)
+export const TREASURE_ITEMS = Object.keys(TEST_CATALOG).filter((id) => TEST_CATALOG[id].roomTypes.includes('tesouro'))
 
 // Inimigos no formato de GET /api/catalog, com os números do seed 0003_enemies.sql da API (na ordem da API:
 // andar mínimo e depois nome)

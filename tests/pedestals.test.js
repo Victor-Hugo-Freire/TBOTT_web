@@ -397,22 +397,23 @@ describe('Fliperama: o pedestal à frente do tambor', () => {
 // Fotografia tirada em 2026-11-28, depois de o Tiramisu virar o Achocolatado e os Palitos de Pão virarem os Estalinhos: a API
 // ordena os itens por nome, então os ids novos mudam o lugar deles no catálogo e a lista embaralhada do Tesouro (só ela mudou;
 // o Chefe e o Palco ficaram iguais). Antes da troca, '1:6-4' tinha Café Duplo e Muçarela e '2:2-3' tinha os Palitos de Pão.
+// Na leva A (2026-11-28) o Tesouro passou de 5 para 12 itens: as salas dos andares 4 e 5, que ficavam vazias, ganharam item.
 // Se o sorteio dos itens mudar de novo, esta lista muda e o teste avisa.
 const SEED_12345_ITEM_ROOMS = {
   '1:4-0': ['rolo-de-bronze'],
-  '1:6-4': ['cafe-duplo', 'estalinhos'],
+  '1:6-4': ['marmita', 'mucarela'],
   '2:3-4': ['batuta-do-maestro'],
   '2:2-1': [],
-  '2:2-3': ['mucarela'],
+  '2:2-3': ['estilingue'],
   '3:6-3': [],
   '3:6-0': [],
-  '3:7-1': ['concha-longa', 'parmesao-curado'],
-  '4:5-4': [],
+  '3:7-1': ['concha-longa', 'dicionario'],
+  '4:5-4': ['bambole'],
   '4:3-5': [],
   '4:5-7': [],
   '5:5-3': [],
   '5:2-4': [],
-  '5:3-1': [],
+  '5:3-1': ['lupa', 'cafe-duplo'],
 }
 
 describe('seeds antigas: quem passa por todas as salas na ordem recebe os itens de antes', () => {

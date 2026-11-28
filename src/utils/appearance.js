@@ -1,4 +1,4 @@
-import { APPEARANCE_ANCHORS, APPEARANCE_SPRITES, getAppearancePath } from '../data/appearanceSprites.js'
+import { APPEARANCE_ANCHORS, APPEARANCE_SPRITES, getAppearancePath, getLayerList } from '../data/appearanceSprites.js'
 
 // Aparência dos itens no Tung Tung (as regras estão no topo de appearanceSprites.js).
 // Só decide o que aparece e onde; quem desenha é drawPlayer.js.
@@ -39,23 +39,28 @@ export function getAppearanceLayers(visibleItems, pose, characterId) {
   const layers = []
   for (const id of visibleItems) {
     const item = APPEARANCE_SPRITES[id]
-    const { slot, layers: byDirection } = item
-    const layer = byDirection[pose.direction]
-    if (!layer) continue // não aparece nessa direção (o Elixir de frente fica escondido pela cabeça)
-    const move = getLayerMove(slot, anchors, pose)
-    if (!move) continue // escondida neste quadro
-    const shift = layer.shift ?? [0, 0] // lugar da camada, somado ao deslocamento do quadro
-    const offset = [move.offset[0] + shift[0], move.offset[1] + shift[1]]
-    layers.push({ itemId: id, path: getAppearancePath(layer, item, characterId), position: layer.position, ...move, offset })
+    // Lista vazia: não aparece nessa direção (o Elixir de frente fica escondido pela cabeça). O Bambolê e o Tênis têm duas camadas.
+    for (const layer of getLayerList(item, pose.direction)) {
+      const move = getLayerMove(item.slot, anchors, pose, layer)
+      if (!move) continue // escondida neste quadro
+      const shift = layer.shift ?? [0, 0] // lugar da camada, somado ao deslocamento do quadro
+      const offset = [move.offset[0] + shift[0], move.offset[1] + shift[1]]
+      layers.push({ itemId: id, path: getAppearancePath(layer, item, characterId), position: layer.position, ...move, offset })
+    }
   }
   return layers
 }
 
 // Quanto a camada anda em relação ao quadro 0 do andar (a imagem já vem desenhada no lugar desse quadro).
 // null = a camada não aparece neste quadro.
-function getLayerMove(slot, anchors, pose) {
+function getLayerMove(slot, anchors, pose, layer) {
   // A aura fica parada no chão: os pés não se mexem
   if (slot === 'aura') return { offset: [0, 0], rotation: 0, pivot: null }
+  // Os tênis: cada um anda com o pé dele, no quadro das PERNAS (que no golpe também segue o andar). Os pés só andam para os lados.
+  if (slot === 'pes') {
+    const dx = anchors.feet[pose.legs?.frame]?.[layer.foot === 'left' ? 0 : 1] ?? 0
+    return { offset: [dx, 0], rotation: 0, pivot: null }
+  }
   // No golpe, o bastão gira em volta do ombro (a ponta vai junto)
   if (slot === 'bastao' && pose.sheet === 'attack') {
     const bat = anchors.attackBat[pose.frame]
@@ -72,9 +77,9 @@ function getLayerMove(slot, anchors, pose) {
       pivot: first.batRing,
     }
   }
-  // As costas andam com o corpo, que não balança para os lados como a cabeça (no golpe, valem os quadros da cabeça)
-  if (slot === 'costas' && pose.sheet === 'walk') return { offset: anchors.walkBody[pose.frame], rotation: 0, pivot: null }
-  // A cabeça anda com a cabeça (no golpe, a cabeça do golpe)
+  // As costas e a cintura andam com o corpo, que não balança para os lados como a cabeça (no golpe, valem os quadros da cabeça)
+  if ((slot === 'costas' || slot === 'cintura') && pose.sheet === 'walk') return { offset: anchors.walkBody[pose.frame], rotation: 0, pivot: null }
+  // A cabeça e o rosto andam com a cabeça (no golpe, a cabeça do golpe)
   const head = pose.sheet === 'attack' ? anchors.attackHead[pose.frame] : anchors.walk[pose.frame].head
   return { offset: head ?? [0, 0], rotation: 0, pivot: null }
 }

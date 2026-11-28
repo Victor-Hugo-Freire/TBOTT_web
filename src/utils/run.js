@@ -88,18 +88,22 @@ import {
   addBumpFlashes,
   applyMotherHeal,
   armRoomShield,
+  createFlash,
   createItemEffects,
   createLuckyFlash,
   createSwing,
   endSwing,
   getEffect,
   getItemBonuses,
+  hasFloorImmunity,
   hitWithSwing,
   onKills,
   onPlayerHurt,
+  showSpringBoing,
   startSwing,
   updateEffectTimers,
   updateFlashes,
+  updateProjectiles,
   updatePuddles,
   updateShards,
   spendShield,
@@ -207,9 +211,16 @@ function dropLuckyGrains(run, room, killed) {
 // com o nome dele e a frase do item.md. Se o item tira vida máxima (Pacto), a vida que passar do novo máximo cai junto.
 function giveItem(run, itemId) {
   const next = { ...run, items: [...run.items, itemId] }
-  // A vida máxima que o item dá (Muçarela) já vem cheia; a que ele tira (Pacto) leva a vida junto
-  const gained = run.catalog[itemId]?.effect?.maxHealthBonus ?? 0
-  next.health = Math.min(next.health + gained, getRunStats(next).maxHealth)
+  // A vida máxima que o item dá (Muçarela, Marmita) já vem cheia; a que ele tira (Pacto) leva a vida junto.
+  // A Marmita (healFull) enche toda a vida e mostra os corações subindo.
+  const effect = run.catalog[itemId]?.effect
+  const maxHealth = getRunStats(next).maxHealth
+  if (effect?.healFull) {
+    next.health = maxHealth
+    next.flashes = [...next.flashes, createFlash(itemId, 'cura', next.player.x, next.player.y - 60)]
+  } else {
+    next.health = Math.min(next.health + (effect?.maxHealthBonus ?? 0), maxHealth)
+  }
   const name = run.catalog[itemId]?.name ?? itemId
   next.banner = { text: removeAccents(name), subtitle: ITEM_BANNERS[itemId] ?? '', elapsedMs: 0 }
   next.pickup = { itemId, elapsedMs: 0 }
@@ -531,6 +542,7 @@ function enterRoom(run, floor, room, position, direction = 'down') {
     roomKills: 0, // abates nesta sala
     // Coisas dos efeitos dos itens que ficam na sala (itemEffects.js): somem ao trocar de sala
     shards: [], // lascas do Parmesão voando
+    projectiles: [], // pedras do Estilingue voando (e os projéteis das próximas levas)
     puddles: [], // poças da Concha
     enemyFloor: [], // rastros dos inimigos no chão (gelo do Pinguino, queijo quente): obstáculos de piso que somem com o tempo
     enemyShots: [], // projéteis dos inimigos voando (enemyShots.js)
@@ -784,8 +796,9 @@ function updateRoom(run, input, deltaSeconds) {
   const stats = getRunStats(run)
 
   // Piso: escorregadio (inércia), grudento (mais lento) e esteira (empurra). O gelo do Pinguino também escorrega.
-  // Personagem que voa (stats.flying) não sente o piso.
-  const effect = getFloorEffect(stats.flying ? [] : [...run.obstacles, ...run.enemyFloor], run.player)
+  // Personagem que voa (stats.flying) e quem tem o Tênis de Mola não sentem o piso.
+  const floorObstacles = [...run.obstacles, ...run.enemyFloor]
+  const effect = getFloorEffect(stats.flying || hasFloorImmunity(run) ? [] : floorObstacles, run.player)
   const slipping = getSlipMovement(run.slip, effect, input.movement, deltaSeconds)
   const { movement } = slipping
   // Os pedestais são sólidos, como os obstáculos
@@ -920,7 +933,7 @@ function updateRoom(run, input, deltaSeconds) {
     drumDrop,
     effects: updateEffectTimers(effects, stepMs),
     targets,
-    flashes: [...updateFlashes(run.flashes, stepMs, targets), ...world.flashes], // o efeito em cima de um alvo vai junto com ele
+    flashes: [...updateFlashes(run.flashes, stepMs, targets, player), ...world.flashes], // o efeito em cima de um alvo vai junto com ele
     enemyFloor: [...updateEnemyFloor(run.enemyFloor, stepMs), ...world.floor], // o gelo do Pinguino e o queijo quente
     enemyShots, // caroços, pizzas e anéis de vapor voando
     // A seta está segurada agora? (a Batuta só conta o golpe de uma seta apertada de novo, e não segurada)
@@ -932,7 +945,10 @@ function updateRoom(run, input, deltaSeconds) {
   // O golpe não acerta quem está atrás de obstáculo (cada obstáculo conta com o tamanho da casa, veja getSwingBlockers)
   if (hitbox) next = hitWithSwing(next, hitbox, swingDirection, stats, getSwingBlockers(run.obstacles, pedestalBoxes))
   next = updateShards(next, deltaSeconds, solids)
+  next = updateProjectiles(next, deltaSeconds, solids)
   next = updatePuddles(next, stepMs)
+  // Tênis de Mola: pisou num piso que o afetaria? Mostra o "boing" nos pés
+  if (hasFloorImmunity(run) && !stats.flying) next = showSpringBoing(next, getFloorEffect(floorObstacles, run.player), player.x, player.y)
   const killed = findNewKills(run.targets, next.targets)
   next = dropLuckyGrains(next, room, killed)
   next = onKills({ ...next, roomKills: run.roomKills + killed.length }, killed.length)

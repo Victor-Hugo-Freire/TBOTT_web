@@ -53,8 +53,14 @@ export function drawPlayer(ctx, sheets, player, reduceMotion, visibleItems = [],
           ctx.translate(-body.x, -hipY)
         }
         drawSprite(ctx, legs.image, legs.sprite, pose.legs.direction, pose.legs.frame, body)
+        // Os tênis ficam na frente das pernas e giram com elas (quem voa balança as pernas)
+        for (const layer of layers) {
+          if (layer.position === 'sapatos') drawLayer(ctx, sheets.walk.sprite, pose.direction, layer, body)
+        }
         ctx.restore()
       }
+    } else if (position === 'sapatos') {
+      // já desenhados junto das pernas (acima)
     } else if (position === 'tronco') {
       drawSprite(ctx, image, sprite, pose.direction, pose.frame, body)
     } else {

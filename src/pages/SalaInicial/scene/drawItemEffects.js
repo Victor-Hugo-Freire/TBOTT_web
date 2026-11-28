@@ -230,6 +230,29 @@ export function drawShards(ctx, shards) {
   }
 }
 
+// Projéteis dos itens voando (hoje só a pedra do Estilingue): uma pedrinha cinza com contorno preto e um brilho,
+// desenhada por código, sem folha de imagem
+const STONE_DRAW_RADIUS = 8
+
+export function drawProjectiles(ctx, projectiles) {
+  for (const shot of projectiles) {
+    if (shot.kind !== 'pedra') continue
+    ctx.save()
+    ctx.lineWidth = 3
+    ctx.strokeStyle = '#000'
+    ctx.fillStyle = '#9a9aa4'
+    ctx.beginPath()
+    ctx.arc(shot.x, shot.y, STONE_DRAW_RADIUS, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.stroke()
+    ctx.fillStyle = '#dcdce4'
+    ctx.beginPath()
+    ctx.arc(shot.x - 2.5, shot.y - 2.5, 2.5, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.restore()
+  }
+}
+
 // Efeitos que acompanham o Tung enquanto duram (em laço), desenhados na frente dele. timeMs = relógio da animação.
 export function drawPlayerAuras(ctx, player, effects, timeMs) {
   // Caldo da Mamãe: bolha de caldo enquanto o escudo da sala está pronto (pulsa de leve);

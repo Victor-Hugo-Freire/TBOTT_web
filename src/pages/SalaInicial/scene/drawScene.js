@@ -22,7 +22,7 @@ import { drawCollecting, drawDrops, drawNotice } from './drawDrops.js'
 import { drawEnemy, drawEnemyFloor, drawEnemyShots, drawEnemyShotsFloor } from './drawEnemies.js'
 import { drawDrum, drawDrumDust, drawDrumText } from './drawDrum.js'
 import { drawBreakingObstacles, drawFloorObstacles, drawObstacle } from './drawObstacles.js'
-import { drawFlashes, drawFloorFlashes, drawPlayerAuras, drawPuddles, drawShards } from './drawItemEffects.js'
+import { drawFlashes, drawFloorFlashes, drawPlayerAuras, drawProjectiles, drawPuddles, drawShards } from './drawItemEffects.js'
 import { drawHeldItem, drawPedestal } from './drawPedestals.js'
 import { drawPlayer, getLiftedFeet } from './drawPlayer.js'
 import { drawRoom } from './drawRoom.js'
@@ -52,6 +52,7 @@ export function drawRunScene(ctx, run, sheets, reduceMotion, screen) {
     // Efeitos dos itens na sala atual (itemEffects.js): poças, efeitos que tocam uma vez e o que acompanha o Tung
     puddles: run.puddles,
     shards: run.shards, // lascas do Parmesão voando
+    projectiles: run.projectiles, // pedras do Estilingue voando
     collecting: run.collecting, // grão, garfo e coração que acabaram de ser pegos (animação "coleta")
     notice: run.notice, // aviso curto em cima do Tung ("Faltam grãos"...)
     arcadeSpin: run.arcadeSpin, // o tambor do Fliperama girando numa jogada
@@ -88,6 +89,7 @@ export function drawRunScene(ctx, run, sheets, reduceMotion, screen) {
       pickup: null,
       puddles: [],
       shards: [],
+      projectiles: [],
       flashes: [],
       collecting: [],
       notice: null,
@@ -134,7 +136,7 @@ export function getFloorFade(run) {
 // pedestals = getRoomPedestals da sala; player = null desenha a sala sem o jogador.
 function drawRoomScene(ctx, floor, room, obstacles, pedestals, player, showSecretMark, options) {
   const { sheets, reduceMotion, extraX, timeMs, unlocking, death, finMs, drumDrop, pickup, vanishing } = options
-  const { puddles, shards, flashes, effects, visibleItems, characterId } = options // efeitos e aparência dos itens
+  const { puddles, shards, projectiles, flashes, effects, visibleItems, characterId } = options // efeitos e aparência dos itens
   const { collecting, notice, arcadeSpin } = options // grãos, garfos e corações; aviso; tambor do Fliperama
   const { targets, enemyFloor, enemyShots, stage, fullHealth } = options // os inimigos, os rastros deles no chão, os projéteis e o Palco
   // Morte na poça do Tralalero: puxado por ele ou caído sozinho. Nas duas, a barbatana da volta some
@@ -208,6 +210,7 @@ function drawRoomScene(ctx, floor, room, obstacles, pedestals, player, showSecre
   if (drum && drumFall.height === 0) drawDrumText(ctx, drum.box, room.hits)
   // Lascas do Parmesão voando e efeitos dos itens que tocam uma vez (estalo, notas, mordida, faísca...), por cima de tudo
   drawShards(ctx, shards)
+  drawProjectiles(ctx, projectiles)
   drawFlashes(ctx, flashes)
   drawCollecting(ctx, collecting)
   if (player && notice && !player.dead) drawNotice(ctx, player, notice)

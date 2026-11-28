@@ -11,9 +11,9 @@ function apiItem(id, effect = { trigger: 'golpe' }) {
 const ALL_IDS = Object.keys(ITEM_SPRITES)
 
 describe('buildItemCatalog (itens da API por id)', () => {
-  test('os 12 itens com sprite entram, por id, com os dados da API', () => {
+  test('os 19 itens com sprite entram, por id, com os dados da API', () => {
     const { items, missingSprite, missingInCatalog } = buildItemCatalog(ALL_IDS.map((id) => apiItem(id)))
-    assert.equal(ALL_IDS.length, 12)
+    assert.equal(ALL_IDS.length, 19)
     assert.deepEqual(Object.keys(items), ALL_IDS)
     assert.deepEqual(items.achocolatado, apiItem('achocolatado'))
     assert.deepEqual([missingSprite, missingInCatalog], [[], []])
@@ -28,7 +28,7 @@ describe('buildItemCatalog (itens da API por id)', () => {
   test('sprite sem item no catálogo também é anotado', () => {
     const { items, missingInCatalog } = buildItemCatalog([apiItem('achocolatado')])
     assert.deepEqual(Object.keys(items), ['achocolatado'])
-    assert.equal(missingInCatalog.length, 11)
+    assert.equal(missingInCatalog.length, 18)
     assert.ok(!missingInCatalog.includes('achocolatado'))
   })
 
@@ -41,7 +41,7 @@ describe('buildItemCatalog (itens da API por id)', () => {
     for (const value of [undefined, null, {}, 'x']) {
       const { items, missingInCatalog } = buildItemCatalog(value)
       assert.deepEqual(items, {}, String(value))
-      assert.equal(missingInCatalog.length, 12)
+      assert.equal(missingInCatalog.length, 19)
     }
     assert.deepEqual(Object.keys(buildItemCatalog([null, 3, { id: 7 }, apiItem('mucarela')]).items), ['mucarela'])
   })
