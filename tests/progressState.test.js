@@ -30,7 +30,7 @@ describe('normalizeProgressPayload', () => {
       items: [],
       floorHealsUsed: 0,
       pactRoomType: null,
-      branchOffered: [],
+      seenItems: [],
     })
   })
 
@@ -86,9 +86,9 @@ describe('normalizeProgressPayload', () => {
       },
     })
     assert.deepEqual(payload.roomStates, {
-      '3-3': { removed: ['2-1', '9-4'], hits: 0, unlocked: false, slept: false, emptied: [], drops: null, rewards: 0, plays: 0, prize: null },
-      '4-2': { removed: [], hits: 3, unlocked: false, slept: false, emptied: [], drops: null, rewards: 0, plays: 0, prize: null },
-      '6-1': { removed: ['1-1'], hits: 3, unlocked: false, slept: false, emptied: [], drops: null, rewards: 0, plays: 0, prize: null },
+      '3-3': { removed: ['2-1', '9-4'], hits: 0, unlocked: false, slept: false, emptied: [], drops: null, rewards: 0, plays: 0, prize: null, offered: null },
+      '4-2': { removed: [], hits: 3, unlocked: false, slept: false, emptied: [], drops: null, rewards: 0, plays: 0, prize: null, offered: null },
+      '6-1': { removed: ['1-1'], hits: 3, unlocked: false, slept: false, emptied: [], drops: null, rewards: 0, plays: 0, prize: null, offered: null },
     })
   })
 
@@ -144,7 +144,7 @@ describe('normalizeProgressPayload com dados estranhos', () => {
         items: [],
         floorHealsUsed: 0,
         pactRoomType: null,
-        branchOffered: [],
+        seenItems: [],
       })
     }
   })
@@ -177,7 +177,7 @@ describe('createProgressSnapshot', () => {
       items: [],
       floorHealsUsed: 0,
       pactRoomType: null,
-      branchOffered: [],
+      seenItems: [],
     })
   })
 
@@ -190,7 +190,7 @@ describe('createProgressSnapshot', () => {
     })
     assert.equal(snapshot.health, 3)
     assert.equal(snapshot.deathCause, 'chapa')
-    assert.deepEqual(snapshot.roomStates, { '3-3': { removed: ['2-1'], hits: 0, unlocked: false, slept: false, emptied: [], drops: null, rewards: 0, plays: 0, prize: null } })
+    assert.deepEqual(snapshot.roomStates, { '3-3': { removed: ['2-1'], hits: 0, unlocked: false, slept: false, emptied: [], drops: null, rewards: 0, plays: 0, prize: null, offered: null } })
   })
 
   test('inclui as salas visitadas', () => {
@@ -233,7 +233,7 @@ describe('garfos e salas trancadas no progresso', () => {
     const { roomStates } = normalizeProgressPayload({
       roomStates: { '4-2': { removed: [], hits: 0, unlocked: true }, '5-3': { removed: [], hits: 0, unlocked: 'sim' } },
     })
-    assert.deepEqual(roomStates, { '4-2': { removed: [], hits: 0, unlocked: true, slept: false, emptied: [], drops: null, rewards: 0, plays: 0, prize: null } })
+    assert.deepEqual(roomStates, { '4-2': { removed: [], hits: 0, unlocked: true, slept: false, emptied: [], drops: null, rewards: 0, plays: 0, prize: null, offered: null } })
   })
 })
 
@@ -242,7 +242,7 @@ describe('rede no progresso', () => {
     const { roomStates } = normalizeProgressPayload({
       roomStates: { '3-2': { removed: [], hits: 0, slept: true }, '4-4': { removed: [], hits: 0, slept: 'sim' } },
     })
-    assert.deepEqual(roomStates, { '3-2': { removed: [], hits: 0, unlocked: false, slept: true, emptied: [], drops: null, rewards: 0, plays: 0, prize: null } })
+    assert.deepEqual(roomStates, { '3-2': { removed: [], hits: 0, unlocked: false, slept: true, emptied: [], drops: null, rewards: 0, plays: 0, prize: null, offered: null } })
   })
 
   test('save antigo, sem o campo, não marca nenhuma sala como "já dormiu"', () => {
@@ -262,12 +262,39 @@ describe('itens e pedestais no progresso', () => {
   })
 
   test('o pedestal vazio vai para o save, mesmo sem mais nada na sala', () => {
-    const { roomStates } = normalizeProgressPayload({ roomStates: { '5-2': { emptied: ['6-2', 'lixo'], drops: null, rewards: 0, plays: 0, prize: null } } })
-    assert.deepEqual(roomStates, { '5-2': { removed: [], hits: 0, unlocked: false, slept: false, emptied: ['6-2'], drops: null, rewards: 0, plays: 0, prize: null } })
+    const { roomStates } = normalizeProgressPayload({ roomStates: { '5-2': { emptied: ['6-2', 'lixo'], drops: null, rewards: 0, plays: 0, prize: null, offered: null } } })
+    assert.deepEqual(roomStates, { '5-2': { removed: [], hits: 0, unlocked: false, slept: false, emptied: ['6-2'], drops: null, rewards: 0, plays: 0, prize: null, offered: null } })
   })
 
   test('createProgressSnapshot guarda os itens', () => {
     assert.deepEqual(createProgressSnapshot({ items: ['dente-de-tubarao'] }).items, ['dente-de-tubarao'])
+  })
+})
+
+describe('itens vistos no progresso (seenItems e offered)', () => {
+  test('seenItems: ids na ordem, sem repetição e sem lixo', () => {
+    assert.deepEqual(normalizeProgressPayload({ seenItems: ['mucarela', 'cafe-duplo', 'mucarela', 3, 'Lixo Ruim'] }).seenItems, ['mucarela', 'cafe-duplo'])
+  })
+
+  test('save antigo, sem o campo, ou valor inválido: nenhum item visto', () => {
+    assert.deepEqual(normalizeProgressPayload({}).seenItems, [])
+    assert.deepEqual(normalizeProgressPayload({ seenItems: 'x' }).seenItems, [])
+  })
+
+  test('save que ainda tinha o branchOffered (itens do Pacto e do God): eles contam como vistos', () => {
+    assert.deepEqual(normalizeProgressPayload({ branchOffered: ['caldo-da-mamae'] }).seenItems, ['caldo-da-mamae'])
+    assert.deepEqual(normalizeProgressPayload({ seenItems: ['mucarela'], branchOffered: ['caldo-da-mamae'] }).seenItems, ['mucarela'], 'o campo novo vale mais')
+  })
+
+  test('createProgressSnapshot guarda os itens vistos', () => {
+    assert.deepEqual(createProgressSnapshot({ seenItems: ['mucarela'] }).seenItems, ['mucarela'])
+  })
+
+  test('offered: a sala que sorteou itens vai para o save, mesmo sem mais nada nela; lista vazia é diferente de null', () => {
+    const { roomStates } = normalizeProgressPayload({ roomStates: { '4-2': { offered: ['mucarela', 'lixo!'] }, '5-2': { offered: [] }, '6-2': { offered: 'x' } } })
+    assert.deepEqual(roomStates['4-2'].offered, ['mucarela'])
+    assert.deepEqual(roomStates['5-2'].offered, [], 'a sala viu que não tinha item: não sorteia de novo')
+    assert.equal(roomStates['6-2'], undefined, 'valor inválido vira "não viu" e a sala nem entra no save')
   })
 })
 

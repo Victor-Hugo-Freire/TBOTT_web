@@ -59,18 +59,18 @@ function onHotPlate(run) {
 describe('Café Duplo', () => {
   test('sempre anda um pouco mais rápido (speedMultiplier)', () => {
     assert.equal(getRunStats(runWith([])).moveSpeed, 1)
-    assert.equal(getRunStats(runWith(['cafe-duplo'])).moveSpeed, 1.05)
+    assert.equal(getRunStats(runWith(['cafe-duplo'])).moveSpeed, 1.15)
   })
 
   test('ao levar dano, corre boostSpeedMultiplier mais rápido por boostDurationMs', () => {
     let run = updateRun(onHotPlate(runWith(['cafe-duplo'])), IDLE, STEP)
     assert.ok(run.player.hurt)
-    assert.ok(Math.abs(getRunStats(run).moveSpeed - 1.05 * 1.4) < 1e-9)
+    assert.equal(getRunStats(run).moveSpeed, 1.6) // 1,15 x 1,4 = 1,61: o teto de STAT_LIMITS corta em 1,6
     run.obstacles = [] // sai da chapa
     run = steps(run, 3000 / STEP_MS - 2)
     assert.ok(run.effects.coffeeBoostMs > 0, 'ainda correndo antes de 3 s')
     run = steps(run, 3)
-    assert.equal(getRunStats(run).moveSpeed, 1.05)
+    assert.equal(getRunStats(run).moveSpeed, 1.15)
   })
 })
 

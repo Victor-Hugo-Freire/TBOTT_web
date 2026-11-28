@@ -9,7 +9,7 @@ import {
   WALK_FRAME_COUNT,
   WALK_STEP_DISTANCE,
 } from '../src/utils/spriteAnimation.js'
-import { getRoomMovement, moveRoomPlayer, ROOM_PLAYER_BOUNDS } from '../src/utils/roomMovement.js'
+import { getRoomMovement, moveRoomPlayer, ROOM_PLAYER_BOUNDS, ROOM_PLAYER_SPEED } from '../src/utils/roomMovement.js'
 
 describe('getWalkFrame (distância andada -> quadro)', () => {
   test('um quadro a cada 80/12 u andadas, em um ciclo de 12 quadros', () => {
@@ -28,10 +28,10 @@ describe('getWalkFrame (distância andada -> quadro)', () => {
     assert.equal(getWalkFrame(87), 1)
   })
 
-  test('na velocidade do personagem (260 u/s) são 6,5 passos por segundo', () => {
+  test('na velocidade do personagem (330 u/s) são 8,25 passos por segundo', () => {
     // 2 passos por ciclo; mais devagar que isso o pé patina, mais rápido fica frenético
-    const stepsPerSecond = (260 / WALK_CYCLE_DISTANCE) * 2
-    assert.equal(stepsPerSecond, 6.5)
+    const stepsPerSecond = (ROOM_PLAYER_SPEED / WALK_CYCLE_DISTANCE) * 2
+    assert.equal(stepsPerSecond, 8.25)
   })
 })
 
@@ -62,9 +62,9 @@ describe('animação com a colisão', () => {
   }
 
   test('andando livre, o quadro muda com a distância', () => {
-    // 15 quadros de 1/60 s a 260 u/s = 65 u andadas = quadro 9 (65 / 6,67)
-    const { distance } = walk({ x: 300, y: 400 }, ['KeyD'], 15)
-    assert.ok(Math.abs(distance - 65) < 0.0001)
+    // 12 quadros de 1/60 s a 330 u/s = 66 u andadas = quadro 9 (66 / 6,67)
+    const { distance } = walk({ x: 300, y: 400 }, ['KeyD'], 12)
+    assert.ok(Math.abs(distance - 66) < 0.0001)
     assert.equal(getWalkFrame(distance + 0.001), 9)
   })
 

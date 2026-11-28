@@ -10,7 +10,6 @@ import {
   getEntryPosition,
   getExitSide,
   getRoomDoors,
-  BOSS_BRANCH_TYPES,
   HITS_TO_OPEN,
   isNearDoor,
   OPPOSITE_SIDE,
@@ -44,14 +43,13 @@ import { updateEnemyShots } from './enemyShots.js'
 import { generateFloor, getPactRoomType, LAST_FLOOR, setPactRoomType } from './floorGenerator.js'
 import { applyDamage, DAMAGE_LIGHT, normalizeHealth } from './health.js'
 import {
-  assignPedestalItems,
+  buildItemPools,
   CHOICE_ROOM_TYPES,
   findTouchedPedestal,
-  getBranchItems,
-  getBranchPools,
+  getArcadeItem,
   getPedestalSolids,
   getRoomPedestals,
-  getRoomTypeItem,
+  offerRoomItems,
   PEDESTAL_TOP_HEIGHT,
 } from './pedestals.js'
 import { removeAccents } from './pixelFont.js'
@@ -354,7 +352,8 @@ function defeatBoss(run) {
 function dropDrum(run, room) {
   room.drumDropped = true
   const drum = getRoomObstacles(run.floor, room).filter((obstacle) => obstacle.mechanic === 'tambor')
-  const next = { ...run, drumDrop: { elapsedMs: 0 }, obstacles: [...run.obstacles, ...drum] }
+  // O pedestal do chefe aparece com o tambor: é aqui que o jogador vê o item (ele sai da lista do tipo)
+  const next = { ...run, drumDrop: { elapsedMs: 0 }, obstacles: [...run.obstacles, ...drum], seenItems: offerRoomItems(run, run.floor.number, room) }
 
   const solids = [...drum.map((obstacle) => obstacle.box), ...getPedestalSolids(getRoomPedestals(next, room))]
   const feet = getFeetBox(next.player)
@@ -436,13 +435,13 @@ function updateArcade(run, room, player, stepMs) {
   if (!firstTouch || next.arcadeSpin) return next
   if (next.grains < ARCADE_PLAY_PRICE) return showNotice(next, 'Faltam grãos')
 
-  // O item do Fliperama (o Chifre da Sorte) sai uma vez só: se ele já saiu, esse prêmio vira grãos
-  const itemId = getRoomTypeItem(next, 'fliperama')
-  const prize = rollArcadePrize(next.seed, next.floor.number, room, room.plays, Boolean(itemId) && room.prize !== itemId)
+  // Só sai um item por Fliperama (um por andar): se já saiu um nesta sala, ou o jogador já tem todos, esse prêmio vira grãos
+  const itemId = room.prize === null ? getArcadeItem(next) : null
+  const prize = rollArcadePrize(next.seed, next.floor.number, room, room.plays, itemId)
   room.plays += 1
   if (prize.kind === 'item') {
     const point = getLayoutPoints(room.layoutId).items[0]
-    room.prize = itemId
+    room.prize = prize.itemId
     room.emptied = room.emptied.filter((id) => id !== `${point.col}-${point.row}`)
   }
   if (prize.kind === 'graos' || prize.kind === 'garfo') {
@@ -516,6 +515,7 @@ function enterRoom(run, floor, room, position, direction = 'down') {
     ...run,
     drumDrop, // { elapsedMs } enquanto o tambor cai do céu (veja getDrumFall), senão null
     drumWaitMs: 0, // ms até o tambor cair, depois que o chefe morre (veja defeatBoss); sair da sala antes faz ele cair ao voltar
+    seenItems: offerRoomItems(run, floor.number, room), // a sala sorteia os itens dos pedestais na hora em que o jogador a vê
     floor,
     roomId: room.id,
     player: { ...createPlayer(position), direction },
@@ -591,7 +591,7 @@ function getSavedPactRoomType(floor) {
 // O que mudou em cada sala do andar, para o progresso salvo: obstáculos quebrados, batidas
 // (parede da adega e tambor), se a sala trancada já foi aberta (garfo ou grão), se ele já dormiu na rede,
 // os pedestais que ficaram vazios, o que está no chão, as recompensas de sala limpa já dadas e, no Fliperama,
-// as jogadas e o item no pedestal. Só entram as salas em que algo mudou (a Adega visitada sempre entra:
+// as jogadas e o item no pedestal, e os itens que a sala sorteou (offered). Só entram as salas em que algo mudou (a Adega visitada sempre entra:
 // o chão dela começa com grãos e garfo, e o save guarda o que sobrou, mesmo que não tenha sobrado nada).
 export function getRoomStates(floor) {
   const states = {}
@@ -599,7 +599,7 @@ export function getRoomStates(floor) {
     const changed = room.removed.length > 0 || room.hits > 0 || room.unlocked || room.slept || room.emptied.length > 0
     // O chão da Adega começa cheio: ele só entra no save depois que o jogador passou por ela
     const hasDrops = room.type === 'adega' ? room.visited : room.drops.length > 0
-    if (changed || hasDrops || room.rewards > 0 || room.plays > 0 || room.prize !== null) {
+    if (changed || hasDrops || room.rewards > 0 || room.plays > 0 || room.prize !== null || room.offered !== null) {
       states[room.id] = {
         removed: [...room.removed],
         hits: room.hits,
@@ -611,6 +611,7 @@ export function getRoomStates(floor) {
         rewards: room.rewards,
         plays: room.plays,
         prize: room.prize,
+        offered: room.offered ? [...room.offered] : null,
       }
     }
   }
@@ -629,7 +630,8 @@ export function getRoomStates(floor) {
 // enemyCatalog = inimigos do catálogo, por id (buildEnemyCatalog); vazio = nenhuma sala tem inimigos.
 // bossCatalog = chefes do catálogo, por id (buildBossCatalog); vazio = a sala do chefe fica limpa ao entrar, sem luta.
 // pactRoomType = a sala ao lado do chefe, já decidida pela luta ('pacto' ou 'god'); null = vale a geração do andar.
-// branchOffered = os itens que as salas do Pacto/God de andares anteriores já ofereceram (não voltam; veja getBranchItems).
+// seenItems = os itens que o jogador já viu na run (nas salas de andares anteriores e nas deste): não voltam às listas de
+// itens (veja offerRoomItems). Os itens que ele tem contam como vistos, mesmo num save sem a lista.
 export function createRun({
   seed,
   floorNumber = 1,
@@ -646,7 +648,7 @@ export function createRun({
   enemyCatalog = {},
   bossCatalog = {},
   pactRoomType = null,
-  branchOffered = [],
+  seenItems = [],
   items = [],
   floorHealsUsed = 0,
 }) {
@@ -675,6 +677,7 @@ export function createRun({
     saved.rewards = state.rewards ?? 0
     saved.plays = state.plays ?? 0 // Fliperama: jogadas feitas (o sorteio continua de onde parou)
     saved.prize = state.prize ?? null // Fliperama: o item que saiu no tambor e ainda está no pedestal
+    saved.offered = state.offered ?? null // os itens que a sala sorteou quando ele a viu (continuam os mesmos)
   }
   // O chefe deste andar já foi vencido: a sala ao lado continua sendo a que a luta decidiu
   if (pactRoomType) setPactRoomType(floor, pactRoomType)
@@ -682,6 +685,11 @@ export function createRun({
   // Save antigo (sem o estado das salas) dentro da adega: a parede da origem abre, senão ele ficaria preso
   if (room.type === 'adega') {
     floor.rooms.find((other) => other.secret?.roomId === room.id).hits = HITS_TO_OPEN
+  }
+
+  const seen = [...seenItems]
+  for (const id of items) {
+    if (!seen.includes(id)) seen.push(id)
   }
 
   const start = {
@@ -692,9 +700,8 @@ export function createRun({
     bossCatalog,
     bosses: pickRunBosses(seed, bossCatalog), // o chefe de cada andar (bosses.js): não vai para o save, sai da seed
     items: [...items], // na ordem em que foram pegos
-    pedestalItems: assignPedestalItems(seed, catalog), // itens dos pedestais de todos os andares (pedestals.js)
-    branchPools: getBranchPools(seed, catalog), // os itens do Pacto e do God (não vão para o save: saem da seed)
-    branchOffered: [...branchOffered], // o que as salas do Pacto/God de andares anteriores já ofereceram (vai no save)
+    itemPools: buildItemPools(seed, catalog), // a lista de itens de cada tipo de sala, embaralhada pela seed (não vai para o save)
+    seenItems: seen, // os itens que ele já viu: saem das listas e não voltam (vai no save)
     pickup: null, // item pego agora, sobre a cabeça do Tung: { itemId, elapsedMs } (some depois de PICKUP_MS)
     vanishing: [], // itens sumindo da sala de escolha: { roomId, pedestalId, itemId, elapsedMs } (VANISH_MS)
     effects: createItemEffects(floorHealsUsed), // tempos e contagens dos efeitos dos itens (itemEffects.js)
@@ -737,7 +744,7 @@ export function createRunSnapshot(run, elapsedMs) {
     items: run.items,
     floorHealsUsed: run.effects.floorHealsUsed,
     pactRoomType: getSavedPactRoomType(run.floor),
-    branchOffered: run.branchOffered,
+    seenItems: run.seenItems,
   })
 }
 
@@ -1001,6 +1008,7 @@ function updateRoom(run, input, deltaSeconds) {
     if (!hasFight(run, target)) target.cleared = true
     return {
       ...next,
+      seenItems: offerRoomItems(next, run.floor.number, target), // ele já vê a sala (e os pedestais dela) deslizando para dentro
       transition: {
         type: 'room',
         side,
@@ -1040,10 +1048,6 @@ function updateFloorTransition(run, stepMs) {
     next.transition.switched = true
     // A tela fica escura: o fim da run é mostrado pela página
     if (run.floor.number >= LAST_FLOOR) return { ...next, finished: true }
-
-    // Os itens que a sala do Pacto/God deste andar ofereceu não voltam nos próximos (mesmo os que ele recusou)
-    const branchRoom = run.floor.rooms.find((room) => BOSS_BRANCH_TYPES.includes(room.type))
-    if (branchRoom) next.branchOffered = [...run.branchOffered, ...getBranchItems(run, branchRoom)]
 
     const floor = generateFloor(run.seed, run.floor.number + 1)
     prepareCellarDrops(floor)

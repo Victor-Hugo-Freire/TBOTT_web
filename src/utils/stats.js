@@ -6,9 +6,9 @@ import { CHARACTER_STATS } from '../data/characterStats.js'
 // Mínimo e máximo de cada atributo, depois de todos os bônus. Ajuste os limites aqui.
 export const STAT_LIMITS = {
   damage: { min: 1, max: 20 }, // pontos por golpe
-  moveSpeed: { min: 0.5, max: 1.6 }, // 1,6 = 416 u/s
+  moveSpeed: { min: 0.5, max: 1.6 }, // 1,6 = 528 u/s
   attackSpeed: { min: 0.5, max: 2 }, // 2 = golpe de 315 ms
-  maxHealth: { min: 2, max: 12 }, // de 1 a 6 corações
+  maxHealth: { min: 2, max: 10 }, // de 1 a 5 corações (o teto do jogo são 5)
   invincibilityMs: { min: 500, max: 2000 },
   attackArea: { min: 1, max: 1.5 }, // 1,5 = caixa do golpe 50% maior
 }

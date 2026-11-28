@@ -1,7 +1,6 @@
+import { ELIXIR_ITEM_ID } from '../data/characterUnlocks.js'
 import { SHOP_PRICES } from '../data/economy.js'
 import { overlaps } from './collision.js'
-import { BOSS_BRANCH_TYPES } from './doors.js'
-import { generateFloor, LAST_FLOOR } from './floorGenerator.js'
 import { createRandom, mixSeed, shuffle } from './random.js'
 import { getCellRect, getLayoutPoints } from './roomLayout.js'
 import { getFeetBox } from './roomMovement.js'
@@ -16,11 +15,19 @@ import { getFeetBox } from './roomMovement.js'
 // - No Fliperama, o pedestal à frente do tambor recebe o item que sair na jogada (veja arcade.js).
 // - No Palco, pegar a Batuta começa a luta das ondas (run.js).
 // Cada item vem do catálogo da API: o campo roomTypes diz em que sala ele aparece.
+// Os itens de uma sala são sorteados quando o jogador a VÊ (offerRoomItems), e não de uma vez no começo da run:
+// a sala que ele nunca visita não gasta item da lista do tipo dela.
 
 // Salas com pedestal de item e a imagem do pedestal de cada uma (PEDESTAL_SPRITES, em roomSprites.js).
 // A sala do God e o Palco não têm pedestal próprio: usam o comum. O Palco fica por último: assim o sorteio dos
 // itens das outras salas não muda (cada tipo embaralha a sua lista nesta ordem).
 export const PEDESTAL_VARIANTS = { tesouro: 'base', chefe: 'base', god: 'base', adega: 'adega', pacto: 'pacto', palco: 'base' }
+
+// Os tipos de sala que sorteiam itens no offerRoomItems (o Fliperama de fora: o item dele sai da jogada)
+const ITEM_ROOM_TYPES = [...Object.keys(PEDESTAL_VARIANTS), 'loja']
+// Os tipos que têm uma lista de itens (buildItemPools). A Loja e o Fliperama vêm depois do Palco, pelo mesmo motivo dele:
+// o sorteio das listas dos outros tipos não muda.
+const ITEM_POOL_TYPES = [...ITEM_ROOM_TYPES, 'fliperama']
 
 // Salas de escolha: pegar um item esvazia todos os pedestais da sala
 export const CHOICE_ROOM_TYPES = ['tesouro', 'god']
@@ -44,20 +51,24 @@ export const PEDESTAL_TOP_HEIGHT = 30
 // Número que separa o sorteio dos itens dos outros sorteios da run (os andares usam mixSeed(seed, 1 a 5))
 const ITEM_DRAW_SEED = 9100
 
-// O Elixir Elétrico (o único item da Adega) só existe em ELIXIR_CHANCE das runs: ele desbloqueia o Tung Tung Sabor, então
-// é raro de propósito. Quando existe, fica na Adega de um andar sorteado entre os de ELIXIR_FLOORS; as outras Adegas ficam
-// sem item (só os grãos e garfos delas). Sorteio próprio da seed, para não mudar o dos outros itens.
+// O Elixir Elétrico (o item mais raro da Adega) só existe em ELIXIR_CHANCE das runs: ele desbloqueia o Tung Tung Sabor, então
+// é raro de propósito. Quando existe, fica na Adega de um andar sorteado entre os de ELIXIR_FLOORS. Sorteio próprio da seed,
+// para não mudar o dos outros itens.
 export const ELIXIR_CHANCE = 0.05
 export const ELIXIR_FLOORS = [1, 2, 3, 4]
 const ELIXIR_SEED = 9200
 
-// Os itens de cada tipo de sala com pedestal, embaralhados pela seed: { tipo: [ids] }. A ordem é a em que as salas do
-// tipo pegam os itens. O sorteio anda tipo por tipo na ordem de PEDESTAL_VARIANTS, então a lista de um tipo não
-// depende do que as salas fizeram com ela.
-function buildItemPools(seed, catalog) {
+// As outras Adegas (todas as dos andares 1 a 4 que o jogador achar) levam um item comum em CELLAR_ITEM_CHANCE das vezes;
+// as outras ficam sem item (só os grãos e garfos delas). Sorteio próprio da seed e do andar.
+export const CELLAR_ITEM_CHANCE = 0.25
+const CELLAR_SEED = 9400
+
+// Os itens de cada tipo de sala, embaralhados pela seed: { tipo: [ids] }. É de onde as salas tiram os itens (offerRoomItems).
+// O sorteio anda tipo por tipo na ordem de ITEM_POOL_TYPES, então a lista de um tipo não depende das outras.
+export function buildItemPools(seed, catalog) {
   const random = createRandom(mixSeed(seed, ITEM_DRAW_SEED))
   const pools = {}
-  for (const type of Object.keys(PEDESTAL_VARIANTS)) {
+  for (const type of ITEM_POOL_TYPES) {
     const candidates = []
     for (const id of Object.keys(catalog)) {
       const { roomTypes } = catalog[id]
@@ -68,57 +79,61 @@ function buildItemPools(seed, catalog) {
   return pools
 }
 
-// Os itens da sala ao lado do chefe, por tipo: { pacto: [ids], god: [ids] }. Quem pega deles é getBranchItems.
-export function getBranchPools(seed, catalog) {
-  const pools = buildItemPools(seed, catalog)
-  return { pacto: pools.pacto, god: pools.god }
+// Em que andar o Elixir cai nesta run (0 = a run não tem Elixir): sorteio próprio da seed
+export function getElixirFloor(seed) {
+  const random = createRandom(mixSeed(seed, ELIXIR_SEED))
+  const hasElixir = random() < ELIXIR_CHANCE
+  const floor = ELIXIR_FLOORS[Math.floor(random() * ELIXIR_FLOORS.length)]
+  return hasElixir ? floor : 0
 }
 
-// Itens da sala do Pacto ou do God de um andar. Vêm do tipo FINAL da sala (a luta com o chefe decide se ela é o Pacto ou
-// o God: setPactRoomType), e não do tipo que o andar sorteou na geração: antes o item podia ser de outro tipo (o Caldo
-// de graça no Pacto). Cada item aparece em UMA sala só da run, a primeira cujo tipo final combina com ele: o que já foi
-// oferecido em andares anteriores (run.branchOffered, que vai no save) não volta, mesmo que o jogador tenha recusado.
-// Um item por casa 't' do layout atual da sala; quando a lista acaba, a sala fica com menos pedestais (ou nenhum).
-export function getBranchItems(run, room) {
-  const pool = run.branchPools?.[room.type] ?? []
-  const offered = run.branchOffered ?? []
-  const count = getLayoutPoints(room.layoutId).items.length
-  const items = []
+// Quantos itens a sala mostra: um por casa 't' do layout. A Loja vende um item só (os outros pedestais são garfo e coração).
+function getItemCount(room) {
+  if (room.type === 'loja') return 1
+  return getLayoutPoints(room.layoutId).items.length
+}
+
+// Adega: no andar do Elixir ela leva o Elixir. Nas outras, cada Adega tem CELLAR_ITEM_CHANCE de levar um item comum
+// (sorteio da seed e do andar, então não depende do caminho do jogador). Devolve a lista com 0 ou 1 item.
+function pickCellarItems(run, floorNumber, pool) {
+  if (getElixirFloor(run.seed) === floorNumber && pool.includes(ELIXIR_ITEM_ID)) return [ELIXIR_ITEM_ID]
+  const random = createRandom(mixSeed(mixSeed(run.seed, CELLAR_SEED), floorNumber))
+  if (random() >= CELLAR_ITEM_CHANCE) return []
   for (const id of pool) {
-    if (items.length >= count) break
-    if (!offered.includes(id)) items.push(id)
+    if (id !== ELIXIR_ITEM_ID && !run.seenItems.includes(id)) return [id]
   }
-  return items
+  return []
 }
 
-// Itens de cada pedestal da run inteira, decididos uma vez no começo dela (createRun).
-// Os itens de cada tipo de sala são embaralhados pela seed. Depois, do andar 1 ao 5, cada sala com pedestal
-// pega os próximos itens da lista do tipo dela, um por casa 't' do layout. Assim nenhum item repete na run,
-// nem nas salas de escolha; quando a lista acaba, a sala fica com menos pedestais (ou nenhum).
-// Fora disso: a sala do Pacto/God (os itens dela dependem de como a luta com o chefe termina: getBranchItems).
-// Devolve { 'andar:idDaSala': [ids dos itens, na ordem das casas 't'] }. Não vai para o save: sai da seed.
-export function assignPedestalItems(seed, catalog) {
-  const pools = buildItemPools(seed, catalog)
-
-  // Em que andar o Elixir cai nesta run (ou nenhum): sorteio próprio da seed
-  const elixirRandom = createRandom(mixSeed(seed, ELIXIR_SEED))
-  const hasElixir = elixirRandom() < ELIXIR_CHANCE
-  const elixirFloor = ELIXIR_FLOORS[Math.floor(elixirRandom() * ELIXIR_FLOORS.length)]
-
-  const assigned = {}
-  for (let floorNumber = 1; floorNumber <= LAST_FLOOR; floorNumber++) {
-    for (const room of generateFloor(seed, floorNumber).rooms) {
-      const pool = pools[room.type]
-      if (!pool || BOSS_BRANCH_TYPES.includes(room.type)) continue
-      const count = getLayoutPoints(room.layoutId).items.length
-      const items = []
-      // A Adega só leva o item (o Elixir) se a run tem Elixir e o andar é o sorteado; as outras ficam sem pedestal
-      const hasItem = room.type !== 'adega' || (hasElixir && floorNumber === elixirFloor)
-      for (let i = 0; i < count && pool.length > 0 && hasItem; i++) items.push(pool.shift())
-      assigned[`${floorNumber}:${room.id}`] = items
+// O jogador VÊ a sala (cruza a porta dela, começa ou continua a run nela, ou, no Chefe, o tambor cai): ela sorteia os
+// itens dos pedestais. Cada item sai da lista do tipo (run.itemPools) quando é visto, e só então: sala que ele nunca
+// visita não gasta item, e o item que ele viu (pegou ou recusou) não volta. Os itens ficam guardados na sala (room.offered,
+// que vai no save), então ela mostra sempre os mesmos. O Fliperama não entra aqui: o item dele sai da jogada (arcade.js).
+// Devolve a lista de itens vistos da run (run.seenItems) já com os desta sala.
+export function offerRoomItems(run, floorNumber, room) {
+  if (room.offered || !ITEM_ROOM_TYPES.includes(room.type)) return run.seenItems
+  if (room.type === 'chefe' && !room.drumDropped) return run.seenItems // o pedestal do chefe só aparece com o tambor
+  const pool = run.itemPools[room.type] ?? []
+  let items = []
+  if (room.type === 'adega') {
+    items = pickCellarItems(run, floorNumber, pool)
+  } else {
+    for (const id of pool) {
+      if (items.length >= getItemCount(room)) break
+      if (!run.seenItems.includes(id)) items.push(id)
     }
   }
-  return assigned
+  room.offered = items
+  return [...run.seenItems, ...items]
+}
+
+// O item que sai no prêmio de item do Fliperama: o primeiro da lista da seed que o jogador ainda não tem, ou null
+// (quem já tem os dois itens recebe grãos no lugar). Só sai um por Fliperama, ou seja, um por andar (run.js).
+export function getArcadeItem(run) {
+  for (const id of run.itemPools.fliperama ?? []) {
+    if (!run.items.includes(id)) return id
+  }
+  return null
 }
 
 // Pedestais da sala. Cada um: { id, x, y, box, variant, itemId, consumable, price, maxHealthCost }.
@@ -136,7 +151,7 @@ export function getRoomPedestals(run, room) {
   if (!variant) return []
   if (room.type === 'chefe' && !room.drumDropped) return [] // o pedestal do chefe aparece junto com o tambor
 
-  const items = BOSS_BRANCH_TYPES.includes(room.type) ? getBranchItems(run, room) : (run.pedestalItems[`${run.floor.number}:${room.id}`] ?? [])
+  const items = room.offered ?? [] // os itens que a sala sorteou quando o jogador a viu (offerRoomItems)
   const points = getLayoutPoints(room.layoutId).items
   const pedestals = []
   for (let index = 0; index < items.length; index++) {
@@ -172,20 +187,13 @@ function createPedestal(col, row, variant, goods) {
   }
 }
 
-// Primeiro item do catálogo (na ordem da API) que aparece neste tipo de sala e que o jogador ainda não tem, ou null
-export function getRoomTypeItem(run, roomType) {
-  for (const id of Object.keys(run.catalog)) {
-    const { roomTypes } = run.catalog[id]
-    if (Array.isArray(roomTypes) && roomTypes.includes(roomType) && !run.items.includes(id)) return id
-  }
-  return null
-}
-
 // Loja: o balcão vende SHOP_GOODS, cada pedestal uma vez só (o vendido fica vazio). O pedestal do meio vende o item
 // da Loja pelo preço do catálogo; se o jogador já tem o item, ele vende um coração. O pedestal-loja tem uma plaquinha
 // com o grão (sem número); o preço de verdade é desenhado embaixo dela, por drawPedestals.js.
 function getShopPedestals(run, room) {
-  const shopItem = getRoomTypeItem(run, 'loja')
+  // O item à venda é o que a Loja sorteou quando o jogador a viu; se ele já o tem (ou a lista acabou), vende um coração
+  const offered = room.offered?.[0] ?? null
+  const shopItem = offered && !run.items.includes(offered) ? offered : null
   const points = getLayoutPoints(room.layoutId).items
   const pedestals = []
   for (let index = 0; index < points.length && index < SHOP_GOODS.length; index++) {

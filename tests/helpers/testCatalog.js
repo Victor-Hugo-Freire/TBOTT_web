@@ -15,7 +15,7 @@ const ITEMS = [
     name: 'Café Duplo',
     rarity: 'comum',
     roomTypes: ['tesouro'],
-    effect: { trigger: 'levar-dano', speedMultiplier: 1.05, boostSpeedMultiplier: 1.4, boostDurationMs: 3000 },
+    effect: { trigger: 'levar-dano', speedMultiplier: 1.15, boostSpeedMultiplier: 1.4, boostDurationMs: 3000 },
   },
   {
     id: 'caldo-da-mamae',

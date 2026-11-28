@@ -6,17 +6,20 @@ import { overlaps } from '../src/utils/collision.js'
 import { getEntryPosition, SIDES } from '../src/utils/doors.js'
 import { generateFloor, LAST_FLOOR } from '../src/utils/floorGenerator.js'
 import {
-  assignPedestalItems,
+  buildItemPools,
+  CELLAR_ITEM_CHANCE,
   CHOICE_ROOM_TYPES,
   ELIXIR_CHANCE,
   ELIXIR_FLOORS,
   findNearbyPedestal,
   findTouchedPedestal,
+  getArcadeItem,
+  getElixirFloor,
   getPedestalSolids,
   getRoomPedestals,
-  getRoomTypeItem,
   hasGoods,
   INFO_DISTANCE,
+  offerRoomItems,
   PEDESTAL_VARIANTS,
 } from '../src/utils/pedestals.js'
 import { FIN_LAP_MS, getSharkFinPosition, isInPuddle, isNearFin } from '../src/utils/roomInteractions.js'
@@ -24,15 +27,15 @@ import { getLayoutPoints, ROOM_LAYOUTS } from '../src/utils/roomLayout.js'
 import { getFeetBox } from '../src/utils/roomMovement.js'
 import { TEST_CATALOG, TREASURE_ITEMS } from './helpers/testCatalog.js'
 
-// Sala e run mínimas, só com o que getRoomPedestals lê. items = os itens dos pedestais da sala, na ordem das casas 't'.
+// Sala e run mínimas, só com o que getRoomPedestals lê. items = os itens que a sala sorteou (room.offered), na ordem das
+// casas 't': fakeRun já os põe na sala, como se o jogador a tivesse visto.
 function fakeRoom(layoutId, fields = {}) {
   const type = ROOM_LAYOUTS.find((layout) => layout.id === layoutId).type
-  return { id: '4-4', type, layoutId, cleared: true, emptied: [], ...fields }
+  return { id: '4-4', type, layoutId, cleared: true, emptied: [], offered: null, ...fields }
 }
 function fakeRun(room, items, fields = {}) {
-  // Pacto/God: os itens vêm de branchPools (getBranchItems); aqui a lista dada vale como a lista dos dois tipos
-  const branchPools = { pacto: items, god: items }
-  return { catalog: TEST_CATALOG, floor: { number: 1 }, items: [], pedestalItems: { [`1:${room.id}`]: items }, branchPools, branchOffered: [], ...fields }
+  room.offered = items
+  return { catalog: TEST_CATALOG, floor: { number: 1 }, items: [], ...fields }
 }
 // Pedestais de um layout com itens de Tesouro em todas as casas 't'
 function pedestalsOf(layoutId) {
@@ -95,25 +98,40 @@ describe('pedestais nos layouts', () => {
   })
 })
 
-describe('itens dos pedestais da run (assignPedestalItems)', () => {
+// Uma run de teste que PASSA POR TODAS as salas, do andar 1 ao 5, na ordem em que o gerador as lista, vendo os itens de
+// cada uma (offerRoomItems). Devolve os itens de cada sala ('andar:sala': [ids]) e a run no fim.
+function visitAllRooms(seed, catalog = TEST_CATALOG) {
+  const run = { seed, catalog, itemPools: buildItemPools(seed, catalog), seenItems: [], items: [] }
+  const offered = {}
+  for (let floorNumber = 1; floorNumber <= LAST_FLOOR; floorNumber++) {
+    for (const room of generateFloor(seed, floorNumber).rooms) {
+      room.drumDropped = true // o tambor do chefe já caiu: o pedestal dele existe
+      run.seenItems = offerRoomItems(run, floorNumber, room)
+      if (room.offered) offered[`${floorNumber}:${room.id}`] = room.offered
+    }
+  }
+  return { run, offered }
+}
+
+describe('itens das salas, sorteados quando o jogador as vê (offerRoomItems)', () => {
   test('a mesma seed dá sempre os mesmos itens nas mesmas salas', () => {
-    assert.deepEqual(assignPedestalItems(42, TEST_CATALOG), assignPedestalItems(42, TEST_CATALOG))
+    assert.deepEqual(visitAllRooms(42).offered, visitAllRooms(42).offered)
   })
 
   test('nenhum item repete na run, nem nas salas de escolha', () => {
     for (let seed = 1; seed <= 60; seed++) {
-      const all = Object.values(assignPedestalItems(seed, TEST_CATALOG)).flat()
+      const all = Object.values(visitAllRooms(seed).offered).flat()
       assert.equal(new Set(all).size, all.length, `seed ${seed}`)
     }
   })
 
   test('cada sala recebe um item por casa de pedestal, enquanto a lista do tipo dela tiver itens', () => {
     for (let seed = 1; seed <= 30; seed++) {
-      const assigned = assignPedestalItems(seed, TEST_CATALOG)
+      const { offered } = visitAllRooms(seed)
       let treasureLeft = TREASURE_ITEMS.length
       for (let floorNumber = 1; floorNumber <= LAST_FLOOR; floorNumber++) {
         for (const room of generateFloor(seed, floorNumber).rooms.filter((item) => item.type === 'tesouro')) {
-          const items = assigned[`${floorNumber}:${room.id}`]
+          const items = offered[`${floorNumber}:${room.id}`]
           const expected = Math.min(getLayoutPoints(room.layoutId).items.length, treasureLeft)
           assert.equal(items.length, expected, `seed ${seed} andar ${floorNumber}`)
           for (const id of items) assert.ok(TREASURE_ITEMS.includes(id))
@@ -125,25 +143,95 @@ describe('itens dos pedestais da run (assignPedestalItems)', () => {
 
   test('item de sala com um item só (Chefe): só a primeira sala daquele tipo recebe', () => {
     const seed = 5
-    const assigned = assignPedestalItems(seed, TEST_CATALOG)
+    const { offered } = visitAllRooms(seed)
     const bossItems = []
     for (let floorNumber = 1; floorNumber <= LAST_FLOOR; floorNumber++) {
       const boss = generateFloor(seed, floorNumber).rooms.find((room) => room.type === 'chefe')
-      bossItems.push(assigned[`${floorNumber}:${boss.id}`])
+      bossItems.push(offered[`${floorNumber}:${boss.id}`])
     }
     assert.deepEqual(bossItems, [['rolo-de-bronze'], [], [], [], []])
   })
 
   test('sem catálogo, nenhuma sala tem item', () => {
-    for (const items of Object.values(assignPedestalItems(3, {}))) assert.deepEqual(items, [])
+    for (const items of Object.values(visitAllRooms(3, {}).offered)) assert.deepEqual(items, [])
   })
 
   test('há salas de escolha (2 itens) entre as seeds', () => {
     let choices = 0
     for (let seed = 1; seed <= 40; seed++) {
-      for (const items of Object.values(assignPedestalItems(seed, TEST_CATALOG))) if (items.length === 2) choices += 1
+      for (const items of Object.values(visitAllRooms(seed).offered)) if (items.length === 2) choices += 1
     }
     assert.ok(choices > 0)
+  })
+
+  test('sala que o jogador nunca visita não gasta item: o que ela guardaria fica para a próxima', () => {
+    const seed = 12345
+    const rooms = []
+    for (let floorNumber = 1; floorNumber <= LAST_FLOOR; floorNumber++) {
+      for (const room of generateFloor(seed, floorNumber).rooms.filter((item) => item.type === 'tesouro')) rooms.push({ floorNumber, room })
+    }
+    assert.ok(rooms.length >= 2)
+    const run = { seed, catalog: TEST_CATALOG, itemPools: buildItemPools(seed, TEST_CATALOG), seenItems: [], items: [] }
+    const pool = run.itemPools.tesouro
+    // pula a 1ª sala do Tesouro e entra direto na 2ª: ela recebe os PRIMEIROS itens da lista
+    run.seenItems = offerRoomItems(run, rooms[1].floorNumber, rooms[1].room)
+    const secondCount = getLayoutPoints(rooms[1].room.layoutId).items.length
+    assert.deepEqual(rooms[1].room.offered, pool.slice(0, secondCount))
+    // e só então ele entra na 1ª: ela recebe os itens seguintes (os que a 2ª não viu)
+    run.seenItems = offerRoomItems(run, rooms[0].floorNumber, rooms[0].room)
+    const firstCount = getLayoutPoints(rooms[0].room.layoutId).items.length
+    assert.deepEqual(rooms[0].room.offered, pool.slice(secondCount, secondCount + firstCount))
+    assert.equal(rooms[0].room.offered.some((id) => rooms[1].room.offered.includes(id)), false, 'nenhum item nas duas salas')
+  })
+
+  test('a sala sorteia uma vez só: ver de novo mostra os mesmos itens e não gasta outros', () => {
+    const seed = 12345
+    const room = generateFloor(seed, 1).rooms.find((item) => item.type === 'tesouro')
+    const run = { seed, catalog: TEST_CATALOG, itemPools: buildItemPools(seed, TEST_CATALOG), seenItems: [], items: [] }
+    const seen = offerRoomItems(run, 1, room)
+    const offered = [...room.offered]
+    assert.deepEqual(seen, offered)
+    assert.deepEqual(offerRoomItems({ ...run, seenItems: seen }, 1, room), seen, 'a lista de vistos não muda')
+    assert.deepEqual(room.offered, offered)
+  })
+
+  test('o item que o jogador já viu (pegou ou recusou) não volta em outra sala', () => {
+    const seed = 12345
+    const room = generateFloor(seed, 1).rooms.find((item) => item.type === 'tesouro')
+    const pool = buildItemPools(seed, TEST_CATALOG).tesouro
+    const run = { seed, catalog: TEST_CATALOG, itemPools: buildItemPools(seed, TEST_CATALOG), seenItems: [pool[0]], items: [] }
+    offerRoomItems(run, 1, room)
+    assert.equal(room.offered.includes(pool[0]), false)
+    assert.equal(room.offered[0], pool[1])
+  })
+
+  test('sala sem pedestal de item (inicial, comum, Descanso, Fliperama) não sorteia nada', () => {
+    const run = { seed: 7, catalog: TEST_CATALOG, itemPools: buildItemPools(7, TEST_CATALOG), seenItems: [], items: [] }
+    for (const type of ['inicial', 'comum', 'descanso', 'fliperama']) {
+      const room = { id: '4-4', type, layoutId: null, offered: null }
+      assert.deepEqual(offerRoomItems(run, 1, room), [], type)
+      assert.equal(room.offered, null, type)
+    }
+  })
+
+  test('o pedestal do chefe só sorteia quando o tambor cai', () => {
+    const run = { seed: 7, catalog: TEST_CATALOG, itemPools: buildItemPools(7, TEST_CATALOG), seenItems: [], items: [] }
+    const boss = { id: '4-4', type: 'chefe', layoutId: 'chefe', drumDropped: false, offered: null }
+    assert.deepEqual(offerRoomItems(run, 1, boss), [])
+    assert.equal(boss.offered, null)
+    boss.drumDropped = true
+    assert.deepEqual(offerRoomItems(run, 1, boss), ['rolo-de-bronze'])
+    assert.deepEqual(boss.offered, ['rolo-de-bronze'])
+  })
+
+  test('Loja: vende um item só por Loja, tirado da lista do tipo; sem item na lista, o pedestal vende coração', () => {
+    const run = { seed: 7, catalog: TEST_CATALOG, itemPools: buildItemPools(7, TEST_CATALOG), seenItems: [], items: [] }
+    const shop = { id: '4-4', type: 'loja', layoutId: 'loja', offered: null }
+    assert.deepEqual(offerRoomItems(run, 1, shop), ['tiramisu'], 'a lista de vistos ganha o item da Loja')
+    assert.deepEqual(shop.offered, ['tiramisu'])
+    const nextShop = { id: '2-2', type: 'loja', layoutId: 'loja', offered: null }
+    offerRoomItems({ ...run, seenItems: ['tiramisu'] }, 2, nextShop)
+    assert.deepEqual(nextShop.offered, [], 'o Tiramisu já foi visto')
   })
 })
 
@@ -226,9 +314,15 @@ describe('perto do pedestal: encostar e ler a descrição', () => {
 })
 
 describe('Loja: o balcão vende garfo, o item da Loja e coração, por grãos', () => {
+  test('a Loja sem item sorteado (lista do tipo vazia) vende coração no pedestal do meio', () => {
+    const shop = fakeRoom('loja')
+    const middle = getRoomPedestals(fakeRun(shop, []), shop)[1]
+    assert.deepEqual([middle.consumable, middle.itemId], ['coracao', null])
+  })
+
   test('da esquerda para a direita: garfo (7), Tiramisu (preço do catálogo, 15) e coração (5), no pedestal da Loja (a plaquinha da arte só tem o grão)', () => {
     const shop = fakeRoom('loja')
-    const pedestals = getRoomPedestals(fakeRun(shop, []), shop)
+    const pedestals = getRoomPedestals(fakeRun(shop, ['tiramisu']), shop)
     assert.deepEqual(
       pedestals.map((pedestal) => [pedestal.id, pedestal.consumable, pedestal.itemId, pedestal.price, pedestal.variant]),
       [
@@ -241,7 +335,7 @@ describe('Loja: o balcão vende garfo, o item da Loja e coração, por grãos', 
 
   test('com o Tiramisu já pego, o pedestal do meio vende um coração', () => {
     const shop = fakeRoom('loja')
-    const middle = getRoomPedestals(fakeRun(shop, [], { items: ['tiramisu'] }), shop)[1]
+    const middle = getRoomPedestals(fakeRun(shop, ['tiramisu'], { items: ['tiramisu'] }), shop)[1]
     assert.deepEqual([middle.consumable, middle.itemId, middle.price], ['coracao', null, SHOP_PRICES.coracao])
   })
 
@@ -278,16 +372,31 @@ describe('Fliperama: o pedestal à frente do tambor', () => {
     assert.deepEqual(getRoomPedestals(fakeRun(taken, [], { roomId: taken.id }), taken), [])
   })
 
-  test('o item do tipo da sala: o primeiro do catálogo que o jogador ainda não tem', () => {
-    assert.equal(getRoomTypeItem({ catalog: TEST_CATALOG, items: [] }, 'fliperama'), 'chifre-da-sorte')
-    assert.equal(getRoomTypeItem({ catalog: TEST_CATALOG, items: ['chifre-da-sorte'] }, 'fliperama'), null)
-    assert.equal(getRoomTypeItem({ catalog: TEST_CATALOG, items: [] }, 'loja'), 'tiramisu')
+  test('o item do prêmio: o primeiro da lista da seed que o jogador ainda não tem; com todos, nenhum', () => {
+    const run = (items, pool = ['b', 'a']) => ({ itemPools: { fliperama: pool }, items })
+    assert.equal(getArcadeItem(run([])), 'b')
+    assert.equal(getArcadeItem(run(['b'])), 'a', 'com o primeiro, sai o outro')
+    assert.equal(getArcadeItem(run(['a', 'b'])), null, 'com os dois, os grãos')
+    assert.equal(getArcadeItem({ itemPools: {}, items: [] }), null)
+    assert.equal(getArcadeItem({ itemPools: buildItemPools(9, TEST_CATALOG), items: [] }), 'chifre-da-sorte')
+  })
+
+  test('os dois itens do Fliperama saem na ordem da seed: a lista tem os dois, sem repetir', () => {
+    const catalog = { ...TEST_CATALOG, 'dado': { id: 'dado', name: 'Dado', rarity: 'incomum', roomTypes: ['fliperama'], effect: {} } }
+    const firsts = new Set()
+    for (let seed = 1; seed <= 40; seed++) {
+      const pool = buildItemPools(seed, catalog).fliperama
+      assert.deepEqual([...pool].sort(), ['chifre-da-sorte', 'dado'])
+      firsts.add(pool[0])
+    }
+    assert.equal(firsts.size, 2, 'cada um sai primeiro em algumas seeds')
   })
 })
 
-// Itens (por 'andar:sala') das salas que não são Adega, Pacto nem God na seed 12345, como eram antes das regras do Elixir
-// e do Pacto/God (a sala do God desta seed levava o Caldo na geração; agora o item sai do tipo final: getBranchItems)
-const SEED_12345_WITHOUT_CELLAR = {
+// Itens (por 'andar:sala') das salas de Tesouro, Chefe e Palco da seed 12345 quando o jogador passa por todas, na ordem.
+// É a fotografia de antes do sorteio pelo item visto (e antes das regras do Elixir e do Pacto/God): quem visita todas as
+// salas na ordem recebe os mesmos itens de sempre, então as seeds antigas não mudam.
+const SEED_12345_ITEM_ROOMS = {
   '1:4-0': ['rolo-de-bronze'],
   '1:6-4': ['cafe-duplo', 'mucarela'],
   '2:3-4': ['batuta-do-maestro'],
@@ -304,71 +413,131 @@ const SEED_12345_WITHOUT_CELLAR = {
   '5:3-1': [],
 }
 
+describe('seeds antigas: quem passa por todas as salas na ordem recebe os itens de antes', () => {
+  test('Tesouro, Chefe e Palco da seed 12345', () => {
+    const { offered } = visitAllRooms(12345)
+    const wanted = {}
+    for (const key of Object.keys(SEED_12345_ITEM_ROOMS)) wanted[key] = offered[key]
+    assert.deepEqual(wanted, SEED_12345_ITEM_ROOMS)
+  })
+})
+
 describe('Elixir Elétrico em 5% das runs (desbloqueia o Tung Tung Sabor)', () => {
-  const SEEDS = 1200 // cada seed gera os 5 andares: mais que isso deixa o teste lento
+  const SEEDS = 4000 // o sorteio do Elixir não gera andares, então é rápido
 
-  // { 'andar:sala': [itens] } -> os andares onde o Elixir aparece (vazio se a run não tem Elixir)
-  function elixirFloors(assigned) {
-    return Object.entries(assigned).filter(([, items]) => items.includes('elixir-eletrico')).map(([key]) => Number(key.split(':')[0]))
-  }
-
-  test('só cerca de 5% das runs têm o Elixir (e nunca mais de um)', () => {
+  test('só cerca de 5% das runs têm o Elixir', () => {
     let withElixir = 0
-    for (let seed = 1; seed <= SEEDS; seed++) {
-      const floors = elixirFloors(assignPedestalItems(seed, TEST_CATALOG))
-      assert.ok(floors.length <= 1, `seed ${seed}: o Elixir apareceu ${floors.length} vezes`)
-      withElixir += floors.length
-    }
+    for (let seed = 1; seed <= SEEDS; seed++) if (getElixirFloor(seed) !== 0) withElixir += 1
     const share = withElixir / SEEDS
     assert.ok(share > 0.035 && share < 0.065, `${withElixir} de ${SEEDS} runs (${(share * 100).toFixed(1)}%)`)
     assert.equal(ELIXIR_CHANCE, 0.05)
   })
 
-  test('quando existe, fica na Adega de um dos andares 1 a 4, e todos esses andares são sorteados', () => {
-    const seen = new Set()
+  test('quando existe, cai num dos andares 1 a 4, e todos esses andares são sorteados', () => {
+    const floors = new Set()
     for (let seed = 1; seed <= SEEDS; seed++) {
-      const assigned = assignPedestalItems(seed, TEST_CATALOG)
-      for (const key of Object.keys(assigned)) {
-        if (!assigned[key].includes('elixir-eletrico')) continue
-        const [floorNumber, roomId] = key.split(':')
-        const room = generateFloor(seed, Number(floorNumber)).rooms.find((item) => item.id === roomId)
-        assert.equal(room.type, 'adega', `seed ${seed}: o Elixir fora da Adega`)
-        assert.ok(ELIXIR_FLOORS.includes(Number(floorNumber)), `seed ${seed}: andar ${floorNumber}`)
-        seen.add(Number(floorNumber))
-      }
+      const floor = getElixirFloor(seed)
+      if (floor === 0) continue
+      assert.ok(ELIXIR_FLOORS.includes(floor), `seed ${seed}: andar ${floor}`)
+      floors.add(floor)
     }
-    assert.deepEqual([...seen].sort(), [1, 2, 3, 4])
+    assert.deepEqual([...floors].sort(), [1, 2, 3, 4])
   })
 
-  test('as Adegas sem Elixir ficam sem pedestal (só os grãos e garfos delas)', () => {
-    for (let seed = 1; seed <= 50; seed++) {
-      const assigned = assignPedestalItems(seed, TEST_CATALOG)
-      for (let floorNumber = 1; floorNumber <= LAST_FLOOR; floorNumber++) {
-        for (const room of generateFloor(seed, floorNumber).rooms) {
-          if (room.type !== 'adega') continue
-          const items = assigned[`${floorNumber}:${room.id}`]
-          assert.ok(items.length === 0 || (items.length === 1 && items[0] === 'elixir-eletrico'), `seed ${seed}, andar ${floorNumber}`)
-        }
-      }
-    }
+  test('o sorteio é da seed: a mesma run sempre tem (ou não tem) o Elixir, no mesmo andar', () => {
+    for (const seed of [3, 77, 2024, 99999]) assert.equal(getElixirFloor(seed), getElixirFloor(seed), `seed ${seed}`)
   })
 
-  test('o sorteio é da seed: a mesma run sempre tem (ou não tem) o Elixir', () => {
-    for (const seed of [3, 77, 2024, 99999]) {
-      assert.deepEqual(assignPedestalItems(seed, TEST_CATALOG), assignPedestalItems(seed, TEST_CATALOG), `seed ${seed}`)
-    }
-  })
-
-  test('o sorteio do Elixir não mexe nos itens das outras salas: ficam os de antes da regra', () => {
-    // Fotografia da seed 12345 tirada antes da regra do Elixir (conferida em 300 seeds contra a versão antiga do arquivo):
-    // nenhuma dessas salas depende do Elixir. Se o sorteio dos itens da seed mudar, esta lista muda e o teste avisa.
-    const assigned = assignPedestalItems(12345, TEST_CATALOG)
-    const nonCellar = Object.entries(assigned).filter(([key]) => {
+  test('quando existe, o Elixir está na Adega daquele andar, e em nenhuma outra sala (e nunca mais de uma vez)', () => {
+    let checked = 0
+    for (let seed = 1; seed <= 400 && checked < 6; seed++) {
+      const floor = getElixirFloor(seed)
+      if (floor === 0) continue
+      checked += 1
+      const withElixir = Object.entries(visitAllRooms(seed).offered).filter(([, items]) => items.includes('elixir-eletrico'))
+      assert.equal(withElixir.length, 1, `seed ${seed}`)
+      const [key] = withElixir[0]
       const [floorNumber, roomId] = key.split(':')
-      return !['adega', 'pacto', 'god'].includes(generateFloor(12345, Number(floorNumber)).rooms.find((room) => room.id === roomId).type)
-    })
-    assert.ok(nonCellar.length > 0)
-    for (const [, items] of nonCellar) assert.ok(!items.includes('elixir-eletrico'))
-    assert.deepEqual(Object.fromEntries(nonCellar), SEED_12345_WITHOUT_CELLAR)
+      assert.equal(Number(floorNumber), floor)
+      assert.equal(generateFloor(seed, floor).rooms.find((room) => room.id === roomId).type, 'adega')
+    }
+    assert.equal(checked, 6, 'achou seeds com Elixir para testar')
+  })
+
+  test('sem Elixir no catálogo, a Adega do andar sorteado fica sem item', () => {
+    const { ['elixir-eletrico']: elixir, ...withoutElixir } = TEST_CATALOG
+    assert.ok(elixir)
+    for (let seed = 1; seed <= 400; seed++) {
+      assert.equal(Object.values(visitAllRooms(seed, withoutElixir).offered).flat().includes('elixir-eletrico'), false)
+    }
+  })
+
+  test('o sorteio do Elixir não mexe nos itens das outras salas (a lista do Tesouro é a mesma com ou sem Adega)', () => {
+    for (const seed of [12345, 1, 2, 3]) {
+      assert.deepEqual(buildItemPools(seed, TEST_CATALOG).tesouro, buildItemPools(seed, { ...TEST_CATALOG, 'adega-extra': { id: 'adega-extra', rarity: 'comum', roomTypes: ['adega'], effect: {} } }).tesouro)
+    }
+  })
+})
+
+describe('Adega: cada uma tem 25% de chance de levar um item comum', () => {
+  // O catálogo de teste só tem o Elixir na Adega: acrescenta itens comuns da Adega
+  const CATALOG = {
+    ...TEST_CATALOG,
+    'adega-a': { id: 'adega-a', name: 'A', rarity: 'comum', roomTypes: ['adega'], effect: {} },
+    'adega-b': { id: 'adega-b', name: 'B', rarity: 'comum', roomTypes: ['adega'], effect: {} },
+    'adega-c': { id: 'adega-c', name: 'C', rarity: 'comum', roomTypes: ['adega'], effect: {} },
+    'adega-d': { id: 'adega-d', name: 'D', rarity: 'comum', roomTypes: ['adega'], effect: {} },
+    'adega-e': { id: 'adega-e', name: 'E', rarity: 'comum', roomTypes: ['adega'], effect: {} },
+    'adega-f': { id: 'adega-f', name: 'F', rarity: 'comum', roomTypes: ['adega'], effect: {} },
+  }
+
+  // As Adegas dos andares 1 a 4 de várias runs: { floorNumber, seed, items } (sem as do andar do Elixir)
+  function collectCellars(seeds) {
+    const cellars = []
+    for (let seed = 1; seed <= seeds; seed++) {
+      const { offered } = visitAllRooms(seed, CATALOG)
+      for (let floorNumber = 1; floorNumber <= 4; floorNumber++) {
+        if (getElixirFloor(seed) === floorNumber) continue
+        const cellar = generateFloor(seed, floorNumber).rooms.find((room) => room.type === 'adega')
+        if (cellar) cellars.push({ seed, floorNumber, items: offered[`${floorNumber}:${cellar.id}`] })
+      }
+    }
+    return cellars
+  }
+
+  test('cerca de 25% das Adegas levam um item (um só, comum), e o Elixir não é um deles', () => {
+    const cellars = collectCellars(300)
+    assert.ok(cellars.length > 800, `${cellars.length} Adegas`)
+    let withItem = 0
+    for (const { items } of cellars) {
+      assert.ok(items.length <= 1)
+      if (items.length === 1) {
+        withItem += 1
+        assert.ok(items[0].startsWith('adega-'), items[0])
+      }
+    }
+    const share = withItem / cellars.length
+    assert.ok(share > 0.19 && share < 0.31, `${withItem} de ${cellars.length} Adegas (${(share * 100).toFixed(1)}%)`)
+    assert.equal(CELLAR_ITEM_CHANCE, 0.25)
+  })
+
+  test('a Adega que leva ou não item é da seed e do andar, e não do caminho do jogador', () => {
+    const seed = 12345
+    const { offered } = visitAllRooms(seed, CATALOG) // passou por todas as salas
+    for (let floorNumber = 1; floorNumber <= 4; floorNumber++) {
+      const cellar = generateFloor(seed, floorNumber).rooms.find((room) => room.type === 'adega')
+      if (!cellar) continue
+      // uma run que só vê esta Adega: leva (ou deixa de levar) item igual
+      const run = { seed, catalog: CATALOG, itemPools: buildItemPools(seed, CATALOG), seenItems: [], items: [] }
+      offerRoomItems(run, floorNumber, cellar)
+      assert.equal(cellar.offered.length, offered[`${floorNumber}:${cellar.id}`].length, `andar ${floorNumber}`)
+    }
+  })
+
+  test('nenhum item repete na run, nem os comuns da Adega', () => {
+    for (let seed = 1; seed <= 200; seed++) {
+      const all = Object.values(visitAllRooms(seed, CATALOG).offered).flat()
+      assert.equal(new Set(all).size, all.length, `seed ${seed}`)
+    }
   })
 })

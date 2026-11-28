@@ -25,8 +25,9 @@ export const SHOP_PRICES = { garfo: 7, coracao: 5 }
 export const ARCADE_DOOR_PRICE = 1
 export const ARCADE_PLAY_PRICE = 1
 export const ARCADE_SPIN_MS = 1000
-// Prêmio da jogada. As chances somam 1. "item" = o item do Fliperama (Chifre da Sorte), só um por run:
-// depois que ele já saiu, esse prêmio vira ARCADE_ITEM_REPEAT_GRAINS grãos.
+// Prêmio da jogada. As chances somam 1. "item" = um dos itens do Fliperama que o jogador ainda não tem, sorteado pela
+// seed, e só um por Fliperama (ou seja, por andar): quem já tem todos, ou já ganhou um item nesta sala, recebe
+// ARCADE_ITEM_REPEAT_GRAINS grãos no lugar.
 export const ARCADE_PRIZE_CHANCES = { item: 0.15, graos: 0.25, garfo: 0.15, nada: 0.45 }
 export const ARCADE_GRAIN_PRIZE = 3
 export const ARCADE_ITEM_REPEAT_GRAINS = 5

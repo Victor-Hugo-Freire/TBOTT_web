@@ -6,7 +6,7 @@
 // - name: nome mostrado no jogo (leitor de tela e aviso de morte);
 // - damage: dano do golpe em pontos. É a mesma escala da vida dos inimigos no catálogo da API
 //   (valor de referência do catálogo: o golpe básico tira 3);
-// - moveSpeed: velocidade de andar, como multiplicador (1 = 260 unidades da sala por segundo);
+// - moveSpeed: velocidade de andar, como multiplicador (1 = 330 unidades da sala por segundo, ROOM_PLAYER_SPEED);
 // - attackSpeed: velocidade do golpe, como multiplicador (1 = golpe de 630 ms e espera de 430 ms;
 //   2 = os dois na metade do tempo);
 // - maxHealth: vida máxima em MEIOS corações (6 = 3 corações);

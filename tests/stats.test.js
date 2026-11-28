@@ -96,6 +96,17 @@ describe('getPlayerStats (atributos com bônus)', () => {
     }
   })
 
+  test('o máximo são 5 corações (10 meios corações), mesmo com vida de sobra', () => {
+    assert.equal(STAT_LIMITS.maxHealth.max, 10)
+    for (const id of Object.keys(CHARACTER_STATS)) {
+      assert.ok(getBaseStats(id).maxHealth <= STAT_LIMITS.maxHealth.max, `${id} começa dentro do teto`)
+    }
+    // o Sabor (4 corações) com a Muçarela (+1) chega em 5; mais um coração é cortado
+    const sabor = getBaseStats('tung-tung-sabor')
+    assert.equal(getPlayerStats(sabor, [{ stat: 'maxHealth', add: 2 }]).maxHealth, 10)
+    assert.equal(getPlayerStats(sabor, [{ stat: 'maxHealth', add: 4 }]).maxHealth, 10)
+  })
+
   test('a ficha não muda', () => {
     const copy = { ...TUNG }
     getPlayerStats(TUNG, [{ stat: 'damage', add: 2 }])

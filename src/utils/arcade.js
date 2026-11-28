@@ -27,12 +27,13 @@ export function isTouchingMachine(position) {
 }
 
 // Prêmio da jogada número `play` (0, 1, 2...) desta sala. Sorteio pela seed + andar + sala + jogada.
-// itemAvailable = o item do Fliperama ainda pode sair (se já saiu na run, esse prêmio vira grãos).
-// Devolve { kind: 'item' | 'graos' | 'garfo' | 'nada', amount }.
-export function rollArcadePrize(seed, floorNumber, room, play, itemAvailable) {
+// itemId = o item que sai se o prêmio for item (getArcadeItem); null = nenhum pode sair (o jogador já tem todos, ou já saiu
+// um item neste Fliperama: só um por andar), e esse prêmio vira grãos.
+// Devolve { kind: 'item' | 'graos' | 'garfo' | 'nada', amount } (e itemId, quando kind é 'item').
+export function rollArcadePrize(seed, floorNumber, room, play, itemId) {
   const roomSeed = mixSeed(mixSeed(seed, ARCADE_SEED + floorNumber), room.col * 16 + room.row)
   const prize = pickByChance(createRandom(mixSeed(roomSeed, play)), ARCADE_PRIZE_CHANCES)
-  if (prize === 'item' && itemAvailable) return { kind: 'item', amount: 1 }
+  if (prize === 'item' && itemId) return { kind: 'item', amount: 1, itemId }
   if (prize === 'item') return { kind: 'graos', amount: ARCADE_ITEM_REPEAT_GRAINS }
   if (prize === 'graos') return { kind: 'graos', amount: ARCADE_GRAIN_PRIZE }
   if (prize === 'garfo') return { kind: 'garfo', amount: 1 }

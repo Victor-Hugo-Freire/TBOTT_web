@@ -17,9 +17,10 @@ const DIRECTION_VECTORS = {
 
 export const ROLL_SPEED = 520 // u/s do barril deitado e da roda de parmesão depois do golpe
 export const ROLL_DAMAGE = 5 // dano do obstáculo rolando que encosta num inimigo (ele quebra ali)
-// u/s da esteira (o andar é 260). Era 130 e mal se sentia numa esteira de uma casa só; com 220 ainda dá para
-// andar contra ela, bem devagar (40 u/s), e atravessar de lado desvia mais de meia casa.
-export const CONVEYOR_SPEED = 220
+// u/s da esteira (o andar é ROOM_PLAYER_SPEED, 330). Era 130 e mal se sentia numa esteira de uma casa só. Com o andar a 260,
+// 220 deixava andar contra ela, bem devagar (40 u/s); com o andar a 330 ela subiu na mesma proporção (280: contra ela
+// dá 50 u/s) para continuar sendo um obstáculo de verdade, e atravessar de lado ainda desvia mais de meia casa.
+export const CONVEYOR_SPEED = 280
 export const STICKY_SPEED = 0.35 // fração da velocidade em cima do piso grudento (era 0,5: segurava pouco)
 export const SHARDS_SPEED = 0.5 // fração da velocidade em cima dos cacos de vidro do garrafão quebrado
 export const BREAK_MS = 350 // animação do garrafão quebrando (os cacos voando)
@@ -177,8 +178,8 @@ export function isOnShards(obstacles, feet) {
 // ESCORREGÃO: a velocidade pula para SLIP_SPEED vezes a do andar e ele sai da poça embalado, sem conseguir
 // virar nem parar na hora (pedido do Victor em 2026-11-13: ser um obstáculo de verdade, sem exagero).
 export const SLIP_SPEED = 1.4 // velocidade em cima do líquido, em vezes a do andar
-export const SLIP_ACCELERATION = 0.8 // por segundo, no líquido: parado até a velocidade do andar em 1,25 s
-export const SLIP_EXIT_DECAY = 1.6 // por segundo, ao sair do líquido: solto, o embalo leva ele ~160 u além da poça
+export const SLIP_ACCELERATION = 1 // por segundo, no líquido: parado até a velocidade do andar em 1 s
+export const SLIP_EXIT_DECAY = 2 // por segundo, ao sair do líquido: solto, o embalo leva ele ~160 u além da poça
 const SLIP_MIN_SPEED = 0.01 // abaixo disso, sem tecla, a velocidade vira 0 (senão ele nunca ficaria parado)
 const SLIP_MAX_STEP = 0.05 // passo máximo de tempo, o mesmo de moveRoomPlayer: o deslize nunca pula uma parede
 

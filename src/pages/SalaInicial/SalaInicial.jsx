@@ -411,7 +411,7 @@ export default function SalaInicial() {
         enemyCatalog,
         bossCatalog,
         pactRoomType: progress.pactRoomType,
-        branchOffered: progress.branchOffered,
+        seenItems: progress.seenItems,
         items: progress.items,
         floorHealsUsed: progress.floorHealsUsed,
       })

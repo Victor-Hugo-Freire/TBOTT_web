@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 import { moveAndCollide, overlaps } from '../src/utils/collision.js'
-import { getRoomMovement, moveRoomPlayer, PLAYER_FEET_BOX, ROOM_PLAYER_BOUNDS, ROOM_WALLS } from '../src/utils/roomMovement.js'
+import { getRoomMovement, moveRoomPlayer, PLAYER_FEET_BOX, ROOM_PLAYER_BOUNDS, ROOM_PLAYER_SPEED, ROOM_WALLS } from '../src/utils/roomMovement.js'
 
 const box = (x, y, width = 10, height = 10) => ({ x, y, width, height })
 
@@ -52,7 +52,7 @@ describe('colisão com as paredes da sala', () => {
   })
 
   test('as paredes são bem mais grossas que o passo máximo de um quadro', () => {
-    const maxStep = 260 * 0.05
+    const maxStep = ROOM_PLAYER_SPEED * 0.05
     for (const wall of ROOM_WALLS) assert.ok(Math.min(wall.width, wall.height) >= 100 && Math.min(wall.width, wall.height) > maxStep * 5)
   })
 

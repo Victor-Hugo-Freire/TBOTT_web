@@ -12,9 +12,9 @@ describe('getConveyorShift (setas da esteira)', () => {
 
   test('começa em 0 e anda na velocidade do empurrão da esteira', () => {
     assert.equal(getConveyorShift(0), 0)
-    // 20 ms a 220 u/s = 4,4 u (menos de 1 casa da grade, de 5,2 u)
-    assert.ok(Math.abs(getConveyorShift(20) * UNITS_PER_GRID - CONVEYOR_SPEED * 0.02) < 1e-9)
-    assert.ok(Math.abs(getConveyorShift(100) * UNITS_PER_GRID - CONVEYOR_SPEED * 0.1) < 1e-9)
+    // 10 ms a 280 u/s = 2,8 u (menos de 1 casa da grade, de 5,2 u); 50 ms = 14 u, ainda antes do período (26 u)
+    assert.ok(Math.abs(getConveyorShift(10) * UNITS_PER_GRID - CONVEYOR_SPEED * 0.01) < 1e-9)
+    assert.ok(Math.abs(getConveyorShift(50) * UNITS_PER_GRID - CONVEYOR_SPEED * 0.05) < 1e-9)
   })
 
   test('o desenho se repete a cada período (5 casas de espaçamento)', () => {

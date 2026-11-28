@@ -72,6 +72,7 @@ function createRoom(col, row, type) {
     rewards: 0, // recompensas de sala limpa que a sala já deu (a de verdade é a 1ª; a tecla G sorteia mais)
     plays: 0, // Fliperama: jogadas já feitas no tambor (o número entra no sorteio do prêmio)
     prize: null, // Fliperama: o item que saiu no tambor e está no pedestal (null = nenhum)
+    offered: null, // itens dos pedestais, sorteados quando o jogador vê a sala (offerRoomItems); null = ainda não viu; vai no save
     drumDropped: false, // Sala do chefe: o tambor já caiu do céu (não vai para o save: ao continuar, ele cai de novo)
   }
 }

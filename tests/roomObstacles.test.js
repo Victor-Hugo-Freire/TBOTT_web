@@ -19,7 +19,7 @@ import {
 import { overlaps } from '../src/utils/collision.js'
 import { createRandom, pick } from '../src/utils/random.js'
 import { buildRoomObstacles, getConveyorDirection, ROOM_LAYOUTS } from '../src/utils/roomLayout.js'
-import { getFeetBox, moveRoomPlayer, PLAYER_FEET_BOX, ROOM_FLOOR, ROOM_PLAYER_BOUNDS, ROOM_WALLS } from '../src/utils/roomMovement.js'
+import { getFeetBox, moveRoomPlayer, PLAYER_FEET_BOX, ROOM_FLOOR, ROOM_PLAYER_BOUNDS, ROOM_PLAYER_SPEED, ROOM_WALLS } from '../src/utils/roomMovement.js'
 
 // Obstáculos montados à mão, no formato de roomLayout.js (a caixa é o que importa aqui)
 const BLOCKING = ['solido', 'quebravel', 'rolante', 'quente', 'cenario', 'tambor']
@@ -73,7 +73,7 @@ describe('quebrável', () => {
     const jar = { ...obstacle('quebravel', 600, 400), removed: true }
     assert.deepEqual(getRoomSolids([jar]), ROOM_WALLS)
     const position = moveRoomPlayer({ x: 570, y: 440 }, { x: 1, y: 0 }, 0.05, 1, getRoomSolids([jar]))
-    assert.equal(position.x, 570 + 13)
+    assert.equal(position.x, 570 + ROOM_PLAYER_SPEED * 0.05)
     const ice = { ...obstacle('escorregadio', 600, 400), removed: true }
     assert.equal(getFloorEffect([ice], { x: 620, y: 420 }).slippery, false)
   })
@@ -173,17 +173,17 @@ describe('escorregadio', () => {
     assert.ok(past > 90 && past < 200, `parou ${past.toFixed(0)} u depois da poça`)
   })
 
-  test('parado em cima do líquido, acelera aos poucos até a velocidade do andar em 1,25 s', () => {
+  test('parado em cima do líquido, acelera aos poucos até a velocidade do andar em 1 s', () => {
     let state = getSlipMovement(null, SLIPPING, NO_KEYS, DT)
     assert.deepEqual(state.slip, { x: 0, y: 0 }, 'parado em cima guarda velocidade 0 (e não volta às teclas)')
     state = getSlipMovement(state.slip, SLIPPING, { x: 1, y: 0 }, DT)
-    assert.ok(Math.abs(state.movement.x - SLIP_ACCELERATION * DT) < 1e-9, 'o primeiro quadro anda só 0,8/60 da velocidade')
+    assert.ok(Math.abs(state.movement.x - SLIP_ACCELERATION * DT) < 1e-9, 'o primeiro quadro anda só 1/60 da velocidade')
     let frames = 1
     while (state.movement.x < 1) {
       state = getSlipMovement(state.slip, SLIPPING, { x: 1, y: 0 }, DT)
       frames++
     }
-    assert.ok(frames * DT >= 1.24 && frames * DT <= 1.27, `levou ${frames} quadros`)
+    assert.ok(frames * DT >= 0.99 && frames * DT <= 1.02, `levou ${frames} quadros`)
   })
 
   test('soltar as teclas: continua deslizando, freia aos poucos e para depois de cerca de 160 u', () => {
@@ -208,7 +208,7 @@ describe('escorregadio', () => {
     let frames = 0
     while (slip) {
       const state = getSlipMovement(slip, OUTSIDE, NO_KEYS, DT)
-      assert.ok(previous - state.movement.x <= SLIP_EXIT_DECAY * DT + 1e-9, 'a velocidade cai no máximo 1,6 por segundo')
+      assert.ok(previous - state.movement.x <= SLIP_EXIT_DECAY * DT + 1e-9, 'a velocidade cai no máximo 2 por segundo')
       previous = state.movement.x
       slip = state.slip
       frames++
@@ -231,8 +231,11 @@ describe('escorregadio', () => {
     assert.deepEqual(getSlipMovement(null, OUTSIDE, { x: -1, y: 0 }, DT), { slip: null, movement: { x: -1, y: 0 } })
   })
 
-  test('o módulo da velocidade nunca passa de SLIP_SPEED (passo máximo de 18,2 u, menor que a caixa dos pés)', () => {
-    assert.ok(260 * SLIP_SPEED * 0.05 < FEET.height, 'o passo mais longo não pula nenhum sólido')
+  test('o módulo da velocidade nunca passa de SLIP_SPEED (passo máximo de 23,1 u, bem menos que a caixa dos pés mais o menor sólido)', () => {
+    // moveAndCollide só confere a posição final: um sólido só seria pulado por um passo maior que a caixa dos pés mais ele.
+    // O menor sólido é o pedestal (30 u de altura), então o limite é 21 + 30 = 51 u.
+    const smallestSolid = 30
+    assert.ok(ROOM_PLAYER_SPEED * SLIP_SPEED * 0.05 < FEET.height + smallestSolid, 'o passo mais longo não pula nenhum sólido')
     let slip = null
     const keys = [{ x: 1, y: 0 }, { x: 0, y: -1 }, { x: -Math.SQRT1_2, y: Math.SQRT1_2 }, NO_KEYS]
     for (let frame = 0; frame < 400; frame++) {
@@ -367,13 +370,13 @@ describe('grudento', () => {
 describe('esteira', () => {
   const belt = obstacle('esteira', 400, 400, 100, 75)
 
-  test('não bloqueia e empurra a 220 u/s, para a direita ou para a esquerda (direction)', () => {
+  test('não bloqueia e empurra a 280 u/s, para a direita ou para a esquerda (direction)', () => {
     assert.deepEqual(getRoomSolids([belt]), ROOM_WALLS)
-    assert.equal(CONVEYOR_SPEED, 220)
-    assert.ok(CONVEYOR_SPEED < 260, 'mais devagar que o andar: dá para andar contra ela')
-    assert.deepEqual(getFloorEffect([belt], { x: 450, y: 450 }).push, { x: 220, y: 0 })
-    assert.deepEqual(getFloorEffect([{ ...belt, direction: 1 }], { x: 450, y: 450 }).push, { x: 220, y: 0 })
-    assert.deepEqual(getFloorEffect([{ ...belt, direction: -1 }], { x: 450, y: 450 }).push, { x: -220, y: 0 })
+    assert.equal(CONVEYOR_SPEED, 280)
+    assert.ok(CONVEYOR_SPEED < ROOM_PLAYER_SPEED, 'mais devagar que o andar: dá para andar contra ela')
+    assert.deepEqual(getFloorEffect([belt], { x: 450, y: 450 }).push, { x: 280, y: 0 })
+    assert.deepEqual(getFloorEffect([{ ...belt, direction: 1 }], { x: 450, y: 450 }).push, { x: 280, y: 0 })
+    assert.deepEqual(getFloorEffect([{ ...belt, direction: -1 }], { x: 450, y: 450 }).push, { x: -280, y: 0 })
     assert.deepEqual(getFloorEffect([belt], { x: 350, y: 450 }).push, { x: 0, y: 0 })
   })
 
@@ -394,9 +397,9 @@ describe('esteira', () => {
     assert.ok(buildRoomObstacles('comum-01', 'cantina').every((item) => !('direction' in item)))
   })
 
-  test('o empurrão anda 220 u/s', () => {
+  test('o empurrão anda 280 u/s', () => {
     const next = pushPlayer({ x: 450, y: 450 }, { x: CONVEYOR_SPEED, y: 0 }, 0.02)
-    assert.ok(Math.abs(next.x - (450 + 220 * 0.02)) < 1e-9)
+    assert.ok(Math.abs(next.x - (450 + 280 * 0.02)) < 1e-9)
     assert.equal(next.y, 450)
     assert.deepEqual(pushPlayer({ x: 450, y: 450 }, { x: 0, y: 0 }, 0.02), { x: 450, y: 450 })
   })

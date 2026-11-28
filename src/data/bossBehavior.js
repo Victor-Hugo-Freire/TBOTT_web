@@ -110,7 +110,7 @@ export const NONNA = { walkMs: 1600, slamRange: 200, slamReach: 50, slamRadius: 
 // de cada pisão (os dois ataques revezam), solta as raízes: rootCount raízes brotam em linha na direção do Tung, uma a
 // cada rootSpacing u e rootStepMs ms; cada uma machuca quem está em cima dela enquanto brota (a folha da raiz, 360 ms).
 // A linha acerta uma vez só. Pedido do Victor (2026-11-25): mais tempo entre os ataques (restMs) e raízes mais lentas
-// (a linha avança a ~615 u/s; o Tung anda a 260 u/s e precisa sair do caminho dela).
+// (a linha avança a ~615 u/s; o Tung anda a 330 u/s e precisa sair do caminho dela).
 export const PATAPIM = { walkMs: 1500, stompRange: 170, stompRadius: 170, stompScale: 2, rootCount: 7, rootSpacing: 80, rootStepMs: 130, restMs: 1500 }
 
 // Chefes que voam: passam por cima dos obstáculos (só as paredes e as portas os param) e o piso não os afeta
