@@ -1,7 +1,7 @@
 // Biblioteca de instrumentos da trilha do TBOTT. Todas as faixas tiram seus timbres daqui:
 // um ajuste num instrumento vale para o jogo inteiro.
 //
-// COMO O ZZFX LOCAL FUNCIONA (conferido em src/audio/zzfxExperimental.js)
+// COMO O ZZFX LOCAL FUNCIONA (conferido em src/audio/zzfxGenerator.js)
 //   - Parâmetros, nesta ordem: volume, randomness, frequency, attack, sustain, release,
 //     shape, shapeCurve, slide, deltaSlide, pitchJump, pitchJumpTime, repeatTime, noise,
 //     modulation, bitCrush, delay, sustainVolume, decay, tremolo, filter.

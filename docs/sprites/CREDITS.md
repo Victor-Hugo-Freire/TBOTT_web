@@ -29,7 +29,7 @@ ZzFXM não é identificado como pacote npm oficial e não utiliza o fork `Killed
 
 A página `/__experimentos/zzfx` existe somente em `npm run dev`, fora do menu e das rotas protegidas. Ela permite repetir Ataque, Dano, Coleta e Interface, ajustar frequência/release/volume e comparar parâmetros originais e ajustados. Também reproduz uma sequência curta experimental de ZzFXM.
 
-A geração usa dois adaptadores puros em `src/audio/zzfxExperimental.js` e `src/audio/zzfxmExperimental.js`: ZzFX gera `Float32Array` sem tocar diretamente; ZzFXM gera os canais esquerdo/direito e os adaptadores convertem todos os samples em `AudioBuffer` no contexto fornecido pelo `AudioManager`. Nenhum adaptador chama `new AudioContext`, `zzfx()`, `zzfxP()` ou uma API equivalente de reprodução própria.
+A geração usa dois adaptadores puros em `src/audio/zzfxGenerator.js` e `src/audio/zzfxmGenerator.js`: ZzFX gera `Float32Array` sem tocar diretamente; ZzFXM gera os canais esquerdo/direito e os adaptadores convertem todos os samples em `AudioBuffer` no contexto fornecido pelo `AudioManager`. Nenhum adaptador chama `new AudioContext`, `zzfx()`, `zzfxP()` ou uma API equivalente de reprodução própria.
 
 **Resultados técnicos verificados**
 

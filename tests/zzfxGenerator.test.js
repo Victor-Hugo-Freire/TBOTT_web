@@ -4,12 +4,12 @@ import {
   createZzfxAudioSource,
   generateZzfxSamples,
   validateZzfxSamples,
-} from '../src/audio/zzfxExperimental.js'
+} from '../src/audio/zzfxGenerator.js'
 import {
   createZzfxmAudioSource,
   generateZzfxMusicSamples,
   validateZzfxmChannels,
-} from '../src/audio/zzfxmExperimental.js'
+} from '../src/audio/zzfxmGenerator.js'
 import {
   AudioManager,
 } from '../src/audio/AudioManager.js'

@@ -6,6 +6,7 @@ import Login from '../../components/Login/Login.jsx'
 import { ROUTES } from '../../routes/paths.js'
 import { getMenuNavigationAction, getNextIndex, isTypingTarget } from '../../utils/menuKeyboard.js'
 import { OPTIONS_STORAGE_KEY, readOptions } from '../../utils/options.js'
+import { useVolumeControlPreview } from './useVolumeControlPreview.js'
 import './Opcoes.css'
 
 const OPTION_ITEMS = ['music', 'effects', 'controls', 'fullscreen']
@@ -38,6 +39,8 @@ function isInFullscreen() {
 // embedded: aberta dentro do menu de pausa (sem a seta de voltar e sem o usuário); onClose volta para a pausa
 // onMusicVolumeFocus(focused): avisa quando o controle do volume da música ganha ou perde o foco (a pausa deixa a música
 // sem abafar enquanto ele está com o foco)
+// Mexer num volume toca um som de referência na altura do jogo (useVolumeControlPreview): o golpe do Tung no de efeitos
+// e, fora da pausa, um trecho da música do andar 1 no de música. Na pausa, o de música usa a música real do andar.
 export default function Opcoes({ embedded = false, onClose, onMusicVolumeFocus }) {
   const navigate = useNavigate()
   const { setMusicVolume, setEffectsVolume } = useAudio()
@@ -51,6 +54,7 @@ export default function Opcoes({ embedded = false, onClose, onMusicVolumeFocus }
   const [isFullscreen, setIsFullscreen] = useState(isInFullscreen)
   const [statusMessage, setStatusMessage] = useState(initialState.error)
   const [storageError, setStorageError] = useState('')
+  const volumePreview = useVolumeControlPreview({ musicEnabled: !embedded, active: screen === 'options' })
 
   function updateOption(name, value) {
     const updatedOptions = { ...options, [name]: value }
@@ -196,9 +200,17 @@ export default function Opcoes({ embedded = false, onClose, onMusicVolumeFocus }
                       step="1"
                       value={options[name]}
                       onFocus={() => item === 'music' && onMusicVolumeFocus?.(true)}
-                      onBlur={() => item === 'music' && onMusicVolumeFocus?.(false)}
+                      onBlur={() => {
+                        if (item === 'music') onMusicVolumeFocus?.(false)
+                        volumePreview.handleRelease(item)
+                      }}
+                      onPointerDown={() => volumePreview.handlePointerDown(item)}
+                      onKeyDown={(event) => volumePreview.handleKeyDown(item, event)}
+                      onKeyUp={() => volumePreview.handleRelease(item)}
                       onChange={(event) => {
-                        updateOption(name, Number(event.target.value))
+                        const value = Number(event.target.value)
+                        updateOption(name, value)
+                        volumePreview.handleChange(item, value)
                       }}
                     />
                     <output htmlFor={id}>{options[name]}%</output>

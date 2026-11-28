@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { after, before, describe, test } from 'node:test'
-import { generateZzfxMusicSamples } from '../src/audio/zzfxmExperimental.js'
+import { generateZzfxMusicSamples } from '../src/audio/zzfxmGenerator.js'
 import { prepararFaixa } from '../src/audio/masterizacao.js'
 import { ganhoDoNivel } from '../src/audio/music/faixas.js'
 import { INSTRUMENTOS_DAS_MUSICAS, METAS_DAS_MUSICAS, MUSICAS, obterFaixa } from '../src/audio/music/musicas.js'

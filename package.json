@@ -13,7 +13,8 @@
     "lint": "eslint .",
     "test": "node --test",
     "trilha:render": "node scripts/render-trilha.mjs",
-    "trilha:salas": "node scripts/render-salas.mjs"
+    "trilha:salas": "node scripts/render-salas.mjs",
+    "efeitos:medir": "node scripts/measure-sound-levels.mjs"
   },
   "dependencies": {
     "react": "^19.3.1",
