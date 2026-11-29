@@ -10,6 +10,7 @@ import { useCoop } from '../../context/useCoop.js'
 import { useSoundEffects } from '../../context/useSoundEffects.js'
 import { ELIXIR_ITEM_ID, SABOR_ID } from '../../data/characterUnlocks.js'
 import { FLOOR_KEYFRAME_MS, MAX_STEP_MS, SIMULATION_CLOCK_INTERVAL_MS } from '../../data/coop.js'
+import { COOP_TEST_TOOLS } from '../../data/coopFlags.js'
 import { ROUTES } from '../../routes/paths.js'
 import { apiRequest } from '../../services/api.js'
 import { unlockCharacter } from '../../services/unlocks.js'
@@ -83,15 +84,15 @@ function summarizeForTests(view, mode) {
     grains: view.grains,
     forks: view.forks,
     players: getPlayers(view).map((player) => ({ slot: player.slot, x: player.player.x, y: player.player.y, health: player.health, dead: Boolean(player.death), items: player.items, attacking: Boolean(player.player.attack) })),
-    enemies: view.targets.filter((target) => target.enemyId && !target.dead).map((target) => ({ id: target.id, enemyId: target.enemyId, x: target.x, y: target.y, boss: Boolean(target.boss) })),
-    doors: getRoomDoors(view.floor, room).map((door) => ({ side: door.side, state: door.state, targetId: door.targetId, visited: Boolean(view.floor.rooms.find((other) => other.id === door.targetId)?.visited) })),
+    enemies: view.targets.filter((target) => target.enemyId && !target.dead).map((target) => ({ id: target.id, enemyId: target.enemyId, x: target.x, y: target.y, boss: Boolean(target.boss), health: target.health, maxHealth: target.maxHealth })),
+    doors: getRoomDoors(view.floor, room).map((door) => ({ side: door.side, state: door.state, targetId: door.targetId, visited: Boolean(view.floor.rooms.find((other) => other.id === door.targetId)?.visited), targetType: view.floor.rooms.find((other) => other.id === door.targetId)?.type })),
     pedestals: getRoomPedestals(view, room).map((pedestal) => ({ x: pedestal.x, y: pedestal.y, itemId: pedestal.itemId, consumable: pedestal.consumable })),
     drops: room.drops.map((drop) => ({ kind: drop.kind, amount: drop.amount, x: drop.x, y: drop.y })),
   }
 }
 
 function readDevSeed() {
-  if (!import.meta.env.DEV) return null
+  if (!COOP_TEST_TOOLS) return null
   try {
     const seed = Number(window.sessionStorage.getItem(DEV_SEED_STORAGE_KEY))
     return Number.isInteger(seed) && seed > 0 ? seed : null
@@ -494,14 +495,14 @@ export default function JogoOnline() {
       }
       if (menuStateRef.current !== 'closed') return
 
-      if (import.meta.env.DEV && event.code === 'F3') {
+      if (COOP_TEST_TOOLS && event.code === 'F3') {
         event.preventDefault()
         showPanel = !showPanel
         if (!showPanel) setPanel(null)
         return
       }
       // L liga e desliga a rede ruim de mentira (+150 ms de ida e volta e 5% de perda), só com o painel F3 aberto
-      if (import.meta.env.DEV && showPanel && event.code === 'KeyL') {
+      if (COOP_TEST_TOOLS && showPanel && event.code === 'KeyL') {
         event.preventDefault()
         if (!event.repeat) netSim.toggle()
         return
@@ -529,7 +530,7 @@ export default function JogoOnline() {
     }
 
     controlRef.current = { partnerGone }
-    if (import.meta.env.DEV) {
+    if (COOP_TEST_TOOLS) {
       window.__TBOTT_COOP__ = {
         state: () => {
           const current = currentView()
@@ -539,7 +540,7 @@ export default function JogoOnline() {
     }
 
     // O painel F3 (só em desenvolvimento): papel, sala, ping, quadros por segundo, o relógio e a rede ruim de mentira
-    const panelTimer = import.meta.env.DEV
+    const panelTimer = COOP_TEST_TOOLS
       ? window.setInterval(() => {
         if (!showPanel) return
         const now = performance.now()
@@ -595,7 +596,7 @@ export default function JogoOnline() {
       window.removeEventListener('keydown', handleKeyDown)
       window.removeEventListener('keyup', handleKeyUp)
       window.removeEventListener('blur', handleBlur)
-      if (import.meta.env.DEV) delete window.__TBOTT_COOP__
+      if (COOP_TEST_TOOLS) delete window.__TBOTT_COOP__
     }
     // A partida começa uma vez: o papel inicial, os jogadores e as funções do contexto não mudam enquanto ela dura
     // eslint-disable-next-line react-hooks/exhaustive-deps

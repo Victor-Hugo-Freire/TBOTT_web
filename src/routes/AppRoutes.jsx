@@ -11,6 +11,7 @@ import JogoOnline from '../pages/JogoOnline/JogoOnline.jsx'
 import Online from '../pages/Online/Online.jsx'
 import SalaDeEspera from '../pages/SalaDeEspera/SalaDeEspera.jsx'
 import RotaProtegida from './RotaProtegida.jsx'
+import { COOP_ONLINE_ENABLED } from '../data/coopFlags.js'
 import { ROUTES } from './paths.js'
 
 const ZzfxExperimental = import.meta.env.DEV
@@ -42,8 +43,8 @@ export default function AppRoutes() {
         <Route path={ROUTES.novaPartida} element={<SalaInicial />} />
         <Route path={ROUTES.ranking} element={<Ranking />} />
         <Route path={ROUTES.opcoes} element={<Opcoes />} />
-        {/* Co-op online: só em desenvolvimento até a etapa 5 passar (docs/coop-online.md). Sem menu e sem rota no build. */}
-        {import.meta.env.DEV && (
+        {/* Co-op online (liberado: data/coopFlags.js) */}
+        {COOP_ONLINE_ENABLED && (
           <>
             <Route path={ROUTES.online} element={<Online />} />
             <Route path={ROUTES.salaOnline} element={<SalaDeEspera />} />

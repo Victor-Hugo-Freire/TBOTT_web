@@ -8,7 +8,7 @@ export const ROUTES = {
   novaPartida: '/jogo',
   ranking: '/ranking',
   opcoes: '/opcoes',
-  online: '/online', // co-op online (só em desenvolvimento por enquanto: veja AppRoutes.jsx)
+  online: '/online', // co-op online
   salaOnline: '/online/sala',
   jogoOnline: '/online/jogo',
   zzfxExperimental: '/__experimentos/zzfx',
