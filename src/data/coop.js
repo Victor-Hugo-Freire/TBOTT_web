@@ -16,6 +16,10 @@ export const RATE_WINDOW_MS = 1000 // janela do contador de quadros por segundo 
 export const SIMULATION_CLOCK_INTERVAL_MS = 16
 export const CLOCK_FALLBACK_AFTER_MS = 25
 
+// O host ficou este tempo sem simular (a página travou ou foi congelada): se o convidado assumiu nesse meio tempo, o host
+// avisa "Você perdeu a conexão" em vez de dizer só que o outro saiu
+export const HOST_STALL_MS = 3000
+
 // O convidado assume a partida se o host ficar este tempo sem mandar quadro (a aba dele travou, a rede caiu sem aviso)
 export const HOST_SILENCE_TAKEOVER_MS = 5000
 // ... ou se o primeiro quadro não chegar neste tempo depois de a partida começar

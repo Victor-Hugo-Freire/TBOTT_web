@@ -2,9 +2,11 @@ import { CONSUMABLE_INFO } from '../../data/economy.js'
 import { CONSUMABLE_SPRITES } from '../../data/itemSprites.js'
 import { findNearbyPedestal, getRoomPedestals } from '../../utils/pedestals.js'
 import { formatRunTime } from '../../utils/formatDuration.js'
+import { getHeartStates } from '../../utils/health.js'
 import { getCurrentRoom, getEnterFade, getRunStats } from '../../utils/run.js'
 import { drawBossBar, getBossBar } from '../SalaInicial/scene/drawBossBar.js'
 import { drawFloorBanner } from '../SalaInicial/scene/drawFloorBanner.js'
+import { drawHearts, getHeartsHeight } from '../SalaInicial/scene/drawHearts.js'
 import { drawHud, getHudBottom } from '../SalaInicial/scene/drawHud.js'
 import { drawItemInfo } from '../SalaInicial/scene/drawItemInfo.js'
 import { drawItemList } from '../SalaInicial/scene/drawItemList.js'
@@ -59,6 +61,16 @@ export function drawOnlineFrame(ctx, frame) {
   })
   drawTimer(ctx, formatRunTime(elapsedMs), Math.round((canvas.clientWidth / 2) * pixelRatio), hudTop, pixelSize)
 
+  // Os corações do outro jogador (co-op): uma linha menor, logo abaixo dos contadores, uma linha por jogador
+  const partnerHeartSize = Math.max(1, Math.floor(pixelSize / 2))
+  const partnerRowHeight = getHeartsHeight(partnerHeartSize) + partnerHeartSize * 2
+  let partnerRowsBottom = getHudBottom(hudTop, pixelSize)
+  for (const other of run.partners ?? []) {
+    const maxHealth = getRunStats({ ...run, characterId: other.characterId, items: other.items }).maxHealth
+    drawHearts(ctx, getHeartStates(other.health, maxHealth), toScreenX(screen.left + 20), partnerRowsBottom + partnerHeartSize * 2, partnerHeartSize)
+    partnerRowsBottom += partnerRowHeight
+  }
+
   const room = getCurrentRoom(run)
   const itemBannerOn = Boolean(run.banner?.subtitle)
   const pedestals = run.transition || run.death || itemBannerOn ? [] : getRoomPedestals(run, room)
@@ -67,7 +79,7 @@ export function drawOnlineFrame(ctx, frame) {
     drawItemInfo(ctx, {
       item: getPedestalInfo(run, nearby),
       left: toScreenX(screen.left + 20),
-      top: getHudBottom(hudTop, pixelSize) + pixelSize * 4,
+      top: partnerRowsBottom + pixelSize * 4,
       maxWidth: Math.round(Math.min(canvas.width * 0.34, 460 * pixelRatio)),
       fontSize: Math.round(Math.max(13, 17 * view.scale) * pixelRatio),
     })

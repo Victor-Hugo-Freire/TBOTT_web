@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import AvisoPersonagem, { AVISO_PERSONAGEM_MS } from '../../components/AvisoPersonagem/AvisoPersonagem.jsx'
-import { captureBossAudioState, getBossInteractionSounds } from '../../audio/AudioEffects/Boses/bossInteractionEffects.js'
 import { captureCharacterAudioState, getCharacterInteractionSounds } from '../../audio/AudioEffects/Characters/characterInteractionEffects.js'
+import { captureBossAudioState, getBossInteractionSounds } from '../../audio/AudioEffects/Boses/bossInteractionEffects.js'
 import { captureMobAudioState, getMobInteractionSounds } from '../../audio/AudioEffects/mobs/mobInteractionEffects.js'
 import { captureRoomAudioState, getRoomInteractionSounds } from '../../audio/AudioEffects/rooms/roomInteractionEffects.js'
 import { getGameMusicContext, isSameGameMusicContext, notifyGameMusic } from '../../audio/music/contextoDoJogo.js'
@@ -17,7 +17,8 @@ import { shouldTickSimulate, startSimulationClock } from '../../utils/coopClock.
 import { createSnapshotBuffer, getRenderRun, pushSnapshot } from '../../utils/coopInterpolation.js'
 import { createNetworkSimulator } from '../../utils/coopNetSim.js'
 import { createCoopRun, getPlayers, removePlayer, takeOverRun, updateCoopRun, viewAs } from '../../utils/coopRun.js'
-import { buildStateMessage, createGuestInput, createHostSilenceWatch, createInputSender, createPingTracker, createRateCounter, isStateSendDue } from '../../utils/coopSession.js'
+import { capturePartnerSounds, getPartnerSounds } from '../../utils/coopSounds.js'
+import { buildStateMessage, createGuestInput, createHostSilenceWatch, createInputSender, createPingTracker, createRateCounter, isHostStall, isStateSendDue } from '../../utils/coopSession.js'
 import { createRunDecoder } from '../../utils/coopSnapshot.js'
 import { getRoomDoors } from '../../utils/doors.js'
 import { formatRunTime } from '../../utils/formatDuration.js'
@@ -48,6 +49,7 @@ const NOTICES = {
   hostLeft: 'O host saiu. Você continua sozinho.',
   hostSilent: 'O host parou de responder. Você continua sozinho.',
   connection: 'A conexão caiu. Você continua sozinho.',
+  lostConnection: 'Você perdeu a conexão. Continua sozinho.', // o host travou e o convidado assumiu enquanto isso
 }
 
 const everyoneDead = (run) => getPlayers(run).every((player) => player.death)
@@ -184,6 +186,8 @@ export default function JogoOnline() {
     let elixirHandled = false
     let endSent = false
     let lastMusicContext = null
+    let stalledAt = null // o host ficou sem simular por mais que HOST_STALL_MS (a página travou)
+    let partnerLeftAt = null
     let partnerGoneEarly = false // o outro saiu antes de o host terminar de montar a run
     let stepsByFrame = 0
     let stepsByClock = 0
@@ -206,6 +210,7 @@ export default function JogoOnline() {
     const silence = createHostSilenceWatch({ startedAt: performance.now() })
     let renderRun = null
     let lastCapture = null
+    let lastPartnerCapture = null
     let lastElapsedFromHost = 0
 
     const transmit = (message) => netSim.transmit(message, (delivered) => send(delivered))
@@ -293,13 +298,20 @@ export default function JogoOnline() {
       const realDeltaMs = now - lastStepAt
       if (realDeltaMs <= 0) return
       lastStepAt = now
+      if (isHostStall(realDeltaMs)) {
+        stalledAt = now
+        // O outro já tinha assumido e o aviso saiu como "o outro saiu": agora sabemos que foi este lado que travou
+        if (mode === 'solo' && partnerLeftAt !== null && now - partnerLeftAt < 5000) showNotice(NOTICES.lostConnection)
+      }
 
       if (!run.finished) {
         const inputs = { [slot]: { movement: getRoomMovement(pressedKeys), attackDirection: getAttackDirection(pressedKeys) } }
         if (mode === 'host' && partnerSlot !== undefined) inputs[partnerSlot] = guestInput.current(now)
         const before = captureSounds(run)
+        const partnerBefore = capturePartnerSounds(run, partnerSlot)
         run = updateCoopRun(run, inputs, Math.min(realDeltaMs, MAX_STEP_MS) / 1000)
         playSounds(soundEffects, before, run)
+        for (const name of getPartnerSounds(partnerBefore, run, partnerSlot)) soundEffects.playLegacy(name)
         // O relógio da partida conta o tempo real (como no solo); só para quando todos morreram
         if (!everyoneDead(run)) elapsedMs += realDeltaMs
         tick += 1
@@ -345,6 +357,8 @@ export default function JogoOnline() {
         const mine = viewAs(received, slot)
         if (lastCapture) playSounds(soundEffects, lastCapture, mine)
         lastCapture = captureSounds(mine)
+        for (const name of getPartnerSounds(lastPartnerCapture, received, partnerSlot)) soundEffects.playLegacy(name)
+        lastPartnerCapture = capturePartnerSounds(received, partnerSlot)
         checkElixir(mine)
         ready = true
       })
@@ -395,7 +409,11 @@ export default function JogoOnline() {
       mode = 'solo'
       if (run && partnerSlot !== undefined && getPlayers(run).some((player) => player.slot === partnerSlot)) run = removePlayer(run, partnerSlot)
       else partnerGoneEarly = true
-      showNotice(reason === 'connection' ? NOTICES.connection : NOTICES.partnerLeft)
+      const now = performance.now()
+      partnerLeftAt = now
+      // O host que travou e volta depois que o convidado assumiu: "perdeu a conexão", e não "o outro saiu"
+      const wasStalled = (stalledAt !== null && now - stalledAt < 5000) || (lastStepAt !== null && isHostStall(now - lastStepAt))
+      showNotice(wasStalled ? NOTICES.lostConnection : reason === 'connection' ? NOTICES.connection : NOTICES.partnerLeft)
     }
 
     // ---------- laço do desenho e relógio da simulação ----------

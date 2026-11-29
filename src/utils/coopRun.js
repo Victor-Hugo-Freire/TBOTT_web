@@ -1,3 +1,4 @@
+import { rescaleBossesAfterLeave, scaleBossesFor } from './bossScale.js'
 import { createItemEffects, createSwing } from './itemEffects.js'
 import { normalizeHealth } from './health.js'
 import { createPlayer, updatePlayer } from './player.js'
@@ -85,7 +86,8 @@ export function createCoopRun({ players, ...runParams }) {
     other.characterId,
     { x: base.player.x + PARTNER_SPACING * (index + 1), y: base.player.y },
   ))
-  return { ...base, slot: first.slot, partners, pendingHits: [] }
+  // Uma run que já começa numa sala com chefe (testes, continuar) o criou antes dos parceiros existirem: escala agora
+  return { ...base, slot: first.slot, partners, pendingHits: [], targets: scaleBossesFor(base.targets, partners.length + 1) }
 }
 
 // Quem foi machucado nesta sala vale para o grupo: o chefe vencido sem ninguém ferido dá o God; senão, o Pacto
@@ -149,7 +151,6 @@ export function updateCoopRun(run, inputs, deltaSeconds) {
 // Um jogador saiu da partida: sai da run, e os itens dele somem junto (decisão do jogo). Se era o jogador principal da
 // run (o da visão), o próximo jogador (o de menor slot) é promovido. Os golpes que esperavam alguém são descartados e a
 // troca de sala em andamento passa a lembrar só de quem ficou.
-// (A vida do chefe reescalada pelo número de jogadores é a etapa 6.)
 export function removePlayer(run, slot) {
   const remaining = getPlayers(run).filter((player) => player.slot !== slot)
   if (remaining.length === getPlayers(run).length) throw new Error(`Não há jogador no slot ${slot}`)
@@ -158,6 +159,8 @@ export function removePlayer(run, slot) {
   const lead = slot === run.slot ? remaining[0].slot : run.slot
   const view = viewAs(run, lead)
   const next = { ...view, partners: view.partners.filter((other) => other.slot !== slot), pendingHits: [] }
+  // A vida do chefe acompanha o número de jogadores: recalcula e mantém a porcentagem (bossScale.js)
+  next.targets = rescaleBossesAfterLeave(next.targets, remaining.length + 1, remaining.length)
   if (next.transition?.type === 'room') {
     next.transition = { ...next.transition, fromPlayer: next.player, fromPartners: next.partners.map((other) => other.player) }
   }

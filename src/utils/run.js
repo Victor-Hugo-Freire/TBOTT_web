@@ -26,6 +26,7 @@ import {
   rollLuckyGrain,
   rollRoomReward,
 } from './drops.js'
+import { scaleBossesFor } from './bossScale.js'
 import { pickRunBosses } from './bosses.js'
 import {
   areEnemiesDefeated,
@@ -530,7 +531,8 @@ export function isSecretMarkVisible(run) {
 function enterRoom(run, floor, room, position, direction = 'down') {
   room.visited = true
   let enemies = []
-  if (!room.cleared && room.type === 'chefe') enemies = createRoomBoss(run.bosses[floor.number - 1], run.bossCatalog, room)
+  // Co-op: a vida do chefe cresce com o número de jogadores (bossScale.js); no solo run.partners não existe
+  if (!room.cleared && room.type === 'chefe') enemies = scaleBossesFor(createRoomBoss(run.bosses[floor.number - 1], run.bossCatalog, room), 1 + (run.partners?.length ?? 0))
   else if (!room.cleared) enemies = createRoomEnemies(run.seed, floor.number, room, run.enemyCatalog)
   // Palco no meio da luta (a run continuou dali): as ondas recomeçam da 1ª, com a cortina já fechada
   const stagePending = isStageFightPending(room)
@@ -598,6 +600,23 @@ function placePartners(run, position, direction) {
       collecting: [],
       touchingPedestal: null,
       touchingMachine: false,
+    }
+  })
+  return { ...run, partners }
+}
+
+// Co-op: quem morreu revive no começo do andar seguinte, com metade da vida máxima (em meios corações), no lugar em que
+// os parceiros chegam. Só roda no co-op: no solo a morte acaba a run.
+function revivePartners(run) {
+  if (!run.partners?.some((other) => other.death)) return run
+  const partners = run.partners.map((other) => {
+    if (!other.death) return other
+    const maxHealth = getRunStats({ ...run, characterId: other.characterId, items: other.items }).maxHealth
+    return {
+      ...other,
+      death: null,
+      health: Math.max(1, Math.ceil(maxHealth / 2)),
+      player: { ...createPlayer({ x: other.player.x, y: other.player.y }), direction: other.player.direction },
     }
   })
   return { ...run, partners }
@@ -1179,6 +1198,7 @@ function updateFloorTransition(run, stepMs) {
     next.banner = createBanner(floor)
     // Andar novo: as curas do Caldo da Mamãe ("por andar") voltam
     next.effects = { ...next.effects, floorHealsUsed: 0 }
+    next = revivePartners(next)
   }
 
   if (elapsedMs >= FLOOR_TRANSITION_MS) next.transition = null

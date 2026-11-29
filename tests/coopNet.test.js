@@ -11,6 +11,7 @@ import {
   createInputSender,
   createPingTracker,
   createRateCounter,
+  isHostStall,
   isStateSendDue,
 } from '../src/utils/coopSession.js'
 import { createRunDecoder } from '../src/utils/coopSnapshot.js'
@@ -364,5 +365,15 @@ describe('ritmo do envio do estado', () => {
 
   test('nunca passa de ~38 por segundo, mesmo simulando muito rápido', () => {
     assert.ok(sendsPerSecond(4) <= 38, `${sendsPerSecond(4)}/s`)
+  })
+})
+
+describe('o host travou e voltou', () => {
+  test('um passo da simulação de mais de 3 s é uma trava; os normais e o rAF lento não são', () => {
+    assert.equal(isHostStall(16), false)
+    assert.equal(isHostStall(1000), false, 'a aba em segundo plano pode atrasar um segundo')
+    assert.equal(isHostStall(3000), false)
+    assert.equal(isHostStall(3001), true)
+    assert.equal(isHostStall(7000), true)
   })
 })

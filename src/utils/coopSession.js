@@ -1,4 +1,4 @@
-import { FIRST_STATE_TIMEOUT_MS, HOST_SILENCE_TAKEOVER_MS, INPUT_RESEND_MS, INPUT_STALE_MS, RATE_WINDOW_MS, STATE_SEND_INTERVAL_MS } from '../data/coop.js'
+import { FIRST_STATE_TIMEOUT_MS, HOST_SILENCE_TAKEOVER_MS, HOST_STALL_MS, INPUT_RESEND_MS, INPUT_STALE_MS, RATE_WINDOW_MS, STATE_SEND_INTERVAL_MS } from '../data/coop.js'
 import { IDLE_INPUT } from './coopRun.js'
 import { encodeRunParts } from './coopSnapshot.js'
 
@@ -112,6 +112,11 @@ export function createRateCounter(windowMs = RATE_WINDOW_MS) {
       return Math.round((times.length * 1000) / windowMs)
     },
   }
+}
+
+// O passo da simulação do host demorou demais desde o anterior: a página dele travou ou foi congelada
+export function isHostStall(sinceLastStepMs) {
+  return sinceLastStepMs > HOST_STALL_MS
 }
 
 // ---------- convidado: o host sumiu? ----------
