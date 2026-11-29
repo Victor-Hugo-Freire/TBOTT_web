@@ -1,3 +1,4 @@
+import { createCoopRun, getPlayers, updateCoopRun, viewAs } from '../../src/utils/coopRun.js'
 import { getRoomDoors, SIDE_VECTORS } from '../../src/utils/doors.js'
 import { createPlayer } from '../../src/utils/player.js'
 import { createRandom, mixSeed } from '../../src/utils/random.js'
@@ -142,4 +143,37 @@ export function stepScenario(run, tick, options) {
 export function runScenario(run, from, ticks, options) {
   for (let tick = from; tick < from + ticks && !run.finished; tick++) run = stepScenario(run, tick, options)
   return run
+}
+
+// ---------- co-op ----------
+// O robô para a run com dois jogadores: cada jogador decide pela visão dele (viewAs), com as mesmas regras do solo.
+// Fica depois do solo no arquivo para o solo e os hashes de soloScenarios.js não mudarem.
+
+export function stepCoopScenario(run, tick, options) {
+  const inputs = {}
+  const original = run.slot
+  for (const slot of getPlayers(run).map((other) => other.slot)) {
+    const driven = driveRun(viewAs(run, slot), tick + slot * 7, { ...options, seed: (options.seed ?? 1) + slot })
+    run = viewAs(driven.run, original)
+    inputs[slot] = driven.input
+  }
+  return updateCoopRun(run, inputs, DRIVER_STEP)
+}
+
+export function runCoopScenario(run, from, ticks, options) {
+  for (let tick = from; tick < from + ticks && !run.finished; tick++) run = stepCoopScenario(run, tick, options)
+  return run
+}
+
+export function createCoopScenarioRun({ seed, floorNumber = 1, roomId = null, players = [{ slot: 0, characterId: 'tung-tung-sahur' }, { slot: 1, characterId: 'tung-tung-sabor' }], ...extra }) {
+  return createCoopRun({
+    ...extra,
+    players,
+    seed,
+    floorNumber,
+    roomId,
+    catalog: TEST_CATALOG,
+    enemyCatalog: TEST_ENEMIES,
+    bossCatalog: TEST_BOSSES,
+  })
 }
