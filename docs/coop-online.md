@@ -135,6 +135,18 @@ Montadas só com componentes existentes (painel do `MenuPrincipal`, `BotaoVoltar
 - `/online/jogo`: canvas e HUD do jogo; ESC abre **Continuar / Opções / Sair da partida** sem parar o jogo; aviso "O outro jogador saiu. Você continua sozinho."
 - Seta sobre o outro jogador e corações dele menores: pendente de aprovação visual.
 
+## Estado
+
+| # | Etapa | Estado |
+|---|---|---|
+| 1 | A run sobrevive à rede | feita (`1964d65`, web) |
+| 2 | API: salas, chave, WebSocket | feita (`a3fecc0`, TBOTT_api) |
+| 3 | Telas Online e sala de espera | feita (só em desenvolvimento) |
+| 4 | Jogar juntos | a fazer; **parada para teste manual** |
+| 5 a 7 | Saída e troca de host; escala do chefe, morte e revive; modo apresentação | a fazer |
+
+Como ver o que já existe (etapa 3): `npm run dev` nos dois repositórios, entrar com uma conta e abrir `Online` no menu (só aparece em desenvolvimento). A partida em si começa na etapa 4: `/online/jogo` ainda é uma tela provisória.
+
 ## Etapas
 
 Regras de todas: `npm test` nos dois repositórios e `npm run lint` no web; o solo continua funcionando (New game, Continue, salvar, morrer, vencer). Commit ao fim de cada etapa que passar nos testes. Teste manual com duas contas diferentes (janela normal + anônima); duas abas do mesmo navegador são a mesma conta e recebem `COOP_ALREADY_MEMBER`.
@@ -168,6 +180,17 @@ Sem deploy e sem conta nova. A API ouve em `0.0.0.0`, o Vite roda com `--host`, 
 | Refatorar `run.js` quebra o solo | `tests/soloRegression.test.js` (hashes gravados antes da mudança) |
 | Online apaga o progresso do solo | página separada; teste que proíbe módulos online de importarem progresso e `/api/runs`; conferir `GET /api/progress/exists` antes e depois |
 | Mais de uma instância da API | salas ficam em memória: rodar uma instância só |
+
+## Etapa 3: o que foi feito
+
+- Telas: `/online` (criar sala, entrar com chave), `/online/sala` (chave grande com **Copiar chave**, os dois jogadores, escolha do personagem, **Começar** só para o host) e `/online/jogo` (provisória). Painel, itens e fonte iguais aos do menu; o Figma não tem essas telas, então nada foi inventado além disso.
+- A sala e o socket vivem em `CoopContext` (da sala de espera até o fim da partida). Só as mensagens da **sala** passam pelo estado do React; as da **partida** (30 por segundo) vão direto para `setGameMessageHandler`, sem renderizar.
+- Antes de abrir o socket, o front chama `GET /api/auth/me` (renova a sessão), porque o servidor não renova no upgrade.
+- "Copiar chave" usa `navigator.clipboard`; em `http://<IP da rede>` (modo apresentação) ele não existe, então a chave fica selecionada e a tela pede Ctrl+C.
+- Quem recarrega a página ou volta para `/online` com a sala aberta sai dela. Quem sai de uma partida não volta.
+- O seletor de personagem da sala é próprio (`SalaDeEspera.jsx`): o `SessaoPersonagem.jsx` do solo não foi tocado. Refatorar os dois para um componente só fica para depois do prazo.
+- Menu e rotas do co-op só existem com `import.meta.env.DEV`: no build de produção as telas ficam de fora (conferido no bundle).
+- Verificado com o front e a API reais pela rede: sessão renovada antes do socket, chave com espaço e minúsculas, personagem bloqueado recusado, relay nos dois sentidos, convidado promovido continua jogando.
 
 ## Etapa 1: o que a auditoria achou
 

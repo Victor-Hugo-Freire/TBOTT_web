@@ -11,6 +11,8 @@ import './MenuPrincipal.css'
 const MENU_ITEMS = [
   { label: 'Continue', route: ROUTES.novaPartida },
   { label: 'New game', route: ROUTES.selecaoPersonagem },
+  // Co-op online: só em desenvolvimento até a etapa 5 passar (docs/coop-online.md)
+  ...(import.meta.env.DEV ? [{ label: 'Online', route: ROUTES.online }] : []),
   { label: 'Ranks', route: ROUTES.ranking },
   { label: 'Options', route: ROUTES.opcoes },
 ]
