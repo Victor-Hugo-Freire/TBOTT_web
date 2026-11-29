@@ -100,3 +100,24 @@ export function hydrateRun({ fixed, floor, state }) {
   assertRunShape(run)
   return run
 }
+
+// Quem recebe os quadros: guarda a última parte fixa e o último andar já decodificados, porque eles só chegam quando
+// mudam (veja encodeRunParts). Cada quadro novo só decodifica o state. Devolve a run, ou lança erro se o quadro não serve
+// (o chamador ignora o quadro). fixed e floor null = "continue com o que já tem".
+export function createRunDecoder() {
+  let fixed = null
+  let floor = null
+
+  return {
+    decode({ fixed: fixedText, floor: floorText, state }) {
+      const nextFixed = fixedText ? decodeSnapshot(fixedText) : fixed
+      const nextFloor = floorText ? decodeSnapshot(floorText) : floor
+      if (!nextFixed || !nextFloor) throw new Error('Quadro sem a parte fixa ou o andar')
+      const run = joinRun({ fixed: nextFixed, floor: nextFloor, state: decodeSnapshot(state) })
+      assertRunShape(run)
+      fixed = nextFixed
+      floor = nextFloor
+      return run
+    },
+  }
+}

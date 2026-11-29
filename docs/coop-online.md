@@ -141,8 +141,8 @@ Montadas só com componentes existentes (painel do `MenuPrincipal`, `BotaoVoltar
 |---|---|---|
 | 1 | A run sobrevive à rede | feita (`1964d65`, web) |
 | 2 | API: salas, chave, WebSocket | feita (`a3fecc0`, TBOTT_api) |
-| 3 | Telas Online e sala de espera | feita (só em desenvolvimento) |
-| 4 | Jogar juntos | a fazer; **parada para teste manual** |
+| 3 | Telas Online e sala de espera | feita (`662609f`, só em desenvolvimento) |
+| 4 | Jogar juntos | feita (`c2d2794` a simulação, este commit a rede e a tela; API `9812286`). **PARADA: teste manual com duas contas (roteiro abaixo)** |
 | 5 a 7 | Saída e troca de host; escala do chefe, morte e revive; modo apresentação | a fazer |
 
 Como ver o que já existe (etapa 3): `npm run dev` nos dois repositórios, entrar com uma conta e abrir `Online` no menu (só aparece em desenvolvimento). A partida em si começa na etapa 4: `/online/jogo` ainda é uma tela provisória.
@@ -180,6 +180,54 @@ Sem deploy e sem conta nova. A API ouve em `0.0.0.0`, o Vite roda com `--host`, 
 | Refatorar `run.js` quebra o solo | `tests/soloRegression.test.js` (hashes gravados antes da mudança) |
 | Online apaga o progresso do solo | página separada; teste que proíbe módulos online de importarem progresso e `/api/runs`; conferir `GET /api/progress/exists` antes e depois |
 | Mais de uma instância da API | salas ficam em memória: rodar uma instância só |
+
+## Etapa 4: o que foi feito e o roteiro de teste manual
+
+**Simulação com dois jogadores** (`src/utils/coopRun.js`, e mudanças pequenas em `run.js`, `enemies.js` e `enemyShots.js`):
+- o topo da run continua sendo UM jogador; os outros ficam em `run.partners`. `viewAs(run, slot)` troca os campos de jogador (vida, itens, golpe, dano...), então as funções do solo servem a cada um sem mudar;
+- quem lidera o quadro roda o `updateRun` inteiro (o mundo anda **uma** vez); cada parceiro vivo roda `updatePartnerRoom`, que não avança o mundo de novo. Inimigos e projéteis miram o jogador mais perto e marcam o `slot` de quem foi atingido;
+- do grupo: grãos, garfos, a sala, os inimigos, os drops, a faixa do andar, o tempo. De cada um: vida, itens, efeitos, golpe, o que pegou. A troca de sala leva os dois;
+- o solo não mudou: o estado do solo não ganha nenhum campo novo e os hashes de `tests/soloRegression.test.js` (gravados antes) seguem iguais.
+
+**Partida** (`src/pages/JogoOnline/`): o host simula e manda o estado ~30 vezes por segundo (andar e parte fixa só quando mudam, e por inteiro a cada 1 s, para um quadro perdido se recuperar); o convidado manda as teclas (quando mudam e a cada 100 ms), desenha 100 ms no passado e interpola a posição dos jogadores e dos inimigos (`coopInterpolation.js`). O ESC abre o menu **e o jogo não para**. Nada de `/api/progress` nem `/api/runs`.
+
+**Painel F3** (só em desenvolvimento): papel, estado da sala, jogadores (vida e posição), ping (convidado) ou idade da última tecla (host), quadros por segundo, tamanho do último quadro, e a **rede ruim de mentira**: com o F3 aberto, a tecla **L** liga +150 ms de ida e volta e 5% de perda (só em `game:state` e `game:input`; as mensagens da sala nunca se perdem).
+
+**Verificado em dois Chromes reais** (login, criar sala, entrar com a chave colada em minúsculas e com hífen, escolher, começar): os dois se movem e atacam e aparecem nas duas telas, a seta marca sempre o outro jogador, a sala troca para os dois ao passar por uma porta, o convidado leva dano de inimigo, com a rede ruim o ping sobe de ~47 para ~256 ms (78 mensagens atrasadas e 5 perdidas, ~6%) e o jogo segue jogável, o menu abre sem parar o jogo, e o convidado sair deixa o host jogando sozinho com o aviso. Sem erro de console. **Não verificado no navegador** (cobertos só pelos testes automáticos): morte e a tela de Derrota, item de pedestal, o aviso do Elixir, vitória.
+
+### Roteiro de teste manual (duas contas: janela normal e janela anônima)
+
+Preparação:
+1. TBOTT_api (`feat/salas-coop-online`): `npm run dev`. TBOTT_web (`feat/coop-online`): `npm run dev`. Abra **`http://localhost:5173`** (não `127.0.0.1`).
+2. Janela normal = conta A (será o host). Janela anônima = conta B. Em cada uma, entre em `/entrar` com e-mails válidos.
+
+Passos e o que esperar:
+
+| # | Faça | Esperado |
+|---|---|---|
+| 1 | A: Menu → **Online** → **Criar sala** | vai para a sala de espera; a chave grande aparece (`K7Q M4P`); **Copiar chave** mostra "Chave copiada." |
+| 2 | B: Menu → **Online** → **Entrar com chave**, cole a chave (Ctrl+V), **Entrar** | B entra; em A aparece o nome de B na sala |
+| 3 | Os dois clicam num personagem | **Começar** só liga para A quando os dois escolheram; B vê "Esperando o host começar..." |
+| 4 | A: **Começar**; nas duas janelas aperte **F3** | os dois entram na mesma sala; painel mostra papel, ping, quadros/s |
+| 5 | B anda (WASD) e ataca (setas) | A vê B se mexendo e atacando, e o contrário. A **seta branca** fica sobre o *outro* jogador |
+| 6 | Qualquer um empurra uma porta aberta | a sala troca para os **dois** |
+| 7 | Entre numa sala com inimigos | cada inimigo vai atrás de quem está mais perto; matar todos abre as portas |
+| 8 | Pegue grãos, garfo e um item | grãos e garfos são **do grupo** (o número é igual nas duas telas); o item só fica com quem pegou |
+| 9 | **ESC** | o menu abre por cima e o jogo **continua**; ESC de novo fecha |
+| 10 | Com o F3 aberto, aperte **L** num dos lados | "REDE RUIM LIGADA": o ping sobe ~150 ms e há perdas (~5%); o movimento do outro fica um pouco atrasado, mas **sem tremer** e jogável. **L** desliga |
+| 11 | B: ESC → **Sair da partida** → **Sair** | A recebe "O outro jogador saiu. Você continua sozinho." e segue jogando |
+| 12 | B tenta voltar com a mesma chave | recusado ("Essa partida já começou" ou chave não encontrada) |
+| 13 | Numa nova partida, deixe um jogador morrer | o morto fica deitado ("Você morreu. O outro jogador continua."); os dois mortos = "Derrota" |
+| 14 | Menu → **New game** / **Continue** | o solo funciona igual; a partida online **não** cria "Continue" |
+
+**Não teste ainda** (vêm nas próximas etapas): fechar a aba do **host** no meio da partida (o convidado só congela com "O host saiu da partida."; a troca de host é a etapa 5); vida do chefe × 1,6 e reviver no andar seguinte (etapa 6); corações do outro jogador no HUD (etapa 6).
+
+### Limitações conhecidas da etapa 4
+- Música do jogo: em `/online/jogo` continua tocando "A Vila Espera" (a música do jogo é amarrada à rota `/jogo`; mexer nisso fica para depois).
+- Sons do **parceiro** (passos, golpe) não tocam no host; cada tela toca os sons do próprio personagem e do mundo.
+- A rede de descanso (sono) fica desligada no co-op.
+- Se a aba do **host** ficar escondida, o navegador para o `requestAnimationFrame` e os quadros param (o convidado assume só na etapa 5).
+- O tambor que cai do céu depois do chefe só reposiciona o jogador principal; um parceiro parado onde ele cai pode ficar sobreposto a ele (não testado).
 
 ## Etapa 3: o que foi feito
 

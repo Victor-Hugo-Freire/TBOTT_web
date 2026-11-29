@@ -34,7 +34,8 @@ import { ROOM_THEMES } from './themes.js'
 // Desenha a run em unidades da sala (o ctx já vem com a escala da tela): a sala atual ou,
 // na troca de sala, a sala de origem e a nova deslizando juntas.
 // screen = a área da tela em unidades da sala: { left, top, width, height } (left e top ficam <= 0 quando sobra tela).
-export function drawRunScene(ctx, run, sheets, reduceMotion, screen) {
+// partnerSheets (co-op) = { [characterId]: sheets } dos outros jogadores; sem ele, usam as mesmas folhas do jogador principal.
+export function drawRunScene(ctx, run, sheets, reduceMotion, screen, partnerSheets = null) {
   // timeMs: um só relógio para as duas salas da transição (as setas da esteira andam com ele)
   // unlocking: a porta trancada que está abrindo agora (só existe na sala atual)
   // death: a morte (a do Tralalero tem o seu próprio desenho); finMs: o relógio da barbatana, o mesmo da lógica
@@ -64,6 +65,17 @@ export function drawRunScene(ctx, run, sheets, reduceMotion, screen) {
     fullHealth: run.health >= getRunStats(run).maxHealth, // sem a vida cheia, a porta do Palco aparece fechada
     visibleItems: getVisibleItems(run.items, run.catalog), // itens que aparecem no Tung (1 por slot)
     characterId: run.characterId, // as asas do God e o chifre de cada personagem
+    // Co-op: os outros jogadores da run (no solo, run.partners não existe e nada muda)
+    partners: (run.partners ?? []).map((other) => ({
+      player: other.player,
+      characterId: other.characterId,
+      visibleItems: getVisibleItems(other.items, run.catalog),
+      effects: other.effects,
+      pickup: other.pickup,
+      notice: other.notice,
+      collecting: other.collecting,
+      sheets: partnerSheets?.[other.characterId] ?? sheets,
+    })),
   }
   const { transition } = run
   if (transition?.type !== 'room') {
@@ -78,8 +90,11 @@ export function drawRunScene(ctx, run, sheets, reduceMotion, screen) {
   const toRoom = run.floor.rooms.find((room) => room.id === transition.toRoomId)
   const fromPedestals = getRoomPedestals(run, fromRoom)
   const toPedestals = getRoomPedestals(run, toRoom)
+  const fromOptions = transition.fromPartners
+    ? { ...options, partners: options.partners.map((other, index) => ({ ...other, player: transition.fromPartners[index] ?? other.player })) }
+    : options
   const drawFrom = () =>
-    drawRoomScene(ctx, run.floor, fromRoom, transition.fromObstacles, fromPedestals, transition.fromPlayer, isSecretMarkVisible(run), options)
+    drawRoomScene(ctx, run.floor, fromRoom, transition.fromObstacles, fromPedestals, transition.fromPlayer, isSecretMarkVisible(run), fromOptions)
   // A sala nova entra vazia: o jogador aparece nela quando a transição termina
   const drawTo = () =>
     drawRoomScene(ctx, run.floor, toRoom, getRoomObstacles(run.floor, toRoom), toPedestals, null, false, {
@@ -95,6 +110,7 @@ export function drawRunScene(ctx, run, sheets, reduceMotion, screen) {
       enemyFloor: [],
       enemyShots: [],
       stage: null,
+      partners: [],
     })
   const progress = transition.elapsedMs / transition.durationMs
 
@@ -137,6 +153,7 @@ function drawRoomScene(ctx, floor, room, obstacles, pedestals, player, showSecre
   const { puddles, shards, flashes, effects, visibleItems, characterId } = options // efeitos e aparência dos itens
   const { collecting, notice, arcadeSpin } = options // grãos, garfos e corações; aviso; tambor do Fliperama
   const { targets, enemyFloor, enemyShots, stage, fullHealth } = options // os inimigos, os rastros deles no chão, os projéteis e o Palco
+  const partners = options.partners ?? [] // co-op: os outros jogadores
   // Morte na poça do Tralalero: puxado por ele ou caído sozinho. Nas duas, a barbatana da volta some
   // (a animação desenha a dela).
   const pulledByShark = death?.cause === TRALALERO_CAUSE
@@ -198,6 +215,10 @@ function drawRoomScene(ctx, floor, room, obstacles, pedestals, player, showSecre
     const feetY = getBaseStats(characterId).flying ? getFlyingSortY(player, obstacles) : player.y
     sprites.push({ feetY, draw: drawTung })
   }
+  for (const other of partners) {
+    const feetY = getBaseStats(other.characterId).flying ? getFlyingSortY(other.player, obstacles) : other.player.y
+    sprites.push({ feetY, draw: () => drawPartner(ctx, other, reduceMotion, timeMs) })
+  }
   sprites.sort((a, b) => a.feetY - b.feetY).forEach((sprite) => sprite.draw())
   drawEnemyShots(ctx, enemyShots) // o caroço e a pizza voando, na frente de todos
 
@@ -209,8 +230,42 @@ function drawRoomScene(ctx, floor, room, obstacles, pedestals, player, showSecre
   // Lascas do Parmesão voando e efeitos dos itens que tocam uma vez (estalo, notas, mordida, faísca...), por cima de tudo
   drawShards(ctx, shards)
   drawFlashes(ctx, flashes)
-  drawCollecting(ctx, collecting)
+  drawCollecting(ctx, partners.length > 0 ? [...collecting, ...partners.flatMap((other) => other.collecting)] : collecting)
   if (player && notice && !player.dead) drawNotice(ctx, player, notice)
+  for (const other of partners) {
+    if (other.notice && !other.player.dead) drawNotice(ctx, other.player, other.notice)
+  }
+}
+
+// Um jogador que não é o da tela (co-op): o personagem, os efeitos dos itens dele e a seta que o marca
+function drawPartner(ctx, other, reduceMotion, timeMs) {
+  const { player, characterId, visibleItems, effects, pickup, sheets } = other
+  drawPlayer(ctx, sheets, player, reduceMotion, visibleItems, characterId, timeMs)
+  if (player.dead) return
+  const feet = getLiftedFeet(player, characterId, reduceMotion, timeMs)
+  if (effects) drawPlayerAuras(ctx, feet, effects, timeMs)
+  if (pickup) drawHeldItem(ctx, feet, pickup)
+  drawPartnerMarker(ctx, feet, reduceMotion ? 0 : Math.sin(timeMs / 260) * 4)
+}
+
+// A seta sobre a cabeça do outro jogador: um triângulo pequeno apontando para baixo, com o contorno escuro do kit
+const MARKER_HEIGHT = 172 // u acima dos pés (acima do aviso das moedas, que fica a 150)
+function drawPartnerMarker(ctx, feet, bounce) {
+  const x = feet.x
+  const y = feet.y - MARKER_HEIGHT + bounce
+  ctx.save()
+  ctx.beginPath()
+  ctx.moveTo(x - 14, y - 16)
+  ctx.lineTo(x + 14, y - 16)
+  ctx.lineTo(x, y + 8)
+  ctx.closePath()
+  ctx.lineJoin = 'round'
+  ctx.lineWidth = 6
+  ctx.strokeStyle = '#140806'
+  ctx.stroke()
+  ctx.fillStyle = '#f4ece4'
+  ctx.fill()
+  ctx.restore()
 }
 
 // Os pés de um obstáculo ficam no meio da borda de baixo da caixa
