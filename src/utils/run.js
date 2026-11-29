@@ -53,7 +53,16 @@ import {
   PEDESTAL_TOP_HEIGHT,
 } from './pedestals.js'
 import { removeAccents } from './pixelFont.js'
-import { createPlayer, DEATH_DURATION_MS, getAttackHitbox, hurtPlayer, killPlayer, updatePlayer } from './player.js'
+import {
+  createPlayer,
+  DEATH_DURATION_MS,
+  getAttackBoxToward,
+  getAttackHitbox,
+  hurtPlayer,
+  killPlayer,
+  OPPOSITE_DIRECTION,
+  updatePlayer,
+} from './player.js'
 import { createProgressSnapshot } from './progress.js'
 import {
   getSharkFinPosition,
@@ -96,6 +105,7 @@ import {
   endSwing,
   getEffect,
   getItemBonuses,
+  hasBananaInFlight,
   hasFloorImmunity,
   hitWithSwing,
   onKills,
@@ -842,7 +852,11 @@ function updateRoom(run, input, deltaSeconds) {
   const solids = getRoomSolids(run.obstacles, pedestalBoxes)
   const playerSolids = stats.flying ? getAirSolids(pedestalBoxes) : solids
 
-  let player = updatePlayer(run.player, { movement, attackDirection: input.attackDirection }, deltaSeconds, {
+  // Bumerangue de Banana: com a banana voando, o Tung não dá outro golpe (o arremesso é o golpe dele). Com o Bambolê o golpe é
+  // o giro, que continua batendo: só a banana não sai de novo enquanto a outra voa (veja throwBanana)
+  const bananaBlocks = hasBananaInFlight(run) && !getEffect(run, 'bambole')?.spinRange
+  const attackDirection = bananaBlocks ? null : input.attackDirection
+  let player = updatePlayer(run.player, { movement, attackDirection }, deltaSeconds, {
     solids: playerSolids,
     speedMultiplier: effect.speedMultiplier,
     stats,
@@ -914,8 +928,16 @@ function updateRoom(run, input, deltaSeconds) {
   if (hitbox) {
     // O golpe não atravessa obstáculo: o que está atrás de outro (ou de um pedestal) não quebra nem rola
     obstacles = hitObstacles(obstacles, hitbox, player.attack.direction, player, pedestalBoxes)
+    // Retrovisor: o golpe também bate atrás do Tung: quebra e rola o que está lá e conta no tambor e na parede secreta
+    let rearBox = null
+    if (player.attack.rear) {
+      const behind = OPPOSITE_DIRECTION[player.attack.direction]
+      rearBox = getAttackBoxToward(player, behind, player.attack.area ?? 1)
+      obstacles = hitObstacles(obstacles, rearBox, behind, player, pedestalBoxes)
+    }
     // A caixa do golpe fica vários quadros em cima do alvo, mas cada golpe conta uma vez só
-    if (!swingCounted && hitsTarget(room, obstacles, hitbox, player, Boolean(run.drumDrop))) {
+    const hitsDrumOrWall = (box) => hitsTarget(room, obstacles, box, player, Boolean(run.drumDrop))
+    if (!swingCounted && (hitsDrumOrWall(hitbox) || (rearBox && hitsDrumOrWall(rearBox)))) {
       room.hits += 1
       swingCounted = true
     }
@@ -995,10 +1017,12 @@ function updateRoom(run, input, deltaSeconds) {
   next = addBumpFlashes(next)
   if (swingEnded) next = endSwing(next)
   if (newSwing) next = startSwing(next, !run.attackHeld, stats)
+  // Retrovisor: o golpe que bate para trás mostra também o arco de trás (veja getRearAttackArc)
+  if (newSwing && next.swing.rear && next.player.attack) next.player = { ...next.player, attack: { ...next.player.attack, rear: true } }
   // O golpe não acerta quem está atrás de obstáculo (cada obstáculo conta com o tamanho da casa, veja getSwingBlockers)
   if (hitbox) next = hitWithSwing(next, hitbox, swingDirection, stats, getSwingBlockers(run.obstacles, pedestalBoxes))
   next = updateShards(next, deltaSeconds, solids)
-  next = updateProjectiles(next, deltaSeconds, solids)
+  next = updateProjectiles(next, deltaSeconds, solids, stats)
   next = updatePuddles(next, stepMs)
   // Tênis de Mola: pisou num piso que o afetaria? Mostra o "boing" nos pés
   if (hasFloorImmunity(run) && !stats.flying) next = showSpringBoing(next, getFloorEffect(floorObstacles, run.player), player.x, player.y)

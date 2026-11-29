@@ -1,4 +1,4 @@
-import { getAttackArc } from '../../../utils/player.js'
+import { getAttackArc, getRearAttackArc } from '../../../utils/player.js'
 
 // Arco do golpe: um crescente branco na frente do personagem, dentro da caixa do golpe.
 // Só desenho, não participa da colisão. Valores em unidades da sala.
@@ -10,7 +10,11 @@ const ARC_STYLE = { fill: 'rgba(255, 255, 255, 0.35)', stroke: '#fff', lineWidth
 const ARC_ANGLE = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 }
 
 export function drawAttackArc(ctx, player) {
-  const arc = getAttackArc(player)
+  drawArc(ctx, getAttackArc(player))
+  drawArc(ctx, getRearAttackArc(player)) // Retrovisor: o golpe também bate para trás
+}
+
+function drawArc(ctx, arc) {
   if (!arc) return
 
   // Profundidade (para onde o golpe vai) e abertura (largura do arco) dependem da direção

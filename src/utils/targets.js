@@ -29,6 +29,7 @@ export function createTarget({ id, x, y, width, height, health }) {
     whiskyMs: 0, // respingo de whisky do Sabor: ms que faltam (só desenho: tinge e pinga; a lentidão é o slowMs)
     stunMs: 0, // preso: ms que faltam (não anda nem ataca)
     stunImmuneMs: 0, // ms até poder ser preso de novo (Muçarela)
+    markMs: 0, // Colher de Pau: ms que faltam da marca (o próximo golpe leva dano a mais)
     hurtMs: Infinity, // ms desde o último dano (a animação "dano" dos inimigos toca no começo)
     push: null, // empurrão: { x, y } em u/s e os ms que faltam
     damageTexts: [], // { amount, ageMs }: números de dano subindo
@@ -129,6 +130,7 @@ function respawn(target) {
     whiskyMs: 0,
     stunMs: 0,
     stunImmuneMs: 0,
+    markMs: 0,
     push: null,
   }
 }
@@ -145,6 +147,7 @@ export function updateTarget(target, deltaSeconds, solids) {
     whiskyMs: Math.max(0, target.whiskyMs - stepMs),
     stunMs: Math.max(0, target.stunMs - stepMs),
     stunImmuneMs: Math.max(0, target.stunImmuneMs - stepMs),
+    markMs: Math.max(0, target.markMs - stepMs),
     hurtMs: target.hurtMs + stepMs,
     damageTexts: ageDamageTexts(target.damageTexts, stepMs),
     bumped: false,

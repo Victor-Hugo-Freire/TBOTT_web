@@ -141,7 +141,7 @@ describe('itens das salas, sorteados quando o jogador as vê (offerRoomItems)', 
     }
   })
 
-  test('item de sala com um item só (Chefe): só a primeira sala daquele tipo recebe', () => {
+  test('Chefe (7 itens na leva B): cada sala de chefe da run recebe um item diferente, da lista do Chefe', () => {
     const seed = 5
     const { offered } = visitAllRooms(seed)
     const bossItems = []
@@ -149,7 +149,10 @@ describe('itens das salas, sorteados quando o jogador as vê (offerRoomItems)', 
       const boss = generateFloor(seed, floorNumber).rooms.find((room) => room.type === 'chefe')
       bossItems.push(offered[`${floorNumber}:${boss.id}`])
     }
-    assert.deepEqual(bossItems, [['rolo-de-bronze'], [], [], [], []])
+    const flat = bossItems.flat()
+    assert.equal(flat.length, LAST_FLOOR, 'uma recompensa por chefe, nos 5 andares')
+    assert.equal(new Set(flat).size, flat.length, 'sem repetir')
+    for (const id of flat) assert.ok(TEST_CATALOG[id].roomTypes.includes('chefe'), id)
   })
 
   test('sem catálogo, nenhuma sala tem item', () => {
@@ -220,8 +223,10 @@ describe('itens das salas, sorteados quando o jogador as vê (offerRoomItems)', 
     assert.deepEqual(offerRoomItems(run, 1, boss), [])
     assert.equal(boss.offered, null)
     boss.drumDropped = true
-    assert.deepEqual(offerRoomItems(run, 1, boss), ['rolo-de-bronze'])
-    assert.deepEqual(boss.offered, ['rolo-de-bronze'])
+    const [itemId, ...others] = offerRoomItems(run, 1, boss)
+    assert.deepEqual(others, [], 'um item só')
+    assert.ok(TEST_CATALOG[itemId].roomTypes.includes('chefe'), itemId)
+    assert.deepEqual(boss.offered, [itemId])
   })
 
   test('Loja: vende um item só por Loja, tirado da lista do tipo; sem item na lista, o pedestal vende coração', () => {
@@ -398,21 +403,22 @@ describe('Fliperama: o pedestal à frente do tambor', () => {
 // ordena os itens por nome, então os ids novos mudam o lugar deles no catálogo e a lista embaralhada do Tesouro (só ela mudou;
 // o Chefe e o Palco ficaram iguais). Antes da troca, '1:6-4' tinha Café Duplo e Muçarela e '2:2-3' tinha os Palitos de Pão.
 // Na leva A (2026-11-28) o Tesouro passou de 5 para 12 itens: as salas dos andares 4 e 5, que ficavam vazias, ganharam item.
+// Na leva B (2026-11-28) o Chefe passou de 1 para 7 itens: os chefes dos andares 2 a 5 também ganharam recompensa.
 // Se o sorteio dos itens mudar de novo, esta lista muda e o teste avisa.
 const SEED_12345_ITEM_ROOMS = {
   '1:4-0': ['rolo-de-bronze'],
   '1:6-4': ['marmita', 'mucarela'],
   '2:3-4': ['batuta-do-maestro'],
-  '2:2-1': [],
+  '2:2-1': ['colher-de-pau'],
   '2:2-3': ['estilingue'],
   '3:6-3': [],
-  '3:6-0': [],
+  '3:6-0': ['retrovisor'],
   '3:7-1': ['concha-longa', 'dicionario'],
   '4:5-4': ['bambole'],
   '4:3-5': [],
-  '4:5-7': [],
+  '4:5-7': ['coco-do-patapim'],
   '5:5-3': [],
-  '5:2-4': [],
+  '5:2-4': ['capuz-do-assassino'],
   '5:3-1': ['lupa', 'cafe-duplo'],
 }
 

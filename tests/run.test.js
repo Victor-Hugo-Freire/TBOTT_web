@@ -369,6 +369,18 @@ describe('parede secreta: de longe, nada', () => {
 })
 
 describe('golpes: tambor e parede secreta', () => {
+  test('Retrovisor: o golpe de trás também conta no tambor (sem o item, não)', () => {
+    const { seed, roomId } = findSeed(1, (room) => room.type === 'chefe')
+    for (const [items, hits] of [[['retrovisor'], 1], [[], 0]]) {
+      let run = createRun({ seed, roomId, characterId: 'x', catalog: TEST_CATALOG, items })
+      while (run.drumDrop) run = updateRun(run, IDLE, STEP)
+      const drum = getDrumBox()
+      run.player = createPlayer({ x: drum.x + drum.width / 2, y: drum.y + drum.height + 45 }) // o tambor fica acima dele
+      run = swing(run, 'down').run // bate para baixo: o tambor está atrás
+      assert.equal(getCurrentRoom(run).hits, hits, items.join() || 'sem o item')
+    }
+  })
+
   test('cada golpe conta uma vez no tambor; 3 golpes trocam de andar com a faixa', () => {
     const { seed, roomId } = findSeed(1, (room) => room.type === 'chefe')
     let run = createRun({ seed, roomId, characterId: 'x' })
@@ -1517,9 +1529,10 @@ describe('pedestais: coleta, banner e custo do Pacto', () => {
     assert.equal(run.health, MAX_HEALTH - 2)
   })
 
-  test('sala do chefe: o Rolo de Bronze aparece com a sala limpa (hoje, ao entrar)', () => {
+  test('sala do chefe: um item da lista do Chefe aparece com a sala limpa (hoje, ao entrar)', () => {
     const run = runInRoom(1, 'chefe')
-    assert.equal(getRoomPedestals(run, getCurrentRoom(run))[0].itemId, 'rolo-de-bronze')
+    const { itemId } = getRoomPedestals(run, getCurrentRoom(run))[0]
+    assert.ok(TEST_CATALOG[itemId].roomTypes.includes('chefe'), itemId)
   })
 
   test('tecla I também mostra o banner, e o item dado não aparece mais no pedestal da sala dele', () => {

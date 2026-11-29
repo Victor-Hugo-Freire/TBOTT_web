@@ -214,12 +214,17 @@ export function isAttackHitActive(attack) {
   return Boolean(attack) && ATTACK.hitFrames.includes(getTimedFrame(ATTACK.durations, attack.elapsed))
 }
 
+export const OPPOSITE_DIRECTION = { up: 'down', down: 'up', left: 'right', right: 'left' }
+
 // Caixa do golpe no mundo. Com a área maior (attack.area, por exemplo 1,3 da Concha Longa), a caixa cresce
 // para a frente (o lado do Tung fica parado: todo o ganho vira alcance) e abre igual para os dois lados.
 function getAttackBox(player) {
-  const { direction } = player.attack
+  return getAttackBoxToward(player, player.attack.direction, player.attack.area ?? 1)
+}
+
+// A caixa do golpe se o Tung batesse para `direction` com a área `area`. O Retrovisor usa a direção contrária à do golpe.
+export function getAttackBoxToward(player, direction, area = 1) {
   const box = ATTACK_HITBOXES[direction]
-  const area = player.attack.area ?? 1
   const width = box.width * area
   const height = box.height * area
   let x = player.x + box.x
@@ -256,6 +261,15 @@ export function getAttackArc(player) {
   else if (elapsed > ARC_HOLD_END_MS) opacity = (ARC_END_MS - elapsed) / (ARC_END_MS - ARC_HOLD_END_MS)
 
   return { ...getAttackBox(player), direction, opacity }
+}
+
+// Retrovisor: o arco do golpe para trás (attack.rear, marcado ao começar o golpe), mais fraco que o da frente.
+// Mesmos tempos do arco da frente; null se o golpe não bate para trás.
+export function getRearAttackArc(player) {
+  const arc = getAttackArc(player)
+  if (!arc || !player.attack.rear) return null
+  const direction = OPPOSITE_DIRECTION[arc.direction]
+  return { ...getAttackBoxToward(player, direction, player.attack.area ?? 1), direction, opacity: arc.opacity * 0.6 }
 }
 
 // Qual folha, direção e quadro desenhar. reduceMotion deixa o andar parado no quadro 0 e a morte já deitada;

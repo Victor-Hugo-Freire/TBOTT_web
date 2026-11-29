@@ -236,21 +236,91 @@ const STONE_DRAW_RADIUS = 8
 
 export function drawProjectiles(ctx, projectiles) {
   for (const shot of projectiles) {
-    if (shot.kind !== 'pedra') continue
-    ctx.save()
-    ctx.lineWidth = 3
-    ctx.strokeStyle = '#000'
-    ctx.fillStyle = '#9a9aa4'
-    ctx.beginPath()
-    ctx.arc(shot.x, shot.y, STONE_DRAW_RADIUS, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.stroke()
-    ctx.fillStyle = '#dcdce4'
-    ctx.beginPath()
-    ctx.arc(shot.x - 2.5, shot.y - 2.5, 2.5, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.restore()
+    if (shot.kind === 'pedra') drawStone(ctx, shot)
+    else if (shot.kind === 'banana') drawBanana(ctx, shot)
+    else if (shot.kind === 'coco') drawCoconut(ctx, shot)
   }
+}
+
+function drawStone(ctx, shot) {
+  ctx.save()
+  ctx.lineWidth = 3
+  ctx.strokeStyle = '#000'
+  ctx.fillStyle = '#9a9aa4'
+  ctx.beginPath()
+  ctx.arc(shot.x, shot.y, STONE_DRAW_RADIUS, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.stroke()
+  ctx.fillStyle = '#dcdce4'
+  ctx.beginPath()
+  ctx.arc(shot.x - 2.5, shot.y - 2.5, 2.5, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.restore()
+}
+
+// Bumerangue de Banana: a banana girando (shot.angle), um arco amarelo com as pontas marrons e contorno preto
+const BANANA_DRAW_RADIUS = 18
+const BANANA_ARC = { from: Math.PI * 0.15, to: Math.PI * 0.85 }
+
+function drawBanana(ctx, shot) {
+  ctx.save()
+  ctx.translate(shot.x, shot.y)
+  ctx.rotate(shot.angle)
+  ctx.lineCap = 'round'
+  const strokeArc = (radius, width, color) => {
+    ctx.beginPath()
+    ctx.arc(0, 0, radius, BANANA_ARC.from, BANANA_ARC.to)
+    ctx.lineWidth = width
+    ctx.strokeStyle = color
+    ctx.stroke()
+  }
+  strokeArc(BANANA_DRAW_RADIUS, 15, '#000')
+  strokeArc(BANANA_DRAW_RADIUS, 9, '#f4d03f')
+  strokeArc(BANANA_DRAW_RADIUS - 2, 3, '#fff09a')
+  ctx.fillStyle = '#6e4622'
+  for (const angle of [BANANA_ARC.from, BANANA_ARC.to]) {
+    ctx.beginPath()
+    ctx.arc(Math.cos(angle) * BANANA_DRAW_RADIUS, Math.sin(angle) * BANANA_DRAW_RADIUS, 4.5, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  ctx.restore()
+}
+
+// Coco do Patapim: a sombra no chão cresce e o coco cai do alto até ela (progress = 0 ao soltar e 1 ao cair); um anel fraco mostra
+// a área do dano (shot.range) na segunda metade da queda
+const COCONUT_FALL_HEIGHT = 520
+const COCONUT_DRAW_RADIUS = 15
+
+function drawCoconut(ctx, shot) {
+  const progress = Math.min(1, shot.ageMs / shot.delayMs)
+  const shadow = 10 + 26 * progress
+  ctx.save()
+  ctx.fillStyle = `rgba(0, 0, 0, ${0.25 + 0.3 * progress})`
+  ctx.beginPath()
+  ctx.ellipse(shot.x, shot.y, shadow, shadow * 0.4, 0, 0, Math.PI * 2)
+  ctx.fill()
+  if (progress > 0.5) {
+    ctx.strokeStyle = `rgba(255, 255, 255, ${(progress - 0.5) * 0.7})`
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    ctx.arc(shot.x, shot.y, shot.range, 0, Math.PI * 2)
+    ctx.stroke()
+  }
+  const y = shot.y - 20 - COCONUT_FALL_HEIGHT * (1 - progress) ** 2
+  ctx.lineWidth = 3
+  ctx.strokeStyle = '#000'
+  ctx.fillStyle = '#7c5030'
+  ctx.beginPath()
+  ctx.arc(shot.x, y, COCONUT_DRAW_RADIUS, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.stroke()
+  ctx.fillStyle = '#28180e'
+  for (const [dx, dy] of [[-4.5, -3], [3.5, -3], [-0.5, 3.5]]) {
+    ctx.beginPath()
+    ctx.arc(shot.x + dx, y + dy, 2.2, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  ctx.restore()
 }
 
 // Efeitos que acompanham o Tung enquanto duram (em laço), desenhados na frente dele. timeMs = relógio da animação.

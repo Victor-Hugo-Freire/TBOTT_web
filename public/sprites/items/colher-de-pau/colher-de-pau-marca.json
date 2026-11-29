@@ -1,0 +1,44 @@
+{
+  "id": "marca",
+  "arquivo": "marca_sheet.png",
+  "frameWidth": 120,
+  "frameHeight": 288,
+  "quadros": 8,
+  "ms": [
+    250,
+    250,
+    250,
+    250,
+    250,
+    250,
+    250,
+    250
+  ],
+  "framesPerRow": 8,
+  "escalaGrade": 3,
+  "pivo": "centro da celula (efeito: o jogo posiciona no ponto do disparo)",
+  "camadas": {
+    "efeito": "marca_sheet.png"
+  },
+  "camadas1x": {
+    "efeito": "marca_sheet@1x.png"
+  },
+  "animacoes": {
+    "marca": {
+      "linha": 0,
+      "quadros": 8,
+      "ms": [
+        250,
+        250,
+        250,
+        250,
+        250,
+        250,
+        250,
+        250
+      ],
+      "acertos": [],
+      "emite": null
+    }
+  }
+}

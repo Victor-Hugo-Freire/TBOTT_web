@@ -100,7 +100,7 @@ function pickCellarItems(run, floorNumber, pool) {
   const random = createRandom(mixSeed(mixSeed(run.seed, CELLAR_SEED), floorNumber))
   if (random() >= CELLAR_ITEM_CHANCE) return []
   for (const id of pool) {
-    if (id !== ELIXIR_ITEM_ID && !run.seenItems.includes(id)) return [id]
+    if (id !== ELIXIR_ITEM_ID && !run.seenItems.includes(id) && !run.items.includes(id)) return [id]
   }
   return []
 }
@@ -120,7 +120,8 @@ export function offerRoomItems(run, floorNumber, room) {
   } else {
     for (const id of pool) {
       if (items.length >= getItemCount(room)) break
-      if (!run.seenItems.includes(id)) items.push(id)
+      // Quem já tem o item (ganhou pela tecla I, por exemplo, sem ter visto numa sala) não o vê de novo: a sala mostra o próximo da lista
+      if (!run.seenItems.includes(id) && !run.items.includes(id)) items.push(id)
     }
   }
   room.offered = items

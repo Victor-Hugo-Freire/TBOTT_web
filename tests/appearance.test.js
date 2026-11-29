@@ -217,10 +217,10 @@ describe('aparência dos itens da leva A', () => {
     assert.deepEqual(getVisibleItems(['estilingue', 'concha-longa'], TEST_CATALOG), ['concha-longa'])
   })
 
-  test('o monóculo aparece de frente e de lado, anda com a cabeça e não aparece de costas', () => {
+  test('o monóculo (no olho direito do Tung) aparece de frente e virado para a direita, anda com a cabeça, e não aparece virado para a esquerda nem de costas', () => {
     const glasses = (direction, frame) => findLayer(getAppearanceLayers(['lupa'], walkPose(direction, frame)), 'lupa')
-    for (const direction of ['down', 'left', 'right']) assert.ok(glasses(direction, 0), direction)
-    assert.equal(glasses('up', 0), undefined)
+    for (const direction of ['down', 'right']) assert.ok(glasses(direction, 0), direction)
+    for (const direction of ['left', 'up']) assert.equal(glasses(direction, 0), undefined, direction)
     assert.deepEqual(glasses('down', 3).offset, APPEARANCE_ANCHORS.down.walk[3].head)
     assert.deepEqual(findLayer(getAppearanceLayers(['lupa'], attackPose('down', 4)), 'lupa').offset, APPEARANCE_ANCHORS.down.attackHead[4])
   })
@@ -282,5 +282,62 @@ describe('aparência dos itens da leva A', () => {
   test('o tênis parado (quadro 12 das pernas) fica no lugar em que foi desenhado', () => {
     const layers = getAppearanceLayers(['tenis-de-mola'], { sheet: 'walk', direction: 'down', frame: 0, legs: { direction: 'down', frame: 12 } })
     assert.deepEqual(layers.map((layer) => layer.offset), [[0, 0], [0, 0]])
+  })
+})
+
+// Leva B (2026-11-28): capuz (cabeça), sapatilha (pés), retrovisor (costas), banana (cintura) e colher (bastão). O Coco não tem camada.
+describe('aparência dos itens da leva B', () => {
+  test('cada item está no slot certo, e o Coco do Patapim fica sem camada', () => {
+    const slots = ['capuz-do-assassino', 'sapatilha-de-ponta', 'retrovisor', 'bumerangue-de-banana', 'colher-de-pau'].map((id) => APPEARANCE_SPRITES[id].slot)
+    assert.deepEqual(slots, ['cabeca', 'pes', 'costas', 'cintura', 'bastao'])
+    assert.equal(APPEARANCE_SPRITES['coco-do-patapim'], undefined)
+  })
+
+  test('as disputas de slot: o mais raro aparece; empatando, o mais recente', () => {
+    assert.deepEqual(getVisibleItems(['chifre-da-sorte', 'capuz-do-assassino'], TEST_CATALOG), ['capuz-do-assassino'], 'capuz (incomum) x chifre (comum)')
+    assert.deepEqual(getVisibleItems(['sapatilha-de-ponta', 'tenis-de-mola'], TEST_CATALOG), ['sapatilha-de-ponta'], 'sapatilha (incomum) x tênis (comum)')
+    assert.deepEqual(getVisibleItems(['retrovisor', 'estilingue'], TEST_CATALOG), ['estilingue'])
+    assert.deepEqual(getVisibleItems(['estilingue', 'retrovisor'], TEST_CATALOG), ['retrovisor'])
+    assert.deepEqual(getVisibleItems(['bambole', 'bumerangue-de-banana'], TEST_CATALOG), ['bumerangue-de-banana'])
+    assert.deepEqual(getVisibleItems(['bumerangue-de-banana', 'bambole'], TEST_CATALOG), ['bambole'])
+    assert.deepEqual(getVisibleItems(['macarrao-de-piscina', 'colher-de-pau'], TEST_CATALOG), ['macarrao-de-piscina'], 'colher (comum) x macarrão (incomum)')
+  })
+
+  test('o capuz cobre a cabeça nas 4 direções, anda com ela e tem imagem própria para o Sabor e o God', () => {
+    for (const direction of ['down', 'left', 'right', 'up']) {
+      const layer = findLayer(getAppearanceLayers(['capuz-do-assassino'], walkPose(direction, 3)), 'capuz-do-assassino')
+      assert.ok(layer, direction)
+      assert.deepEqual(layer.offset, APPEARANCE_ANCHORS[direction].walk[3].head, direction)
+    }
+    for (const folder of ['tung-tung-sahur', 'tung-tung-sabor', 'tung-tung-god']) {
+      const layer = findLayer(getAppearanceLayers(['capuz-do-assassino'], walkPose('down', 0), folder), 'capuz-do-assassino')
+      assert.equal(layer.path, `/sprites/characters/${folder}/aparencia/capuz-do-assassino-baixo.png`, folder)
+      assert.ok(existsSync(`public${layer.path}`), layer.path)
+    }
+  })
+
+  test('a sapatilha: uma para cada pé, depois das pernas, andando com o pé (como o tênis)', () => {
+    for (const direction of ['down', 'left', 'right', 'up']) {
+      const { feet } = APPEARANCE_ANCHORS[direction]
+      const layers = getAppearanceLayers(['sapatilha-de-ponta'], walkPose(direction, 5)).filter((layer) => layer.itemId === 'sapatilha-de-ponta')
+      assert.deepEqual(layers.map((layer) => layer.position), ['sapatos', 'sapatos'], direction)
+      assert.deepEqual(layers.map((layer) => layer.offset), [[feet[5][0], 0], [feet[5][1], 0]], direction)
+    }
+  })
+
+  test('o retrovisor fica atrás do corpo (de costas, na frente); a banana, o capuz e a colher ficam na frente', () => {
+    const position = (id, direction) => findLayer(getAppearanceLayers([id], walkPose(direction, 2)), id).position
+    for (const direction of ['down', 'left', 'right']) assert.equal(position('retrovisor', direction), 'atras', direction)
+    assert.equal(position('retrovisor', 'up'), 'frente')
+    for (const id of ['bumerangue-de-banana', 'colher-de-pau', 'capuz-do-assassino']) assert.equal(position(id, 'down'), 'frente', id)
+  })
+
+  test('a banana anda com o corpo e a colher gira com o bastão', () => {
+    const banana = findLayer(getAppearanceLayers(['bumerangue-de-banana'], walkPose('left', 4)), 'bumerangue-de-banana')
+    assert.deepEqual(banana.offset, APPEARANCE_ANCHORS.left.walkBody[4])
+    const { walk } = APPEARANCE_ANCHORS.right
+    const spoon = findLayer(getAppearanceLayers(['colher-de-pau'], walkPose('right', 9)), 'colher-de-pau')
+    assert.equal(spoon.rotation, walk[9].batAngle - walk[0].batAngle)
+    assert.deepEqual(spoon.pivot, walk[0].batRing)
   })
 })

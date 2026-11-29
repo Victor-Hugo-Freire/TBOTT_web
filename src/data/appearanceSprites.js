@@ -75,14 +75,16 @@ export const APPEARANCE_SPRITES = {
       up: { path: '/sprites/characters/tung-tung-sahur/aparencia/caldo-da-mamae-cima.png', position: 'aura' },
     },
   },
-  // Leva A (2026-11-28). O monóculo da Lupa não tem camada de costas (não há rosto para mostrar) e, como o chifre, tem imagem
-  // por personagem (a cabeça do Sabor e a do God ficam mais baixas).
+  // Leva A (2026-11-28). O monóculo da Lupa fica no olho DIREITO do Tung (o da esquerda da tela, de frente): de lado ele só aparece
+  // quando o Tung olha para a direita (o olho que aparece é o direito). Virado para a esquerda o olho é o outro, e de costas não há
+  // rosto: sem camada. Como o chifre, tem imagem por personagem (a cabeça do Sabor e a do God ficam mais baixas).
+  // (por isso não existe lupa-esquerda.png).
   lupa: {
     slot: 'rosto',
     perCharacter: true,
     layers: {
       down: { path: '/sprites/characters/tung-tung-sahur/aparencia/lupa-baixo.png', position: 'frente' },
-      left: { path: '/sprites/characters/tung-tung-sahur/aparencia/lupa-esquerda.png', position: 'frente' },
+      left: null,
       right: { path: '/sprites/characters/tung-tung-sahur/aparencia/lupa-direita.png', position: 'frente' },
       up: null,
     },
@@ -149,6 +151,68 @@ export const APPEARANCE_SPRITES = {
         { path: '/sprites/characters/tung-tung-sahur/aparencia/tenis-de-mola-cima-esquerdo.png', position: 'sapatos', foot: 'left' },
         { path: '/sprites/characters/tung-tung-sahur/aparencia/tenis-de-mola-cima-direito.png', position: 'sapatos', foot: 'right' },
       ],
+    },
+  },
+  // Leva B (2026-11-28), itens da Sala do Chefe. O Capuz do Assassino cobre o alto da cabeça e, como o chifre, tem imagem por personagem
+  // (perCharacter). O Retrovisor é preso nas costas, como o Estilingue; a banana do Bumerangue vai enfiada no cinto (slot cintura,
+  // o mesmo do Bambolê: os dois trocam o golpe); a concha da Colher de Pau cobre a ponta do bastão, como a luva do Macarrão.
+  // O Coco do Patapim fica sem camada (só o ícone e o efeito).
+  'capuz-do-assassino': {
+    slot: 'cabeca',
+    perCharacter: true,
+    layers: {
+      down: { path: '/sprites/characters/tung-tung-sahur/aparencia/capuz-do-assassino-baixo.png', position: 'frente' },
+      left: { path: '/sprites/characters/tung-tung-sahur/aparencia/capuz-do-assassino-esquerda.png', position: 'frente' },
+      right: { path: '/sprites/characters/tung-tung-sahur/aparencia/capuz-do-assassino-direita.png', position: 'frente' },
+      up: { path: '/sprites/characters/tung-tung-sahur/aparencia/capuz-do-assassino-cima.png', position: 'frente' },
+    },
+  },
+  'sapatilha-de-ponta': {
+    slot: 'pes',
+    layers: {
+      down: [
+        { path: '/sprites/characters/tung-tung-sahur/aparencia/sapatilha-de-ponta-baixo-esquerdo.png', position: 'sapatos', foot: 'left' },
+        { path: '/sprites/characters/tung-tung-sahur/aparencia/sapatilha-de-ponta-baixo-direito.png', position: 'sapatos', foot: 'right' },
+      ],
+      left: [
+        { path: '/sprites/characters/tung-tung-sahur/aparencia/sapatilha-de-ponta-esquerda-esquerdo.png', position: 'sapatos', foot: 'left' },
+        { path: '/sprites/characters/tung-tung-sahur/aparencia/sapatilha-de-ponta-esquerda-direito.png', position: 'sapatos', foot: 'right' },
+      ],
+      right: [
+        { path: '/sprites/characters/tung-tung-sahur/aparencia/sapatilha-de-ponta-direita-esquerdo.png', position: 'sapatos', foot: 'left' },
+        { path: '/sprites/characters/tung-tung-sahur/aparencia/sapatilha-de-ponta-direita-direito.png', position: 'sapatos', foot: 'right' },
+      ],
+      up: [
+        { path: '/sprites/characters/tung-tung-sahur/aparencia/sapatilha-de-ponta-cima-esquerdo.png', position: 'sapatos', foot: 'left' },
+        { path: '/sprites/characters/tung-tung-sahur/aparencia/sapatilha-de-ponta-cima-direito.png', position: 'sapatos', foot: 'right' },
+      ],
+    },
+  },
+  retrovisor: {
+    slot: 'costas',
+    layers: {
+      down: { path: '/sprites/characters/tung-tung-sahur/aparencia/retrovisor-baixo.png', position: 'atras' },
+      left: { path: '/sprites/characters/tung-tung-sahur/aparencia/retrovisor-esquerda.png', position: 'atras' },
+      right: { path: '/sprites/characters/tung-tung-sahur/aparencia/retrovisor-direita.png', position: 'atras' },
+      up: { path: '/sprites/characters/tung-tung-sahur/aparencia/retrovisor-cima.png', position: 'frente' },
+    },
+  },
+  'bumerangue-de-banana': {
+    slot: 'cintura',
+    layers: {
+      down: { path: '/sprites/characters/tung-tung-sahur/aparencia/bumerangue-de-banana-baixo.png', position: 'frente' },
+      left: { path: '/sprites/characters/tung-tung-sahur/aparencia/bumerangue-de-banana-esquerda.png', position: 'frente' },
+      right: { path: '/sprites/characters/tung-tung-sahur/aparencia/bumerangue-de-banana-direita.png', position: 'frente' },
+      up: { path: '/sprites/characters/tung-tung-sahur/aparencia/bumerangue-de-banana-cima.png', position: 'frente' },
+    },
+  },
+  'colher-de-pau': {
+    slot: 'bastao',
+    layers: {
+      down: { path: '/sprites/characters/tung-tung-sahur/aparencia/colher-de-pau-baixo.png', position: 'frente' },
+      left: { path: '/sprites/characters/tung-tung-sahur/aparencia/colher-de-pau-esquerda.png', position: 'frente' },
+      right: { path: '/sprites/characters/tung-tung-sahur/aparencia/colher-de-pau-direita.png', position: 'frente' },
+      up: { path: '/sprites/characters/tung-tung-sahur/aparencia/colher-de-pau-cima.png', position: 'frente' },
     },
   },
   'elixir-eletrico': {

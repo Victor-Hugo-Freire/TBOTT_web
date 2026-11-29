@@ -26,6 +26,13 @@ const ITEMS = [
     effect: { trigger: 'golpe-no-ritmo', rhythmWindowMs: 150, extraDamage: 1, comboHits: 4, waveRange: 80, invincibilityBonusMs: 200 },
   },
   {
+    id: 'bumerangue-de-banana',
+    name: 'Bumerangue de Banana',
+    rarity: 'incomum',
+    roomTypes: ['chefe'],
+    effect: { trigger: 'golpe', throwRange: 350, throwSpeed: 650 },
+  },
+  {
     id: 'cafe-duplo',
     name: 'Café Duplo',
     rarity: 'comum',
@@ -40,6 +47,27 @@ const ITEMS = [
     effect: { trigger: 'entrar-em-sala', blockedHitsPerRoom: 1, healAtHealth: 2, healAmount: 4, healsPerFloor: 1 },
   },
   { id: 'chifre-da-sorte', name: 'Chifre da Sorte', rarity: 'incomum', roomTypes: ['fliperama'], effect: { trigger: 'abate', extraCoinChance: 0.1 } },
+  {
+    id: 'capuz-do-assassino',
+    name: 'Capuz do Assassino',
+    rarity: 'incomum',
+    roomTypes: ['chefe'],
+    effect: { trigger: 'primeiro-golpe-da-sala', firstHitMultiplier: 2.5 },
+  },
+  {
+    id: 'coco-do-patapim',
+    name: 'Coco do Patapim',
+    rarity: 'comum',
+    roomTypes: ['chefe'],
+    effect: { trigger: 'quarto-golpe', everySwings: 4, coconutDelayMs: 500, coconutDamage: 3, coconutRange: 70 },
+  },
+  {
+    id: 'colher-de-pau',
+    name: 'Colher de Pau',
+    rarity: 'comum',
+    roomTypes: ['chefe'],
+    effect: { trigger: 'golpe-acerta', markMs: 2000, markedExtraDamage: 2 },
+  },
   {
     id: 'concha-longa',
     name: 'Concha Longa',
@@ -134,11 +162,25 @@ const ITEMS = [
     effect: { trigger: 'golpe', shards: 3, shardDamage: 1 },
   },
   {
+    id: 'retrovisor',
+    name: 'Retrovisor',
+    rarity: 'comum',
+    roomTypes: ['chefe'],
+    effect: { trigger: 'golpe-acerta', rearDamageMultiplier: 0.6, speedMultiplier: 1.1 },
+  },
+  {
     id: 'rolo-de-bronze',
     name: 'Rolo de Bronze',
     rarity: 'incomum',
     roomTypes: ['chefe'],
     effect: { trigger: 'golpe-acerta', pushDistance: 60, wallExtraDamage: 2 },
+  },
+  {
+    id: 'sapatilha-de-ponta',
+    name: 'Sapatilha de Ponta',
+    rarity: 'incomum',
+    roomTypes: ['chefe'],
+    effect: { trigger: 'golpe', spinInvincibleMs: 150, speedMultiplier: 1.1 },
   },
   {
     id: 'tenis-de-mola',

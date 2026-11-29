@@ -22,4 +22,10 @@ export const ITEM_BANNERS = {
   'macarrao-de-piscina': 'Mole, mas muito rápido',
   dicionario: 'Cada palavra pesa',
   lupa: 'Acha o ponto fraco',
+  retrovisor: 'Olha pra trás também',
+  'bumerangue-de-banana': 'Vai e volta acertando',
+  'colher-de-pau': 'Marca e depois bate forte',
+  'sapatilha-de-ponta': 'Gira antes de levar',
+  'coco-do-patapim': 'Cai do céu, não da árvore',
+  'capuz-do-assassino': 'O primeiro golpe não avisa',
 }
