@@ -5,6 +5,7 @@ import { formatRunTime } from '../../utils/formatDuration.js'
 import { getHeartStates } from '../../utils/health.js'
 import { getCurrentRoom, getEnterFade, getRunStats } from '../../utils/run.js'
 import { drawBossBar, getBossBar } from '../SalaInicial/scene/drawBossBar.js'
+import { drawDebug, drawDebugPanel } from '../SalaInicial/scene/drawDebug.js'
 import { drawFloorBanner } from '../SalaInicial/scene/drawFloorBanner.js'
 import { drawHearts, getHeartsHeight } from '../SalaInicial/scene/drawHearts.js'
 import { drawHud, getHudBottom } from '../SalaInicial/scene/drawHud.js'
@@ -20,7 +21,7 @@ import { ROOM_FLOOR, ROOM_SIZE } from '../../utils/roomMovement.js'
 // (viewAs): os mesmos HUD, minimapa, barra do chefe, faixa do andar e escurecimentos. Fica separado para não mexer no solo.
 // frame = { canvas, view, pixelRatio, run, sheets, partnerSheets, hudImages, reduceMotion, elapsedMs, enterMs, showMinimap }
 export function drawOnlineFrame(ctx, frame) {
-  const { canvas, view, pixelRatio, run, sheets, partnerSheets, hudImages, reduceMotion, elapsedMs, enterMs, showMinimap } = frame
+  const { canvas, view, pixelRatio, run, sheets, partnerSheets, hudImages, reduceMotion, elapsedMs, enterMs, showMinimap, showDebug } = frame
 
   ctx.setTransform(1, 0, 0, 1, 0, 0)
   ctx.clearRect(0, 0, canvas.width, canvas.height)
@@ -40,6 +41,8 @@ export function drawOnlineFrame(ctx, frame) {
     height: canvas.clientHeight / view.scale,
   }
   drawRunScene(ctx, run, sheets, reduceMotion, screen, partnerSheets)
+  // F3 (só em desenvolvimento ou no build de teste): o mesmo desenho de depuração do solo (caixas, alvos, portas)
+  if (showDebug) drawDebug(ctx, run)
 
   // Faixa, HUD e contador são desenhados em pixels da tela (sem a escala da sala), para ficarem nítidos
   ctx.setTransform(1, 0, 0, 1, 0, 0)
@@ -114,6 +117,11 @@ export function drawOnlineFrame(ctx, frame) {
   if (fade > 0) {
     ctx.fillStyle = `rgba(0, 0, 0, ${fade})`
     ctx.fillRect(0, 0, canvas.width, canvas.height)
+  }
+
+  // F3: o painel de depuração do solo (no canto de cima à direita)
+  if (showDebug) {
+    drawDebugPanel(ctx, run, { right: canvas.width - Math.round(12 * pixelRatio), top: Math.round(12 * pixelRatio), fontSize: Math.round(13 * pixelRatio) })
   }
 
   if (run.banner && !run.finished) {

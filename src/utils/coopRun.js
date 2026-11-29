@@ -2,7 +2,7 @@ import { rescaleBossesAfterLeave, scaleBossesFor } from './bossScale.js'
 import { createItemEffects, createSwing } from './itemEffects.js'
 import { normalizeHealth } from './health.js'
 import { createPlayer, updatePlayer } from './player.js'
-import { createRun, getRunStats, updatePartnerRoom, updateRun } from './run.js'
+import { createRun, getRunStats, giveNextItem, giveRoomReward, removeTrainingTarget, toggleTrainingTarget, updatePartnerRoom, updateRun } from './run.js'
 
 // Run do co-op online: dois jogadores na MESMA run (a mesma sala, o mesmo mundo). Funções puras, sem React nem canvas,
 // para testar com node:test. O solo não passa por aqui: uma run sem `partners` é a de sempre (updateRun).
@@ -173,4 +173,16 @@ export function removePlayer(run, slot) {
 export function takeOverRun(lastRun, mySlot, leavingSlot) {
   const copy = structuredClone(lastRun)
   return viewAs(removePlayer(copy, leavingSlot), mySlot)
+}
+
+// As ferramentas de teste do F3 do solo (só em desenvolvimento), no co-op: item (tecla I: o próximo item do catálogo que o
+// jogador ainda não tem), reward (G: a recompensa de sala limpa) e training / training-off (T: põe ou tira o alvo de
+// treino, que é da sala). O item vai para o jogador `slot`; o resto é da sala. Devolve a run na visão em que veio.
+export const COOP_CHEATS = ['item', 'reward', 'training', 'training-off']
+
+export function applyCoopCheat(run, kind, slot) {
+  if (!COOP_CHEATS.includes(kind) || !getPlayers(run).some((player) => player.slot === slot)) return run
+  const view = viewAs(run, slot)
+  const actions = { item: giveNextItem, reward: giveRoomReward, training: toggleTrainingTarget, 'training-off': removeTrainingTarget }
+  return viewAs(actions[kind](view), run.slot)
 }

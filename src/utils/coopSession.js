@@ -25,6 +25,10 @@ export function createInputSender() {
       last = { input, sentAt: now }
       return { t: 'game:input', seq, movement: { x: input.movement.x, y: input.movement.y }, attackDirection: input.attackDirection }
     },
+    // Uma entrada com a ferramenta de teste do F3 (debug): reaproveita o último seq (não conta como tecla nova)
+    withDebug(input, debug) {
+      return { t: 'game:input', seq: seq, movement: { x: input.movement.x, y: input.movement.y }, attackDirection: input.attackDirection, debug }
+    },
     lastSeq: () => seq,
   }
 }
@@ -39,6 +43,7 @@ export function createGuestInput() {
 
   return {
     receive(message, now) {
+      // debug (ferramenta de teste do F3) não é tecla: quem usa é o host, à parte
       current = { input: { movement: message.movement, attackDirection: message.attackDirection }, at: now }
       if (message.seq > ack) ack = message.seq
     },

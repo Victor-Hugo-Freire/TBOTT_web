@@ -17,7 +17,7 @@ import { unlockCharacter } from '../../services/unlocks.js'
 import { shouldTickSimulate, startSimulationClock } from '../../utils/coopClock.js'
 import { createSnapshotBuffer, getRenderRun, pushSnapshot } from '../../utils/coopInterpolation.js'
 import { createNetworkSimulator } from '../../utils/coopNetSim.js'
-import { createCoopRun, getPlayers, removePlayer, takeOverRun, updateCoopRun, viewAs } from '../../utils/coopRun.js'
+import { applyCoopCheat, createCoopRun, getPlayers, removePlayer, takeOverRun, updateCoopRun, viewAs } from '../../utils/coopRun.js'
 import { capturePartnerSounds, getPartnerSounds } from '../../utils/coopSounds.js'
 import { buildStateMessage, createGuestInput, createHostSilenceWatch, createInputSender, createPingTracker, createRateCounter, isHostStall, isStateSendDue } from '../../utils/coopSession.js'
 import { createRunDecoder } from '../../utils/coopSnapshot.js'
@@ -265,11 +265,24 @@ export default function JogoOnline() {
       ready = true
     }
 
+    // Ferramentas de teste do F3 (I: próximo item, G: recompensa da sala, T: alvo de treino), como no solo. O host mexe na
+    // própria run; o convidado pede ao host pelo game:input (campo debug). Só em desenvolvimento / build de teste.
+    function applyCheat(kind, cheatSlot) {
+      if (COOP_TEST_TOOLS && run && !frozen) run = applyCoopCheat(run, kind, cheatSlot)
+    }
+
+    function requestCheat(kind) {
+      if (mode === 'guest') transmit(sender.withDebug({ movement: getRoomMovement(pressedKeys), attackDirection: getAttackDirection(pressedKeys) }, kind))
+      else applyCheat(kind, slot)
+    }
+
     function onHostMessage(message) {
       if (mode !== 'host') return
       // As teclas do convidado (a rede ruim de mentira, no F3, pode atrasar ou perder)
       netSim.transmit(message, (delivered) => {
-        if (delivered.t === 'game:input') guestInput.receive(delivered, performance.now())
+        if (delivered.t !== 'game:input') return
+        guestInput.receive(delivered, performance.now())
+        if (delivered.debug) applyCheat(delivered.debug, delivered.slot)
       })
     }
 
@@ -453,7 +466,7 @@ export default function JogoOnline() {
         deadShown = isDead
         setDead(isDead)
       }
-      drawOnlineFrame(ctx, { canvas, view, pixelRatio, run: current, sheets, partnerSheets, hudImages, reduceMotion, elapsedMs, enterMs, showMinimap })
+      drawOnlineFrame(ctx, { canvas, view, pixelRatio, run: current, sheets, partnerSheets, hudImages, reduceMotion, elapsedMs, enterMs, showMinimap, showDebug: COOP_TEST_TOOLS && showPanel })
       animationFrame = window.requestAnimationFrame(update)
     }
 
@@ -498,7 +511,19 @@ export default function JogoOnline() {
       if (COOP_TEST_TOOLS && event.code === 'F3') {
         event.preventDefault()
         showPanel = !showPanel
-        if (!showPanel) setPanel(null)
+        // Desligar o F3 tira o alvo de treino, como no solo
+        if (!showPanel) {
+          setPanel(null)
+          requestCheat('training-off')
+        }
+        return
+      }
+      // Ferramentas de teste do F3, como no solo: T põe ou tira o alvo de treino, I dá o próximo item que ainda não tem e G dá
+      // a recompensa de sala limpa nesta sala. Segurar a tecla não repete.
+      const cheats = { KeyT: 'training', KeyI: 'item', KeyG: 'reward' }
+      if (COOP_TEST_TOOLS && showPanel && cheats[event.code]) {
+        event.preventDefault()
+        if (!event.repeat) requestCheat(cheats[event.code])
         return
       }
       // L liga e desliga a rede ruim de mentira (+150 ms de ida e volta e 5% de perda), só com o painel F3 aberto

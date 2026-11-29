@@ -191,6 +191,8 @@ Etapa 4 em detalhe: painel F3 só em DEV (papel host/convidado, estado da sala, 
 
 **Painel F3** (só em desenvolvimento): papel, estado da sala, jogadores (vida e posição), ping (convidado) ou idade da última tecla (host), quadros por segundo, tamanho do último quadro, e a **rede ruim de mentira**: com o F3 aberto, a tecla **L** liga +150 ms de ida e volta e 5% de perda (só em `game:state` e `game:input`; as mensagens da sala nunca se perdem).
 
+**F3 do solo no online** (só em desenvolvimento ou no build de teste): o F3 liga também o desenho e o painel de depuração do solo (caixas de colisão, alvos, portas, atributos e itens do jogador), e valem as mesmas teclas: **T** põe ou tira o alvo de treino, **I** dá o próximo item que o jogador ainda não tem e **G** dá a recompensa de sala limpa. No host elas mexem na própria run; no convidado, o pedido vai ao host pelo `game:input` (campo `debug`) e o item é do convidado. Desligar o F3 tira o alvo de treino. O build oficial não tem nada disso.
+
 **Verificado em dois Chromes reais** na etapa 4 e de novo, com o roteiro inteiro, na regressão da etapa 5 (abaixo).
 
 ## Etapa 5: o que foi feito
