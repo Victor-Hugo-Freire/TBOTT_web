@@ -13,3 +13,11 @@ export const ROUTES = {
   jogoOnline: '/online/jogo',
   zzfxExperimental: '/__experimentos/zzfx',
 }
+
+// Telas em que a run acontece: o solo (/jogo) e a partida online (/online/jogo). A música do jogo toca nas duas
+// (useMusicaDoJogo, mesaDoJogo, trackSelection e vilaEsperaMusic usam este mapeamento, e não o endereço escrito à mão).
+export const GAME_ROUTES = Object.freeze([ROUTES.novaPartida, ROUTES.jogoOnline])
+
+export function isGameRoute(pathname) {
+  return GAME_ROUTES.includes(pathname)
+}

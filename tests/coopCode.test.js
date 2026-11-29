@@ -41,23 +41,76 @@ describe('chave da sala', () => {
   })
 })
 
+// Um document de mentira: guarda o campo escondido e o que o execCommand copiou
+function fakeDocument({ commandWorks = true } = {}) {
+  const doc = {
+    copied: null,
+    appended: [],
+    focused: null,
+    activeElement: { focus() { doc.focused = 'botão' } },
+    body: { appendChild(node) { doc.appended.push(node) } },
+    createElement() {
+      const node = {
+        value: '',
+        style: {},
+        removed: false,
+        attributes: {},
+        setAttribute(name, value) { node.attributes[name] = value },
+        focus() { doc.focused = 'campo' },
+        select() { doc.selected = node.value },
+        setSelectionRange() {},
+        remove() { node.removed = true },
+      }
+      return node
+    },
+    execCommand(command) {
+      if (command !== 'copy' || !commandWorks) return false
+      doc.copied = doc.selected
+      return true
+    },
+  }
+  return doc
+}
+
 describe('copiar a chave', () => {
-  test('copia quando o navegador libera a área de transferência', async () => {
+  test('em página segura (HTTPS ou localhost) usa a API moderna', async () => {
     const copied = []
     const nav = { clipboard: { writeText: async (text) => copied.push(text) } }
 
-    assert.equal(await copyToClipboard('K7QM4P', nav), 'copied')
+    assert.equal(await copyToClipboard('K7QM4P', { nav, doc: fakeDocument(), win: { isSecureContext: true } }), 'copied')
     assert.deepEqual(copied, ['K7QM4P'])
   })
 
-  test('sem a área de transferência (http://<IP da rede>) pede para copiar à mão', async () => {
-    assert.equal(await copyToClipboard('K7QM4P', {}), 'manual')
-    assert.equal(await copyToClipboard('K7QM4P', undefined), 'manual')
+  test('em http://<IP da rede> (sem navigator.clipboard) copia pelo comando antigo, e o foco volta ao botão', async () => {
+    const doc = fakeDocument()
+
+    assert.equal(await copyToClipboard('K7QM4P', { nav: {}, doc, win: { isSecureContext: false } }), 'copied')
+    assert.equal(doc.copied, 'K7QM4P')
+    assert.equal(doc.appended.length, 1)
+    assert.equal(doc.appended[0].removed, true, 'o campo escondido sai da página')
+    assert.equal(doc.appended[0].attributes['aria-hidden'], 'true')
+    assert.equal(doc.focused, 'botão')
   })
 
-  test('permissão negada pelo navegador também vira cópia manual', async () => {
+  test('fora de página segura, nem tenta a API moderna (mesmo que exista)', async () => {
+    const doc = fakeDocument()
+    let modernCalled = false
+    const nav = { clipboard: { writeText: async () => { modernCalled = true } } }
+
+    assert.equal(await copyToClipboard('K7QM4P', { nav, doc, win: { isSecureContext: false } }), 'copied')
+    assert.equal(modernCalled, false)
+  })
+
+  test('permissão negada na API moderna: tenta o comando antigo', async () => {
+    const doc = fakeDocument()
     const nav = { clipboard: { writeText: async () => { throw new Error('NotAllowedError') } } }
 
-    assert.equal(await copyToClipboard('K7QM4P', nav), 'manual')
+    assert.equal(await copyToClipboard('K7QM4P', { nav, doc, win: { isSecureContext: true } }), 'copied')
+    assert.equal(doc.copied, 'K7QM4P')
+  })
+
+  test('sem API moderna e sem o comando antigo: cópia manual', async () => {
+    assert.equal(await copyToClipboard('K7QM4P', { nav: {}, doc: fakeDocument({ commandWorks: false }), win: { isSecureContext: false } }), 'manual')
+    assert.equal(await copyToClipboard('K7QM4P', { nav: undefined, doc: undefined, win: undefined }), 'manual')
   })
 })

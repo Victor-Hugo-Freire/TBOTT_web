@@ -128,6 +128,16 @@ describe('estado da sala no front', () => {
     assert.equal(lobbyReducer(state, { type: 'clear_error' }).error, null)
   })
 
+  test('continuar sozinho (o convidado que assumiu porque o host parou de responder): a partida segue, sem conexão', () => {
+    const playing = run(message(update()), message({ t: 'game:begin', hostSlot: 0, players: [] }))
+    const alone = lobbyReducer(playing, { type: 'continue_alone' })
+
+    assert.equal(alone.status, 'playing')
+    assert.equal(alone.connectionLost, true)
+    assert.equal(alone.isHost, true)
+    assert.equal(lobbyReducer(INITIAL_LOBBY, { type: 'continue_alone' }), INITIAL_LOBBY, 'fora de partida não muda nada')
+  })
+
   test('reset volta ao começo e mensagens desconhecidas são ignoradas', () => {
     assert.equal(run(message(update()), { type: 'reset' }), INITIAL_LOBBY)
     const state = run(message(update()))

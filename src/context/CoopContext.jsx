@@ -70,6 +70,14 @@ export function CoopProvider({ children }) {
     dispatch({ type: 'reset' })
   }, [dropConnection])
 
+  // Sai da sala no servidor, mas a partida continua neste navegador: o convidado que assumiu porque o host parou de
+  // responder avisa o servidor (room:leave), e os dois lados param de achar que estão juntos
+  const continueAlone = useCallback(() => {
+    connectionRef.current?.send({ t: 'room:leave' })
+    dropConnection()
+    dispatch({ type: 'continue_alone' })
+  }, [dropConnection])
+
   // Devolve false se o socket não estava aberto
   const send = useCallback((message) => connectionRef.current?.send(message) ?? false, [])
 
@@ -101,9 +109,21 @@ export function CoopProvider({ children }) {
 
   useEffect(() => dropConnection, [dropConnection])
 
+  // A página vai embora: outro endereço, fechar a aba, recarregar, ou o botão Voltar do navegador. Nos dois primeiros
+  // casos o navegador pode guardar a página no cache de voltar/avançar (bfcache) COM a conexão viva, e o servidor não
+  // perceberia a saída: o outro jogador ficaria esperando um fantasma. Por isso sai da sala aqui, na hora. Se a página
+  // voltar do cache, ela encontra a sala vazia e a tela da partida manda para /online ("Você saiu da partida.").
+  useEffect(() => {
+    const handlePageHide = () => {
+      if (connectionRef.current) leaveRoom()
+    }
+    window.addEventListener('pagehide', handlePageHide)
+    return () => window.removeEventListener('pagehide', handlePageHide)
+  }, [leaveRoom])
+
   const value = useMemo(
-    () => ({ lobby, createRoom, joinRoom, leaveRoom, pickCharacter, startGame, send, setGameMessageHandler }),
-    [lobby, createRoom, joinRoom, leaveRoom, pickCharacter, startGame, send, setGameMessageHandler],
+    () => ({ lobby, createRoom, joinRoom, leaveRoom, continueAlone, pickCharacter, startGame, send, setGameMessageHandler }),
+    [lobby, createRoom, joinRoom, leaveRoom, continueAlone, pickCharacter, startGame, send, setGameMessageHandler],
   )
 
   return <CoopContext.Provider value={value}>{children}</CoopContext.Provider>

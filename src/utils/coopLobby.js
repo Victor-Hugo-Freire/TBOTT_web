@@ -41,6 +41,11 @@ export function lobbyReducer(state, action) {
     case 'clear_error':
       return { ...state, error: null }
 
+    // O jogador saiu da sala por conta própria e continua a run sozinho (o convidado que assumiu porque o host parou de
+    // responder): a partida continua para ele, sem conexão
+    case 'continue_alone':
+      return state.status === 'playing' ? { ...state, connectionLost: true, isHost: true } : state
+
     case 'socket_closed':
       if (state.status === 'idle' || state.status === 'closed') return state
       // No meio da partida o jogo continua: quem fica assume a run (o jogo decide, veja a tela da partida)

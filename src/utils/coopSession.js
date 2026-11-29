@@ -1,4 +1,4 @@
-import { INPUT_RESEND_MS, INPUT_STALE_MS, RATE_WINDOW_MS } from '../data/coop.js'
+import { FIRST_STATE_TIMEOUT_MS, HOST_SILENCE_TAKEOVER_MS, INPUT_RESEND_MS, INPUT_STALE_MS, RATE_WINDOW_MS, STATE_SEND_INTERVAL_MS } from '../data/coop.js'
 import { IDLE_INPUT } from './coopRun.js'
 import { encodeRunParts } from './coopSnapshot.js'
 
@@ -62,6 +62,13 @@ export function buildStateMessage({ run, tick, elapsedMs, previousTexts, ack, ev
   return { message, texts: parts.texts }
 }
 
+// Já é hora de mandar o estado? O host simula no ritmo do rAF (~16,7 ms) ou, com a aba escondida, do relógio do Worker
+// (~32 ms). Exigir os 33 ms inteiros faria o relógio do Worker mandar só a cada dois passos (64 ms, 15 por segundo):
+// por isso vale 80% do intervalo, e os dois ritmos ficam em ~30 por segundo.
+export function isStateSendDue(now, lastSentAt, intervalMs = STATE_SEND_INTERVAL_MS) {
+  return now - lastSentAt >= intervalMs * 0.8
+}
+
 // A mensagem game:init (a run inteira, no começo)
 export function buildInitMessage({ run, elapsedMs }) {
   const parts = encodeRunParts(run)
@@ -104,5 +111,24 @@ export function createRateCounter(windowMs = RATE_WINDOW_MS) {
       while (times.length > 0 && now - times[0] > windowMs) times.shift()
       return Math.round((times.length * 1000) / windowMs)
     },
+  }
+}
+
+// ---------- convidado: o host sumiu? ----------
+
+// O convidado percebe que o host sumiu sem aviso: nenhum quadro por HOST_SILENCE_TAKEOVER_MS (ou o primeiro quadro não
+// chegou em FIRST_STATE_TIMEOUT_MS). O aviso do servidor (room:member_left) e a queda do socket são tratados à parte.
+export function createHostSilenceWatch({ startedAt, silenceMs = HOST_SILENCE_TAKEOVER_MS, firstStateMs = FIRST_STATE_TIMEOUT_MS }) {
+  let lastStateAt = null
+
+  return {
+    noteState(now) {
+      lastStateAt = now
+    },
+    isSilent(now) {
+      if (lastStateAt === null) return now - startedAt > firstStateMs
+      return now - lastStateAt > silenceMs
+    },
+    lastStateAt: () => lastStateAt,
   }
 }

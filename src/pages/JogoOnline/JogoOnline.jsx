@@ -5,21 +5,26 @@ import { captureBossAudioState, getBossInteractionSounds } from '../../audio/Aud
 import { captureCharacterAudioState, getCharacterInteractionSounds } from '../../audio/AudioEffects/Characters/characterInteractionEffects.js'
 import { captureMobAudioState, getMobInteractionSounds } from '../../audio/AudioEffects/mobs/mobInteractionEffects.js'
 import { captureRoomAudioState, getRoomInteractionSounds } from '../../audio/AudioEffects/rooms/roomInteractionEffects.js'
+import { getGameMusicContext, isSameGameMusicContext, notifyGameMusic } from '../../audio/music/contextoDoJogo.js'
 import { useCoop } from '../../context/useCoop.js'
 import { useSoundEffects } from '../../context/useSoundEffects.js'
 import { ELIXIR_ITEM_ID, SABOR_ID } from '../../data/characterUnlocks.js'
-import { FLOOR_KEYFRAME_MS, MAX_STEP_MS, STATE_SEND_INTERVAL_MS } from '../../data/coop.js'
+import { FLOOR_KEYFRAME_MS, MAX_STEP_MS, SIMULATION_CLOCK_INTERVAL_MS } from '../../data/coop.js'
 import { ROUTES } from '../../routes/paths.js'
 import { apiRequest } from '../../services/api.js'
 import { unlockCharacter } from '../../services/unlocks.js'
+import { shouldTickSimulate, startSimulationClock } from '../../utils/coopClock.js'
 import { createSnapshotBuffer, getRenderRun, pushSnapshot } from '../../utils/coopInterpolation.js'
 import { createNetworkSimulator } from '../../utils/coopNetSim.js'
-import { createCoopRun, getPlayers, updateCoopRun, viewAs } from '../../utils/coopRun.js'
-import { buildStateMessage, createGuestInput, createInputSender, createPingTracker, createRateCounter } from '../../utils/coopSession.js'
+import { createCoopRun, getPlayers, removePlayer, takeOverRun, updateCoopRun, viewAs } from '../../utils/coopRun.js'
+import { buildStateMessage, createGuestInput, createHostSilenceWatch, createInputSender, createPingTracker, createRateCounter, isStateSendDue } from '../../utils/coopSession.js'
 import { createRunDecoder } from '../../utils/coopSnapshot.js'
+import { getRoomDoors } from '../../utils/doors.js'
 import { formatRunTime } from '../../utils/formatDuration.js'
 import { buildBossCatalog, buildEnemyCatalog, buildItemCatalog } from '../../utils/itemCatalog.js'
+import { getRoomPedestals } from '../../utils/pedestals.js'
 import { createRunSeed } from '../../utils/random.js'
+import { getCurrentRoom } from '../../utils/run.js'
 import { getAttackDirection, getRoomMovement, isRoomKey, RESTART_KEY } from '../../utils/roomMovement.js'
 import { loadHudImages } from '../SalaInicial/scene/drawHud.js'
 import { loadDescriptionFont } from '../SalaInicial/scene/fonts.js'
@@ -30,8 +35,20 @@ import './JogoOnline.css'
 
 // A partida do co-op online. O host roda a simulação (updateCoopRun, a mesma do solo para dois jogadores) e manda o estado
 // da run ~30 vezes por segundo; o convidado manda as teclas e desenha o que recebe, interpolando o movimento.
-// Nada daqui toca no progresso salvo nem no ranking: partida online não é salva (nada de /api/progress nem /api/runs).
+// Se o outro jogador sai (ou some), quem fica continua a MESMA run sozinho: o convidado assume a simulação a partir do
+// último quadro que recebeu. Nada daqui toca no progresso salvo nem no ranking (nada de /api/progress nem /api/runs).
 // O ESC abre um menu, mas o jogo NÃO para.
+
+// Só em desenvolvimento: fixa a seed da partida que o host cria (testes que precisam de um mapa conhecido)
+export const DEV_SEED_STORAGE_KEY = 'tbott.dev.coopSeed'
+const NOTICE_MS = 6000
+
+const NOTICES = {
+  partnerLeft: 'O outro jogador saiu. Você continua sozinho.',
+  hostLeft: 'O host saiu. Você continua sozinho.',
+  hostSilent: 'O host parou de responder. Você continua sozinho.',
+  connection: 'A conexão caiu. Você continua sozinho.',
+}
 
 const everyoneDead = (run) => getPlayers(run).every((player) => player.death)
 
@@ -47,39 +64,73 @@ function playSounds(soundEffects, before, run) {
   for (const name of getBossInteractionSounds(before.boss, captureBossAudioState(run))) soundEffects.playLegacy(name)
 }
 
+// Só em desenvolvimento: um resumo da partida para os testes no navegador (dois Chromes dirigidos pelo DevTools)
+// lerem onde estão os jogadores, os inimigos, as portas e os pedestais. Não entra no build de produção.
+function summarizeForTests(view, mode) {
+  const room = getCurrentRoom(view)
+  return {
+    mode,
+    slot: view.slot,
+    seed: view.seed,
+    floor: view.floor.number,
+    roomId: view.roomId,
+    roomType: room.type,
+    cleared: room.cleared,
+    transition: view.transition?.type ?? null,
+    finished: view.finished,
+    grains: view.grains,
+    forks: view.forks,
+    players: getPlayers(view).map((player) => ({ slot: player.slot, x: player.player.x, y: player.player.y, health: player.health, dead: Boolean(player.death), items: player.items, attacking: Boolean(player.player.attack) })),
+    enemies: view.targets.filter((target) => target.enemyId && !target.dead).map((target) => ({ id: target.id, enemyId: target.enemyId, x: target.x, y: target.y, boss: Boolean(target.boss) })),
+    doors: getRoomDoors(view.floor, room).map((door) => ({ side: door.side, state: door.state, targetId: door.targetId, visited: Boolean(view.floor.rooms.find((other) => other.id === door.targetId)?.visited) })),
+    pedestals: getRoomPedestals(view, room).map((pedestal) => ({ x: pedestal.x, y: pedestal.y, itemId: pedestal.itemId, consumable: pedestal.consumable })),
+    drops: room.drops.map((drop) => ({ kind: drop.kind, amount: drop.amount, x: drop.x, y: drop.y })),
+  }
+}
+
+function readDevSeed() {
+  if (!import.meta.env.DEV) return null
+  try {
+    const seed = Number(window.sessionStorage.getItem(DEV_SEED_STORAGE_KEY))
+    return Number.isInteger(seed) && seed > 0 ? seed : null
+  } catch {
+    return null
+  }
+}
+
 export default function JogoOnline() {
   const navigate = useNavigate()
   const soundEffects = useSoundEffects()
-  const { lobby, leaveRoom, send, setGameMessageHandler } = useCoop()
+  const { lobby, leaveRoom, continueAlone, send, setGameMessageHandler } = useCoop()
   const canvasRef = useRef(null)
   const rootRef = useRef(null)
   const menuRef = useRef(null)
-  const [initialLobby] = useState(lobby) // o que valia ao começar a partida (o papel e os jogadores não mudam durante ela)
-  const controlRef = useRef({}) // o que a tela pede ao laço do jogo: tirar o parceiro, parar de desenhar...
+  const [initialLobby] = useState(lobby) // o que valia ao começar a partida (o papel inicial e os jogadores)
+  const controlRef = useRef({}) // o que a tela pede ao laço do jogo (o outro jogador sumiu)
   const [loadError, setLoadError] = useState('')
   const [menu, setMenu] = useState('closed') // closed | open | confirm (o jogo continua por trás)
   const [ending, setEnding] = useState(null) // { result, elapsedMs }
   const [dead, setDead] = useState(false) // o jogador desta tela morreu e o outro continua
+  const [notice, setNotice] = useState('')
   const [characterNotice, setCharacterNotice] = useState(null)
   const [panel, setPanel] = useState(null) // F3, só em desenvolvimento
   const menuStateRef = useRef('closed')
+  const leavingRef = useRef(false) // o jogador escolheu sair (Sair da partida ou Voltar ao menu): vai para o menu
 
   // Sem partida (recarregou a página, ou entrou pelo endereço): volta para o começo. Quem sai de uma partida não volta.
+  // Quem escolheu sair vai para o menu (handleLeave); sem esta trava, a sala limpa chegaria antes e mandaria para cá.
   useEffect(() => {
-    if (lobby.status !== 'playing') navigate(ROUTES.online, { replace: true, state: { notice: 'Você saiu da partida.' } })
+    if (lobby.status !== 'playing' && !leavingRef.current) navigate(ROUTES.online, { replace: true, state: { notice: 'Você saiu da partida.' } })
   }, [lobby.status, navigate])
 
-  // O outro jogador saiu no meio da partida
+  // O outro jogador saiu (o servidor avisou) ou a conexão caiu: quem fica continua a run sozinho
   useEffect(() => {
-    if (!lobby.partnerLeft) return
-    // Host: tira o parceiro da run e segue sozinho. Convidado: a troca de host (assumir a simulação) é a etapa 5;
-    // por ora a tela para no último quadro.
-    if (initialLobby.isHost) controlRef.current.removePartner?.(lobby.partnerLeft.slot)
-    else controlRef.current.freeze?.()
-  }, [lobby.partnerLeft, initialLobby.isHost])
+    if (lobby.partnerLeft) controlRef.current.partnerGone?.('left')
+  }, [lobby.partnerLeft])
 
-  let notice = ''
-  if (lobby.partnerLeft) notice = initialLobby.isHost ? 'O outro jogador saiu. Você continua sozinho.' : 'O host saiu da partida.'
+  useEffect(() => {
+    if (lobby.connectionLost) controlRef.current.partnerGone?.('connection')
+  }, [lobby.connectionLost])
 
   function openMenu(next) {
     menuStateRef.current = next
@@ -87,6 +138,7 @@ export default function JogoOnline() {
   }
 
   function handleLeave() {
+    leavingRef.current = true
     leaveRoom()
     navigate(ROUTES.menuPrincipal, { replace: true })
   }
@@ -100,7 +152,7 @@ export default function JogoOnline() {
     const { isHost, slot, players } = initialLobby
     if (!players?.length) return undefined
     const me = players.find((player) => player.slot === slot)
-    const guestSlot = players.find((player) => player.slot !== slot)?.slot
+    const partnerSlot = players.find((player) => player.slot !== slot)?.slot
 
     const canvas = canvasRef.current
     const ctx = canvas.getContext('2d')
@@ -110,11 +162,14 @@ export default function JogoOnline() {
     const sheets = loadSheets(me.characterId)
     const partnerSheets = Object.fromEntries(players.map((player) => [player.characterId, loadSheets(player.characterId)]))
 
+    // host: simula e manda o estado | guest: manda as teclas e desenha o que recebe | solo: simula sozinho (o outro saiu)
+    let mode = isHost ? 'host' : 'guest'
     const pressedKeys = new Set()
     const netSim = createNetworkSimulator()
     const rate = createRateCounter()
+    const noticeTimers = []
     let isCancelled = false
-    let frozen = false // o host saiu e a troca de host ainda não existe: a tela para no último quadro
+    let frozen = false // não há como continuar (o host saiu antes do primeiro quadro)
     let showMinimap = false
     let showPanel = false
     let view = getRoomView(0, 0)
@@ -128,39 +183,52 @@ export default function JogoOnline() {
     let deadShown = false
     let elixirHandled = false
     let endSent = false
+    let lastMusicContext = null
+    let partnerGoneEarly = false // o outro saiu antes de o host terminar de montar a run
+    let stepsByFrame = 0
+    let stepsByClock = 0
+    let clockKind = '...'
 
-    // Só os do host
+    // A run simulada aqui (host e solo)
     let run = null
+    let lastStepAt = null
     const guestInput = createGuestInput()
     let previousTexts = null
     let lastSentAt = -Infinity
     let lastKeyframeAt = -Infinity
     let lastBytes = 0
 
-    // Só os do convidado
+    // Só o convidado
     const decoder = createRunDecoder()
     const buffer = createSnapshotBuffer()
     const sender = createInputSender()
     const ping = createPingTracker()
+    const silence = createHostSilenceWatch({ startedAt: performance.now() })
     let renderRun = null
     let lastCapture = null
+    let lastElapsedFromHost = 0
 
     const transmit = (message) => netSim.transmit(message, (delivered) => send(delivered))
 
+    function showNotice(text) {
+      setNotice(text)
+      noticeTimers.push(window.setTimeout(() => setNotice((current) => (current === text ? '' : current)), NOTICE_MS))
+    }
+
     // Libera o Sabor ao pegar o Elixir Elétrico (os itens são de cada jogador); vitória online NÃO libera o God
-    function checkElixir(view) {
-      if (elixirHandled || !view.items.includes(ELIXIR_ITEM_ID)) return
+    function checkElixir(mine) {
+      if (elixirHandled || !mine.items.includes(ELIXIR_ITEM_ID)) return
       elixirHandled = true
       unlockCharacter(SABOR_ID).then((created) => {
         if (isCancelled || created.length === 0) return
-        window.setTimeout(() => {
+        noticeTimers.push(window.setTimeout(() => {
           setCharacterNotice(created[0])
-          window.setTimeout(() => setCharacterNotice(null), AVISO_PERSONAGEM_MS)
-        }, 2800)
+          noticeTimers.push(window.setTimeout(() => setCharacterNotice(null), AVISO_PERSONAGEM_MS))
+        }, 2800))
       }).catch(() => {})
     }
 
-    // ---------- host ----------
+    // ---------- host e solo: a simulação ----------
 
     async function startHost() {
       let catalog
@@ -178,53 +246,71 @@ export default function JogoOnline() {
       }
       run = createCoopRun({
         players: players.map((player) => ({ slot: player.slot, characterId: player.characterId })),
-        seed: createRunSeed(),
+        seed: readDevSeed() ?? createRunSeed(),
         floorNumber: 1,
         catalog: catalog.items,
         enemyCatalog: enemyCatalog.enemies,
         bossCatalog: bossCatalog.bosses,
       })
+      if (partnerGoneEarly && partnerSlot !== undefined) {
+        run = removePlayer(run, partnerSlot)
+        mode = 'solo'
+      }
       ready = true
     }
 
     function onHostMessage(message) {
+      if (mode !== 'host') return
       // As teclas do convidado (a rede ruim de mentira, no F3, pode atrasar ou perder)
       netSim.transmit(message, (delivered) => {
         if (delivered.t === 'game:input') guestInput.receive(delivered, performance.now())
       })
     }
 
-    function hostStep(now, deltaMs) {
+    function sendState(now) {
+      if (!isStateSendDue(now, lastSentAt)) return
+      // Até o convidado mandar a primeira tecla (a tela dele ainda abrindo), o quadro completo vai de 250 em 250 ms;
+      // depois, só o estado, e o andar e a parte fixa de tempos em tempos (FLOOR_KEYFRAME_MS) ou quando mudam.
+      const guestReady = guestInput.ack() > 0
+      const keyframe = now - lastKeyframeAt >= (guestReady ? FLOOR_KEYFRAME_MS : 250)
+      const { message, texts } = buildStateMessage({ run, tick, elapsedMs, previousTexts, ack: guestInput.ack(), keyframe })
+      previousTexts = texts
+      if (keyframe) lastKeyframeAt = now
+      lastSentAt = now
+      lastBytes = message.state.length + (message.floor?.length ?? 0) + (message.fixed?.length ?? 0)
+      rate.tick(now)
+      transmit(message)
+    }
+
+    // Um passo da simulação até agora. Chamado pelo rAF (aba visível) e pelo relógio do Worker (aba escondida): cada
+    // chamada avança o tempo que passou desde a anterior, então os dois juntos nunca contam o mesmo tempo duas vezes.
+    function simulate(now) {
       if (!run || frozen) return
+      if (lastStepAt === null) {
+        lastStepAt = now
+        return
+      }
+      const realDeltaMs = now - lastStepAt
+      if (realDeltaMs <= 0) return
+      lastStepAt = now
+
       if (!run.finished) {
         const inputs = { [slot]: { movement: getRoomMovement(pressedKeys), attackDirection: getAttackDirection(pressedKeys) } }
-        if (guestSlot !== undefined) inputs[guestSlot] = guestInput.current(now)
+        if (mode === 'host' && partnerSlot !== undefined) inputs[partnerSlot] = guestInput.current(now)
         const before = captureSounds(run)
-        run = updateCoopRun(run, inputs, deltaMs / 1000)
+        run = updateCoopRun(run, inputs, Math.min(realDeltaMs, MAX_STEP_MS) / 1000)
         playSounds(soundEffects, before, run)
-        if (!everyoneDead(run)) elapsedMs += deltaMs
+        // O relógio da partida conta o tempo real (como no solo); só para quando todos morreram
+        if (!everyoneDead(run)) elapsedMs += realDeltaMs
         tick += 1
       }
-      checkElixir(run)
-
-      // O estado para o convidado. Até ele mandar a primeira tecla (a tela dele ainda abrindo), o quadro completo vai de
-      // 250 em 250 ms; depois, só o estado, e o andar e a parte fixa de tempos em tempos (FLOOR_KEYFRAME_MS) ou quando mudam.
-      if (guestSlot !== undefined && now - lastSentAt >= STATE_SEND_INTERVAL_MS) {
-        const guestReady = guestInput.ack() > 0
-        const keyframe = now - lastKeyframeAt >= (guestReady ? FLOOR_KEYFRAME_MS : 250)
-        const { message, texts } = buildStateMessage({ run, tick, elapsedMs, previousTexts, ack: guestInput.ack(), keyframe })
-        previousTexts = texts
-        if (keyframe) lastKeyframeAt = now
-        lastSentAt = now
-        lastBytes = message.state.length + (message.floor?.length ?? 0) + (message.fixed?.length ?? 0)
-        rate.tick(now)
-        transmit(message)
-      }
+      checkElixir(viewAs(run, slot))
+      if (mode === 'host' && partnerSlot !== undefined) sendState(now)
 
       if (run.finished && !endSent) {
         endSent = true
         const result = everyoneDead(run) ? 'defeat' : 'victory'
-        send({ t: 'game:end', result, elapsedMs: Math.round(elapsedMs) })
+        if (mode === 'host') send({ t: 'game:end', result, elapsedMs: Math.round(elapsedMs) })
         setEnding({ result, elapsedMs })
       }
     }
@@ -233,7 +319,7 @@ export default function JogoOnline() {
 
     function onGuestMessage(message) {
       netSim.transmit(message, (delivered) => {
-        if (frozen) return
+        if (mode !== 'guest' || frozen) return
         if (delivered.t === 'game:end') {
           setEnding({ result: delivered.result, elapsedMs: delivered.elapsedMs })
           return
@@ -248,8 +334,10 @@ export default function JogoOnline() {
         }
         const now = performance.now()
         pushSnapshot(buffer, { at: now, run: received })
+        silence.noteState(now)
         elapsedMs = delivered.elapsedMs
-        tick = delivered.tick ?? tick // o quadro do host (o painel F3 mostra)
+        lastElapsedFromHost = delivered.elapsedMs
+        tick = delivered.tick ?? tick
         if (delivered.ack) ping.acked(delivered.ack, now)
         rate.tick(now)
         lastBytes = (delivered.state?.length ?? 0) + (delivered.floor?.length ?? 0) + (delivered.fixed?.length ?? 0)
@@ -269,26 +357,78 @@ export default function JogoOnline() {
         ping.sent(message.seq, now)
         transmit(message)
       }
-      if (!frozen) renderRun = getRenderRun(buffer, now)
+      renderRun = getRenderRun(buffer, now)
     }
 
-    // ---------- laço ----------
+    // O convidado assume a partida: a última run que o host mandou continua aqui, sem o host
+    function takeOver(reason) {
+      if (mode !== 'guest') return
+      const latest = buffer.at(-1)?.run
+      // O host parou de responder sem o servidor perceber: este jogador sai da sala no servidor (o host, se ainda estiver
+      // lá, recebe o aviso e também continua sozinho). Nos outros casos o servidor já fechou a sala.
+      if (reason === 'silence') continueAlone()
+      if (!latest || partnerSlot === undefined) {
+        frozen = true
+        mode = 'solo'
+        setLoadError('O host saiu antes de a partida começar.')
+        return
+      }
+      run = takeOverRun(latest, slot, partnerSlot)
+      elapsedMs = lastElapsedFromHost
+      lastStepAt = performance.now()
+      renderRun = null
+      mode = 'solo'
+      showNotice(reason === 'silence' ? NOTICES.hostSilent : reason === 'connection' ? NOTICES.connection : NOTICES.hostLeft)
+    }
+
+    function checkHostSilence(now) {
+      if (mode === 'guest' && !frozen && silence.isSilent(now)) takeOver('silence')
+    }
+
+    // O outro jogador sumiu (o servidor avisou, ou a conexão caiu)
+    function partnerGone(reason) {
+      if (mode === 'guest') {
+        takeOver(reason)
+        return
+      }
+      if (mode !== 'host') return
+      mode = 'solo'
+      if (run && partnerSlot !== undefined && getPlayers(run).some((player) => player.slot === partnerSlot)) run = removePlayer(run, partnerSlot)
+      else partnerGoneEarly = true
+      showNotice(reason === 'connection' ? NOTICES.connection : NOTICES.partnerLeft)
+    }
+
+    // ---------- laço do desenho e relógio da simulação ----------
 
     function currentView() {
-      if (isHost) return run
-      return renderRun ? viewAs(renderRun, slot) : null
+      if (mode === 'guest') return renderRun ? viewAs(renderRun, slot) : null
+      return run && run.slot !== slot ? viewAs(run, slot) : run
     }
 
     function update(time) {
-      const deltaMs = previousTime === undefined ? 0 : Math.min(time - previousTime, MAX_STEP_MS)
+      const frameMs = previousTime === undefined ? 0 : Math.min(time - previousTime, MAX_STEP_MS)
       previousTime = time
       const now = performance.now()
 
-      if (isHost) hostStep(now, deltaMs)
-      else guestStep(now)
-      if (ready) enterMs += deltaMs
+      if (mode === 'guest') {
+        guestStep(now)
+        checkHostSilence(now)
+      } else if (run) {
+        simulate(now)
+        stepsByFrame += 1
+      }
+      if (ready) enterMs += frameMs
 
       const current = currentView()
+      // Música do jogo: a mesma de /jogo (isGameRoute, em paths.js). Só avisa quando o contexto (andar, sala, chefe) muda.
+      // No online nada pausa: o menu aberto não abafa a música.
+      if (current) {
+        const musicContext = getGameMusicContext(current, false)
+        if (!isSameGameMusicContext(lastMusicContext, musicContext)) {
+          lastMusicContext = musicContext
+          notifyGameMusic(musicContext)
+        }
+      }
       const isDead = Boolean(current?.death) && !current.finished
       if (isDead !== deadShown) {
         deadShown = isDead
@@ -296,6 +436,20 @@ export default function JogoOnline() {
       }
       drawOnlineFrame(ctx, { canvas, view, pixelRatio, run: current, sheets, partnerSheets, hudImages, reduceMotion, elapsedMs, enterMs, showMinimap })
       animationFrame = window.requestAnimationFrame(update)
+    }
+
+    // Com a aba escondida ou a janela minimizada o rAF para, mas o relógio do Worker continua: o host segue simulando
+    // e mandando o estado, e o convidado segue vigiando se o host sumiu
+    function onClockTick() {
+      const now = performance.now()
+      if (mode === 'guest') {
+        checkHostSilence(now)
+        return
+      }
+      if (run && shouldTickSimulate(now, lastStepAt)) {
+        simulate(now)
+        stepsByClock += 1
+      }
     }
 
     // ---------- teclado e tela ----------
@@ -356,38 +510,43 @@ export default function JogoOnline() {
       pressedKeys.clear()
     }
 
-    controlRef.current = {
-      removePartner(partnerSlot) {
-        if (run) run = { ...run, partners: run.partners.filter((other) => other.slot !== partnerSlot), pendingHits: [] }
-      },
-      freeze() {
-        frozen = true
-        pressedKeys.clear()
-      },
+    controlRef.current = { partnerGone }
+    if (import.meta.env.DEV) {
+      window.__TBOTT_COOP__ = {
+        state: () => {
+          const current = currentView()
+          return current ? { ...summarizeForTests(current, mode), elapsedMs } : { mode, slot, waiting: true }
+        },
+      }
     }
 
-    // O painel F3 (só em desenvolvimento): papel, sala, ping, quadros por segundo e a rede ruim de mentira
+    // O painel F3 (só em desenvolvimento): papel, sala, ping, quadros por segundo, o relógio e a rede ruim de mentira
     const panelTimer = import.meta.env.DEV
       ? window.setInterval(() => {
         if (!showPanel) return
         const now = performance.now()
         const current = currentView()
         setPanel({
-          role: isHost ? 'host' : 'convidado',
+          mode,
           slot,
           roomState: initialLobby.roomState,
           players: current ? getPlayers(current).map((player) => `${player.slot}: ${player.characterId} vida ${player.health} em (${Math.round(player.player.x)}, ${Math.round(player.player.y)})${player.death ? ' (morto)' : ''}`) : [],
-          ping: isHost ? null : ping.rtt(),
-          inputAge: isHost ? guestInput.age(now) : null,
+          ping: mode === 'guest' ? ping.rtt() : null,
+          inputAge: mode === 'host' ? guestInput.age(now) : null,
           perSecond: rate.perSecond(now),
           bytes: lastBytes,
           sim: netSim.isEnabled(),
           simStats: netSim.getStats(),
           tick,
-          elapsedMs,
           room: current?.roomId,
           floor: current?.floor.number,
           enemies: current ? current.targets.filter((target) => target.enemyId && !target.dead).length : 0,
+          clock: clockKind,
+          stepsByFrame,
+          stepsByClock,
+          visibility: document.visibilityState,
+          seed: mode === 'guest' ? renderRun?.seed : run?.seed,
+          elapsedMs,
         })
       }, 250)
       : null
@@ -398,20 +557,29 @@ export default function JogoOnline() {
     window.addEventListener('keyup', handleKeyUp)
     window.addEventListener('blur', handleBlur)
     const unsubscribe = setGameMessageHandler(isHost ? onHostMessage : onGuestMessage)
+    const clock = startSimulationClock({
+      intervalMs: SIMULATION_CLOCK_INTERVAL_MS,
+      onTick: onClockTick,
+      createWorker: () => new Worker(new URL('../../workers/coopClockWorker.js', import.meta.url), { type: 'module' }),
+    })
+    clockKind = clock.kind
     if (isHost) void startHost()
     animationFrame = window.requestAnimationFrame(update)
 
     return () => {
       isCancelled = true
       unsubscribe()
+      clock.stop()
       window.cancelAnimationFrame(animationFrame)
       window.clearInterval(panelTimer)
+      noticeTimers.forEach((timer) => window.clearTimeout(timer))
       window.removeEventListener('resize', resize)
       window.removeEventListener('keydown', handleKeyDown)
       window.removeEventListener('keyup', handleKeyUp)
       window.removeEventListener('blur', handleBlur)
+      if (import.meta.env.DEV) delete window.__TBOTT_COOP__
     }
-    // A partida começa uma vez: o papel, os jogadores e as funções do contexto não mudam enquanto ela dura
+    // A partida começa uma vez: o papel inicial, os jogadores e as funções do contexto não mudam enquanto ela dura
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -434,7 +602,7 @@ export default function JogoOnline() {
       {loadError ? (
         <div className="jogo-online__fundo" role="alert">
           <section className="jogo-online__painel">
-            <h2>Não foi possível começar</h2>
+            <h2>Não foi possível continuar</h2>
             <p>{loadError}</p>
             <button type="button" className="jogo-online__botao" onClick={handleLeave}>Sair da partida</button>
           </section>
@@ -477,12 +645,13 @@ export default function JogoOnline() {
       {panel ? (
         <pre className="jogo-online__painel-f3" aria-hidden="true">
           {[
-            `PAPEL   ${panel.role} (slot ${panel.slot})`,
+            `PAPEL   ${panel.mode === 'host' ? 'host' : panel.mode === 'guest' ? 'convidado' : 'sozinho'} (slot ${panel.slot})  seed ${panel.seed ?? '-'}`,
             `SALA    ${panel.roomState}`,
             ...panel.players.map((line) => `JOGADOR ${line}`),
-            panel.role === 'host' ? `TECLAS  ${panel.inputAge === null ? 'sem notícia' : `${panel.inputAge} ms atrás`}` : `PING    ${panel.ping === null ? '...' : `${panel.ping} ms`}`,
-            `QUADROS ${panel.perSecond}/s ${panel.role === 'host' ? 'enviados' : 'recebidos'} (${(panel.bytes / 1024).toFixed(1)} KB)`,
-            `TICK    ${panel.tick}  sala ${panel.room ?? '-'}  andar ${panel.floor ?? '-'}  inimigos ${panel.enemies ?? 0}`,
+            panel.mode === 'host' ? `TECLAS  ${panel.inputAge === null ? 'sem notícia' : `${panel.inputAge} ms atrás`}` : `PING    ${panel.ping === null ? '...' : `${panel.ping} ms`}`,
+            `QUADROS ${panel.perSecond}/s ${panel.mode === 'host' ? 'enviados' : panel.mode === 'guest' ? 'recebidos' : '(sozinho: nada pela rede)'} (${(panel.bytes / 1024).toFixed(1)} KB)`,
+            `TICK    ${panel.tick}  sala ${panel.room ?? '-'}  andar ${panel.floor ?? '-'}  inimigos ${panel.enemies ?? 0}  tempo ${formatRunTime(panel.elapsedMs)}`,
+            `RELÓGIO ${panel.clock}  passos rAF ${panel.stepsByFrame}  passos relógio ${panel.stepsByClock}  aba ${panel.visibility}`,
             `REDE RUIM (L)  ${panel.sim ? 'LIGADA' : 'desligada'}  perdidos ${panel.simStats.dropped}  atrasados ${panel.simStats.delayed}`,
           ].join('\n')}
         </pre>

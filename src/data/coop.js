@@ -10,6 +10,17 @@ export const TELEPORT_DISTANCE = 260 // u: quem andou mais que isso entre dois q
 export const MAX_STEP_MS = 100 // o maior passo da simulação, o mesmo do solo
 export const RATE_WINDOW_MS = 1000 // janela do contador de quadros por segundo do painel F3
 
+// Relógio da simulação do host num Web Worker: o requestAnimationFrame para com a aba escondida ou a janela minimizada,
+// e o host não pode parar (o convidado depende dele). O Worker manda um tick a cada SIMULATION_CLOCK_INTERVAL_MS; o tick
+// só simula se o rAF não simulou nos últimos CLOCK_FALLBACK_AFTER_MS (com a aba visível, quem simula é o rAF).
+export const SIMULATION_CLOCK_INTERVAL_MS = 16
+export const CLOCK_FALLBACK_AFTER_MS = 25
+
+// O convidado assume a partida se o host ficar este tempo sem mandar quadro (a aba dele travou, a rede caiu sem aviso)
+export const HOST_SILENCE_TAKEOVER_MS = 5000
+// ... ou se o primeiro quadro não chegar neste tempo depois de a partida começar
+export const FIRST_STATE_TIMEOUT_MS = 15000
+
 // Rede ruim de mentira (só em desenvolvimento, tecla L): +150 ms de ida e volta (75 ms para cada lado) e 5% de perda.
 // Só game:state e game:input são afetados: as mensagens da sala nunca se perdem.
 export const NETWORK_SIM_RTT_MS = 150

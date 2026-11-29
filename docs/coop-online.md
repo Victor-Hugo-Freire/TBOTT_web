@@ -142,10 +142,11 @@ Montadas só com componentes existentes (painel do `MenuPrincipal`, `BotaoVoltar
 | 1 | A run sobrevive à rede | feita (`1964d65`, web) |
 | 2 | API: salas, chave, WebSocket | feita (`a3fecc0`, TBOTT_api) |
 | 3 | Telas Online e sala de espera | feita (`662609f`, só em desenvolvimento) |
-| 4 | Jogar juntos | feita (`c2d2794` a simulação, este commit a rede e a tela; API `9812286`). **PARADA: teste manual com duas contas (roteiro abaixo)** |
-| 5 a 7 | Saída e troca de host; escala do chefe, morte e revive; modo apresentação | a fazer |
+| 4 | Jogar juntos | feita (`c2d2794` simulação e `f10e3bb` rede e tela; API `9812286`). O Victor deixou o teste manual para o fim da etapa 5 |
+| 5 | Saída e troca de host, aba escondida, contexto seguro, música | feita (este commit). **PARADA: teste manual das etapas 4 e 5 juntas (roteiro abaixo)** |
+| 6 e 7 | Escala do chefe, morte e revive, HUD do outro; modo apresentação | a fazer |
 
-Como ver o que já existe (etapa 3): `npm run dev` nos dois repositórios, entrar com uma conta e abrir `Online` no menu (só aparece em desenvolvimento). A partida em si começa na etapa 4: `/online/jogo` ainda é uma tela provisória.
+Como testar: `npm run dev` nos dois repositórios, entrar com uma conta e abrir `Online` no menu. O item **Online continua só em desenvolvimento** até o Victor confirmar o teste manual das etapas 4 e 5 (liberar no build é uma linha em `MenuPrincipal.jsx` e outra em `AppRoutes.jsx`).
 
 ## Etapas
 
@@ -176,12 +177,14 @@ Sem deploy e sem conta nova. A API ouve em `0.0.0.0`, o Vite roda com `--host`, 
 | Hospedagem sem WebSocket | nada no repositório diz onde a API roda; o plano supõe processo Node contínuo. Para 2/12 a demonstração é em rede local (Etapa 7) |
 | Latência | painel F3 e atraso artificial; interpolação do outro jogador; predição local fica para depois |
 | Host fecha a aba ou cai | `room:member_left`, socket caído ou 5 s sem estado; o convidado assume do último quadro |
-| Aba do host escondida (`requestAnimationFrame` para) | o convidado assume depois de 5 s. Limitação conhecida |
+| Aba do host escondida ou janela minimizada (`requestAnimationFrame` para) | a simulação do host passa para o relógio de um Web Worker, que o navegador não limita (etapa 5) |
+| Página da partida guardada no cache do navegador (bfcache) com a conexão viva | `pagehide` sai da sala na hora; quem volta pelo cache cai em `/online` (etapa 5) |
+| Página travada ou congelada sem fechar a conexão | o convidado assume depois de 5 s sem quadro e avisa o servidor; o host, quando volta, também segue sozinho |
 | Refatorar `run.js` quebra o solo | `tests/soloRegression.test.js` (hashes gravados antes da mudança) |
 | Online apaga o progresso do solo | página separada; teste que proíbe módulos online de importarem progresso e `/api/runs`; conferir `GET /api/progress/exists` antes e depois |
 | Mais de uma instância da API | salas ficam em memória: rodar uma instância só |
 
-## Etapa 4: o que foi feito e o roteiro de teste manual
+## Etapa 4: o que foi feito
 
 **Simulação com dois jogadores** (`src/utils/coopRun.js`, e mudanças pequenas em `run.js`, `enemies.js` e `enemyShots.js`):
 - o topo da run continua sendo UM jogador; os outros ficam em `run.partners`. `viewAs(run, slot)` troca os campos de jogador (vida, itens, golpe, dano...), então as funções do solo servem a cada um sem mudar;
@@ -193,41 +196,94 @@ Sem deploy e sem conta nova. A API ouve em `0.0.0.0`, o Vite roda com `--host`, 
 
 **Painel F3** (só em desenvolvimento): papel, estado da sala, jogadores (vida e posição), ping (convidado) ou idade da última tecla (host), quadros por segundo, tamanho do último quadro, e a **rede ruim de mentira**: com o F3 aberto, a tecla **L** liga +150 ms de ida e volta e 5% de perda (só em `game:state` e `game:input`; as mensagens da sala nunca se perdem).
 
-**Verificado em dois Chromes reais** (login, criar sala, entrar com a chave colada em minúsculas e com hífen, escolher, começar): os dois se movem e atacam e aparecem nas duas telas, a seta marca sempre o outro jogador, a sala troca para os dois ao passar por uma porta, o convidado leva dano de inimigo, com a rede ruim o ping sobe de ~47 para ~256 ms (78 mensagens atrasadas e 5 perdidas, ~6%) e o jogo segue jogável, o menu abre sem parar o jogo, e o convidado sair deixa o host jogando sozinho com o aviso. Sem erro de console. **Não verificado no navegador** (cobertos só pelos testes automáticos): morte e a tela de Derrota, item de pedestal, o aviso do Elixir, vitória.
+**Verificado em dois Chromes reais** na etapa 4 e de novo, com o roteiro inteiro, na regressão da etapa 5 (abaixo).
 
-### Roteiro de teste manual (duas contas: janela normal e janela anônima)
+## Etapa 5: o que foi feito
+
+**Troca de host** (`takeOverRun` e `removePlayer` em `coopRun.js`, a página da partida e `continueAlone` no `CoopContext`):
+- o convidado assume quando o servidor avisa que o host saiu (`room:member_left`), quando a própria conexão cai, ou depois de **5 s sem quadro** (o host travou sem fechar a conexão; nesse caso ele também avisa o servidor, com `room:leave`, para os dois lados seguirem sozinhos);
+- assumir = copiar o último quadro recebido, tirar o host da run (o convidado vira o jogador principal) e simular ali mesmo. Andar, salas visitadas, inimigos, itens, vida, grãos e o tempo continuam do quadro;
+- o host que perde o convidado tira o personagem dele da run (os itens dele somem junto) e segue.
+
+**Aba escondida e janela minimizada** (`coopClock.js` e `src/workers/coopClockWorker.js`): medido no Chrome, com a aba escondida ou a janela minimizada o `requestAnimationFrame` cai para 0/s e o `setInterval` da página para 1/s, mas o timer de um Web Worker continua a ~63/s. O relógio da simulação ficou no Worker: o tick simula quando o rAF não simulou nos últimos 25 ms (com a aba visível o rAF simula e o desenho fica liso; escondida, o Worker assume). O desenho continua no rAF.
+
+**Contexto seguro**: auditado o código e o bundle (bibliotecas incluídas). `crypto.randomUUID` e `crypto.subtle` não são usados por ninguém; a Keyboard Lock das Opções já é opcional (`navigator.keyboard?.lock?.()`). O único uso real era o **Copiar chave**: em `http://<IP>` ele agora usa o comando antigo de copiar (`execCommand('copy')` num campo escondido), que os navegadores ainda aceitam fora de página segura dentro de um clique.
+
+**Música**: `isGameRoute` (`routes/paths.js`) diz quais telas são de jogo (`/jogo` e `/online/jogo`), e a música usa esse mapeamento nos 4 lugares que comparavam com `/jogo` (`useMusicaDoJogo`, `mesaDoJogo`, `trackSelection`, `vilaEsperaMusic`). A partida online avisa o contexto da música (andar, sala, chefe) como o solo.
+
+**Bugs que o teste no navegador achou e foram corrigidos:**
+- com a aba escondida chegavam só 15 quadros por segundo: o Worker simula a cada ~32 ms e o envio exigia 33 ms. Agora vale 80% do intervalo (`isStateSendDue`), e os dois ritmos dão ~30/s;
+- sair navegando para outro endereço deixava a página no **cache de voltar/avançar** do navegador com a conexão viva: o servidor não percebia a saída, o host ficava com o personagem do convidado parado (fantasma) e, com o botão Voltar, a partida velha "ressuscitava". Agora o jogo sai da sala no `pagehide`;
+- "Sair da partida" e "Voltar ao menu" levavam para `/online` em vez do menu principal.
+
+**Só em desenvolvimento, para os testes no navegador** (fora do build de produção, conferido no bundle): `sessionStorage.setItem('tbott.dev.coopSeed', '<seed>')` fixa a seed da partida que o host cria, e `window.__TBOTT_COOP__.state()` resume a partida (jogadores, inimigos, portas, pedestais, drops).
+
+### Regressão nos navegadores (etapa 5)
+
+Dois Chromes reais, com a API de teste (banco em memória e Auth falso) e o Vite, dirigidos pelo DevTools. Seed 19041 (o tesouro fica acima da sala inicial; a parede secreta da Adega com o Elixir fica na sala à direita):
+
+| Verificação | Resultado |
+|---|---|
+| criar sala, Copiar chave, entrar com a chave em minúsculas e com hífen, escolher, começar | OK |
+| os dois andam e atacam, e cada um vê o outro | OK |
+| aba do host escondida 30 s: quadros no convidado e o convidado jogando | OK: 25 a 32 quadros/s; +927 passos pelo relógio do Worker |
+| janela do host minimizada 30 s | OK: 31 a 32 quadros/s |
+| porta leva os dois; inimigos morrem e a sala fica limpa | OK |
+| item de pedestal só de quem pegou | OK (Muçarela no host; a vida dele vai a 8 nas duas telas) |
+| parede secreta, Adega, Elixir e o aviso "NOVO PERSONAGEM / Tung Tung Sabor" | OK |
+| grãos e garfos do grupo | OK: grãos 0→3 e garfos 1→2, iguais nas duas telas |
+| rede ruim (L) | OK: ping ~230 ms, ~5% perdidas, o jogo segue |
+| ESC abre o menu e o jogo continua | OK |
+| convidado morre com o host vivo | OK: aviso, e o host segue jogando |
+| host sai pelo menu com o convidado morto | OK: host no menu; o convidado assume e vê "Derrota" |
+| host fecha a aba no meio de uma luta, com a rede ruim ligada no convidado | OK: assumiu em 121 ms, mesma sala, mesmos 3 inimigos, mesma Muçarela, tempo seguindo; depois limpou a sala sozinho |
+| host trava 7 s (página ocupada, conexão aberta) | OK: convidado assume em 5,1 s ("O host parou de responder"); o host, quando volta, também segue sozinho |
+| convidado sai pelo menu; tenta voltar com a chave | OK: host segue sozinho; volta recusada ("Essa partida já começou.") |
+| sair navegando para outro endereço, nas duas direções | OK: o outro é avisado em 1 a 2 s; quem volta pelo Voltar cai em `/online` |
+| Copiar chave em `http://<IP da rede>:5173` (sem `navigator.clipboard`, `crypto.randomUUID` e `crypto.subtle`) | OK: a área de transferência do Chrome ficou com a chave; o convidado colou e os dois jogaram pela rede local |
+| solo (New game, jogar, Continue) | OK |
+
+**Não verificado no navegador:** a música (os testes automáticos cobrem o mapeamento, mas ninguém ouviu) e a vitória no andar 5.
+
+## Roteiro de teste manual (etapas 4 e 5)
 
 Preparação:
 1. TBOTT_api (`feat/salas-coop-online`): `npm run dev`. TBOTT_web (`feat/coop-online`): `npm run dev`. Abra **`http://localhost:5173`** (não `127.0.0.1`).
-2. Janela normal = conta A (será o host). Janela anônima = conta B. Em cada uma, entre em `/entrar` com e-mails válidos.
-
-Passos e o que esperar:
+2. Janela normal = conta A (host). Janela anônima = conta B. Entre em `/entrar` com e-mails válidos.
+3. Opcional, para achar o tesouro e o Elixir sem procurar: na janela A, antes de criar a sala, abra o console (F12) e rode `sessionStorage.setItem('tbott.dev.coopSeed', '19041')`. Com o catálogo do seed do banco, o tesouro fica **acima** da sala inicial e a parede secreta da Adega (com o Elixir) fica na parede da **direita** da sala à **direita** da inicial (3 golpes nela, com a sala limpa). Atenção: o Elixir libera o Tung Tung Sabor de verdade para a conta que pegar.
 
 | # | Faça | Esperado |
 |---|---|---|
-| 1 | A: Menu → **Online** → **Criar sala** | vai para a sala de espera; a chave grande aparece (`K7Q M4P`); **Copiar chave** mostra "Chave copiada." |
-| 2 | B: Menu → **Online** → **Entrar com chave**, cole a chave (Ctrl+V), **Entrar** | B entra; em A aparece o nome de B na sala |
-| 3 | Os dois clicam num personagem | **Começar** só liga para A quando os dois escolheram; B vê "Esperando o host começar..." |
-| 4 | A: **Começar**; nas duas janelas aperte **F3** | os dois entram na mesma sala; painel mostra papel, ping, quadros/s |
-| 5 | B anda (WASD) e ataca (setas) | A vê B se mexendo e atacando, e o contrário. A **seta branca** fica sobre o *outro* jogador |
-| 6 | Qualquer um empurra uma porta aberta | a sala troca para os **dois** |
-| 7 | Entre numa sala com inimigos | cada inimigo vai atrás de quem está mais perto; matar todos abre as portas |
-| 8 | Pegue grãos, garfo e um item | grãos e garfos são **do grupo** (o número é igual nas duas telas); o item só fica com quem pegou |
-| 9 | **ESC** | o menu abre por cima e o jogo **continua**; ESC de novo fecha |
-| 10 | Com o F3 aberto, aperte **L** num dos lados | "REDE RUIM LIGADA": o ping sobe ~150 ms e há perdas (~5%); o movimento do outro fica um pouco atrasado, mas **sem tremer** e jogável. **L** desliga |
-| 11 | B: ESC → **Sair da partida** → **Sair** | A recebe "O outro jogador saiu. Você continua sozinho." e segue jogando |
-| 12 | B tenta voltar com a mesma chave | recusado ("Essa partida já começou" ou chave não encontrada) |
-| 13 | Numa nova partida, deixe um jogador morrer | o morto fica deitado ("Você morreu. O outro jogador continua."); os dois mortos = "Derrota" |
-| 14 | Menu → **New game** / **Continue** | o solo funciona igual; a partida online **não** cria "Continue" |
+| 1 | A: Menu → **Online** → **Criar sala** → **Copiar chave** | sala de espera com a chave grande; "Chave copiada." |
+| 2 | B: Menu → **Online** → **Entrar com chave**, cole (Ctrl+V), **Entrar** | B entra; A vê o nome de B |
+| 3 | Os dois escolhem; A: **Começar**; **F3** nas duas | **Começar** só liga com os dois escolhidos; a partida abre nas duas janelas |
+| 4 | B anda (WASD) e ataca (setas); A também | cada um vê o outro; a seta branca fica sobre o *outro* jogador |
+| 5 | Empurre uma porta aberta | a sala troca para os **dois** |
+| 6 | Numa sala com inimigos, lutem | cada inimigo vai atrás de quem está mais perto; limpar a sala abre as portas |
+| 7 | No tesouro, um pega um item; recolham grãos/garfo | o item só fica com quem pegou; grãos e garfos com o mesmo número nas duas telas |
+| 8 | **ESC** | o menu abre e o jogo **continua**; ESC fecha |
+| 9 | Com o F3 aberto, **L** num dos lados | ping +150 ms e ~5% de perda; o outro atrasa um pouco, sem tremer. **L** desliga |
+| 10 | A: abra **outra aba** e fique nela 30 s; depois **minimize** a janela A por 30 s | no F3 de B, **QUADROS** segue ~30/s e B continua andando; de volta em A, no F3, "passos relógio" cresceu |
+| 11 | (seed opcional) bater 3 vezes na parede secreta, entrar na Adega, pegar o Elixir | aviso "NOVO PERSONAGEM / Tung Tung Sabor" em quem pegou |
+| 12 | Deixe B morrer com A vivo (B no meio dos inimigos, A longe) | B: "Você morreu. O outro jogador continua."; A segue jogando |
+| 13 | Nova partida, numa sala com inimigos, com **L** ligado em B: **feche a aba de A** (Ctrl+W) | B: "O host saiu. Você continua sozinho."; mesma sala, vida, itens, grãos; o tempo continua; F3 de B: "sozinho"; B consegue lutar |
+| 14 | Nova partida: B: ESC → **Sair da partida** → **Sair** | B vai para o menu; A: "O outro jogador saiu. Você continua sozinho." |
+| 15 | B tenta voltar com a mesma chave | "Essa partida já começou." |
+| 16 | Nova partida: um dos dois **digita outro endereço** na barra (ex.: `localhost:5173/menu`) | o outro é avisado em ~1 s e segue; quem saiu, ao apertar **Voltar**, cai em `/online` com "Você saiu da partida." |
+| 17 | Os dois morrem (ou o host sai com o convidado morto) | "Derrota" e o tempo nas duas telas; nada vai para o ranking |
+| 18 | Ouça a música em `/online/jogo` | a música do jogo (a do andar), não "A Vila Espera" |
+| 19 | Menu → **New game** / **Continue** | o solo funciona igual; a partida online não cria "Continue" |
 
-**Não teste ainda** (vêm nas próximas etapas): fechar a aba do **host** no meio da partida (o convidado só congela com "O host saiu da partida."; a troca de host é a etapa 5); vida do chefe × 1,6 e reviver no andar seguinte (etapa 6); corações do outro jogador no HUD (etapa 6).
+Opcional (prévia da etapa 7, copiar a chave em `http://<IP>`): API com `FRONTEND_ORIGINS=http://localhost:5173,http://<IP>:5173` no ambiente; web com `VITE_API_URL=http://<IP>:8000 npx vite --host`; abra `http://<IP>:5173` e use **Copiar chave**.
 
-### Limitações conhecidas da etapa 4
-- Música do jogo: em `/online/jogo` continua tocando "A Vila Espera" (a música do jogo é amarrada à rota `/jogo`; mexer nisso fica para depois).
-- Sons do **parceiro** (passos, golpe) não tocam no host; cada tela toca os sons do próprio personagem e do mundo.
+**Não teste ainda** (etapa 6): vida do chefe × 1,6, reviver no andar seguinte, corações do outro jogador no HUD.
+
+### Limitações conhecidas
+- Sons do **parceiro** (passos, golpe) não tocam na tela do host; cada tela toca os sons do próprio personagem e do mundo.
 - A rede de descanso (sono) fica desligada no co-op.
-- Se a aba do **host** ficar escondida, o navegador para o `requestAnimationFrame` e os quadros param (o convidado assume só na etapa 5).
 - O tambor que cai do céu depois do chefe só reposiciona o jogador principal; um parceiro parado onde ele cai pode ficar sobreposto a ele (não testado).
+- Se o navegador congelar ou descartar a aba (economia de memória), ela recarrega ao voltar: o jogador sai da partida (o outro já seguiu sozinho).
+- Se a conexão de um jogador morrer sem fechar (Wi-Fi caiu), por até 10 s o servidor ainda o considera na partida: criar ou entrar em outra sala nesse tempo responde "Você já está numa partida online.".
 
 ## Etapa 3: o que foi feito
 

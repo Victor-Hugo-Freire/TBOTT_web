@@ -11,6 +11,7 @@ import {
   createInputSender,
   createPingTracker,
   createRateCounter,
+  isStateSendDue,
 } from '../src/utils/coopSession.js'
 import { createRunDecoder } from '../src/utils/coopSnapshot.js'
 import { createCoopScenarioRun, runCoopScenario } from './helpers/runDriver.js'
@@ -337,5 +338,31 @@ describe('o estado que o host manda e o convidado remonta', () => {
     const run = createCoopScenarioRun({ seed: 5, floorNumber: 1 })
 
     assert.throws(() => decoder.decode({ fixed: null, floor: null, state: buildInitMessage({ run, elapsedMs: 0 }).message.state }), /sem a parte fixa/)
+  })
+})
+
+describe('ritmo do envio do estado', () => {
+  function sendsPerSecond(stepMs) {
+    let lastSentAt = -Infinity
+    let sent = 0
+    for (let now = 0; now < 10000; now += stepMs) {
+      if (isStateSendDue(now, lastSentAt)) {
+        lastSentAt = now
+        sent += 1
+      }
+    }
+    return sent / 10
+  }
+
+  test('~30 por segundo simulando no rAF (16,7 ms) e no relógio do Worker com a aba escondida (32 ms)', () => {
+    const visible = sendsPerSecond(1000 / 60)
+    const hidden = sendsPerSecond(32)
+
+    assert.ok(visible >= 29 && visible <= 31, `aba visível: ${visible}/s`)
+    assert.ok(hidden >= 29 && hidden <= 32, `aba escondida: ${hidden}/s`)
+  })
+
+  test('nunca passa de ~38 por segundo, mesmo simulando muito rápido', () => {
+    assert.ok(sendsPerSecond(4) <= 38, `${sendsPerSecond(4)}/s`)
   })
 })

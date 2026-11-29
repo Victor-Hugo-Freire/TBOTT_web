@@ -145,3 +145,29 @@ export function updateCoopRun(run, inputs, deltaSeconds) {
   view = { ...animateDead(view, deltaSeconds), pendingHits: [] }
   return viewAs(view, run.slot)
 }
+
+// Um jogador saiu da partida: sai da run, e os itens dele somem junto (decisão do jogo). Se era o jogador principal da
+// run (o da visão), o próximo jogador (o de menor slot) é promovido. Os golpes que esperavam alguém são descartados e a
+// troca de sala em andamento passa a lembrar só de quem ficou.
+// (A vida do chefe reescalada pelo número de jogadores é a etapa 6.)
+export function removePlayer(run, slot) {
+  const remaining = getPlayers(run).filter((player) => player.slot !== slot)
+  if (remaining.length === getPlayers(run).length) throw new Error(`Não há jogador no slot ${slot}`)
+  if (remaining.length === 0) throw new Error('A run não pode ficar sem jogadores')
+
+  const lead = slot === run.slot ? remaining[0].slot : run.slot
+  const view = viewAs(run, lead)
+  const next = { ...view, partners: view.partners.filter((other) => other.slot !== slot), pendingHits: [] }
+  if (next.transition?.type === 'room') {
+    next.transition = { ...next.transition, fromPlayer: next.player, fromPartners: next.partners.map((other) => other.player) }
+  }
+  return next
+}
+
+// O convidado assume a partida: a última run que o host mandou vira a run dele, sem o host. Copia a run antes (a
+// simulação altera o andar no lugar, e o quadro recebido também está guardado para o desenho) e devolve a run vista
+// por ele (mySlot como jogador principal). Andar, salas visitadas, itens, vida e grãos ficam como estavam no quadro.
+export function takeOverRun(lastRun, mySlot, leavingSlot) {
+  const copy = structuredClone(lastRun)
+  return viewAs(removePlayer(copy, leavingSlot), mySlot)
+}
