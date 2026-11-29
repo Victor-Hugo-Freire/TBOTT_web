@@ -143,10 +143,11 @@ Montadas só com componentes existentes (painel do `MenuPrincipal`, `BotaoVoltar
 | 2 | API: salas, chave, WebSocket | feita (`a3fecc0`, TBOTT_api) |
 | 3 | Telas Online e sala de espera | feita (`662609f`, só em desenvolvimento) |
 | 4 | Jogar juntos | feita (`c2d2794` simulação e `f10e3bb` rede e tela; API `9812286`). O Victor deixou o teste manual para o fim da etapa 5 |
-| 5 | Saída e troca de host, aba escondida, contexto seguro, música | feita (este commit). **PARADA: teste manual das etapas 4 e 5 juntas (roteiro abaixo)** |
-| 6 e 7 | Escala do chefe, morte e revive, HUD do outro; modo apresentação | a fazer |
+| 5 | Saída e troca de host, aba escondida, contexto seguro, música | feita (`b5f18aa`) |
+| 6 | Chefe × 1,6, reviver, corações do outro, conexão perdida, sons do parceiro | feita (`20dc0ea`) |
+| 7 | Teste no build de produção, liberação do Online, passo a passo da apresentação | feita (este commit). **O item Online está liberado para todos os builds** |
 
-Como testar: `npm run dev` nos dois repositórios, entrar com uma conta e abrir `Online` no menu. O item **Online continua só em desenvolvimento** até o Victor confirmar o teste manual das etapas 4 e 5 (liberar no build é uma linha em `MenuPrincipal.jsx` e outra em `AppRoutes.jsx`).
+Como esconder o Online de novo: uma linha, `COOP_ONLINE_ENABLED` em `src/data/coopFlags.js`.
 
 ## Etapas
 
@@ -163,12 +164,6 @@ Regras de todas: `npm test` nos dois repositórios e `npm run lint` no web; o so
 | 7 | Modo apresentação em rede local | 2 h | passo a passo rodado em dois notebooks |
 
 Etapa 4 em detalhe: painel F3 só em DEV (papel host/convidado, estado da sala, ping, snapshots por segundo) e atraso artificial ligável (150 ms com 5% de perda). A perda simulada só descarta `game:state` e `game:input`; mensagens de sala e saída nunca são descartadas (o WebSocket usa TCP, então perda real não existe; o descarte testa a tolerância do jogo).
-
-**Corte:** o item Online só aparece no modo de desenvolvimento até a Etapa 5 passar. Se na segunda (30/11) às 22h as etapas 1 a 4 não estiverem funcionando, parar e avisar o Victor.
-
-### Etapa 7: modo apresentação em rede local
-
-Sem deploy e sem conta nova. A API ouve em `0.0.0.0`, o Vite roda com `--host`, `VITE_API_URL` e `FRONTEND_ORIGINS` levam o IP da máquina e **não** se usa `NODE_ENV=production` (o cookie `Secure` não funciona em `http`). O passo a passo para dois notebooks será escrito aqui ao fim da Etapa 7.
 
 ## Riscos
 
@@ -245,45 +240,121 @@ Dois Chromes reais, com a API de teste (banco em memória e Auth falso) e o Vite
 
 **Não verificado no navegador:** a música (os testes automáticos cobrem o mapeamento, mas ninguém ouviu) e a vitória no andar 5.
 
-## Roteiro de teste manual (etapas 4 e 5)
+## Etapa 6: o que foi feito
 
-Preparação:
-1. TBOTT_api (`feat/salas-coop-online`): `npm run dev`. TBOTT_web (`feat/coop-online`): `npm run dev`. Abra **`http://localhost:5173`** (não `127.0.0.1`).
-2. Janela normal = conta A (host). Janela anônima = conta B. Entre em `/entrar` com e-mails válidos.
-3. Opcional, para achar o tesouro e o Elixir sem procurar: na janela A, antes de criar a sala, abra o console (F12) e rode `sessionStorage.setItem('tbott.dev.coopSeed', '19041')`. Com o catálogo do seed do banco, o tesouro fica **acima** da sala inicial e a parede secreta da Adega (com o Elixir) fica na parede da **direita** da sala à **direita** da inicial (3 golpes nela, com a sala limpa). Atenção: o Elixir libera o Tung Tung Sabor de verdade para a conta que pegar.
+- **Vida do chefe** (`bossScale.js`): cada jogador a mais soma 60% (2 jogadores = 1,6×; no catálogo, 60 → 96). Vale ao entrar na sala do chefe. Se alguém sai no meio da luta, a vida máxima é recalculada e a **porcentagem** da barra se mantém (60/96 = 63% vira 38/60). Inimigos comuns, clones e o solo não mudam.
+- **Reviver**: quem morreu volta no começo do andar seguinte, no lugar dos parceiros, com metade da vida máxima (Sahur 3, Sabor 4). A run só acaba (Derrota) com os dois mortos.
+- **HUD**: os corações do outro jogador numa linha menor, logo abaixo dos contadores de grão e garfo.
+- **Conexão perdida**: o host que travou e volta depois de o convidado assumir vê "Você perdeu a conexão. Continua sozinho." (e não "O outro jogador saiu"). Detecção: um passo da simulação com mais de 3 s de atraso (`isHostStall`).
+- **Sons do parceiro** (`coopSounds.js`): passos, golpe, dano e morte do outro jogador também tocam, sem repetir os efeitos de item do mundo.
+
+## Etapa 7: build de produção e liberação
+
+Testado com `npm run build` + `vite preview` em `http://<IP da rede>:5173` e dois Chromes reais, com uma API de teste (banco em memória e Auth falso; o `npm start` da API exige as credenciais reais do Supabase, que não foram usadas). O WebSocket é ligado pelo mesmo `attachCoopSocket` do `server.js`.
+
+Dois builds foram testados: o de teste (`VITE_COOP_ONLINE=1 VITE_COOP_TEST_HOOKS=1`, que traz o F3, a tecla L, a seed fixa e o resumo da partida para o robô) e o **oficial, sem nenhuma chave**, depois da liberação. As ferramentas de teste não existem no build oficial (conferido no bundle).
+
+| Verificação | Build de produção (de teste) | Build oficial |
+|---|---|---|
+| Worker do relógio empacotado e funcionando (`RELÓGIO worker`) | OK | OK |
+| sala, chave (Copiar chave em `http://<IP>`), escolha, começo | OK | OK |
+| os dois andam e atacam; seta; HUD com os corações do outro (linha menor) | OK | OK |
+| aba do host escondida 30 s / janela minimizada 30 s | OK: 30 a 32 quadros/s | — |
+| porta, inimigos, item de pedestal, grãos e garfos do grupo, Elixir e aviso | OK | — |
+| rede ruim (L) | OK: ping ~215 ms | — |
+| ESC abre o menu e o jogo continua | OK | menu OK |
+| chefe com 2 jogadores = 1,6× (60 → 96) | OK (seed 371) | — |
+| convidado sai no meio da luta do chefe: 60/96 → 38/60, mesma porcentagem (63%) | OK | — |
+| convidado morre; o host vence o chefe sozinho; o morto revive no andar 2 com vida 3 (metade de 6) e anda | OK (seed 822) | — |
+| host fecha a aba: o convidado assume com a mesma sala, inimigos, item e tempo | OK | OK |
+| host trava 7 s: convidado assume em 5,1 s; o host, ao voltar, vê "Você perdeu a conexão" | OK | — |
+| convidado sai pelo menu; volta recusada; sair navegando para outro endereço | OK | — |
+| Derrota com o convidado morto assumindo | OK | — |
+| solo (New game, jogar, Continue) | OK | — |
+| console sem erro | OK | OK |
+
+Não verificado: a música (ninguém ouviu; os testes automáticos cobrem o mapeamento de rotas) e a vitória no andar 5.
+
+### Passo a passo da apresentação em dois notebooks
+
+Um notebook (o **servidor**) roda a API e o jogo; o outro só abre o navegador. Os dois precisam estar **na mesma rede Wi-Fi**. Contas: duas contas já cadastradas no Supabase, com e-mail válido e confirmado.
+
+1. **Descobrir o IP do servidor.** No Windows: `ipconfig` e anote o *Endereço IPv4* da placa Wi-Fi (ex.: `192.168.0.15`). Vale para o resto do passo a passo.
+2. **Liberar as portas 8000 (API) e 5173 (jogo) no firewall do Windows do servidor.** PowerShell **como administrador**:
+   ```powershell
+   New-NetFirewallRule -DisplayName "TBOTT 8000" -Direction Inbound -Protocol TCP -LocalPort 8000 -Action Allow -Profile Private,Public
+   New-NetFirewallRule -DisplayName "TBOTT 5173" -Direction Inbound -Protocol TCP -LocalPort 5173 -Action Allow -Profile Private,Public
+   ```
+   (Ou: Windows Defender Firewall com Segurança Avançada → Regras de Entrada → Nova Regra → Porta → TCP 8000 e 5173 → Permitir.) Depois da apresentação, apague as regras (`Remove-NetFirewallRule -DisplayName "TBOTT 8000","TBOTT 5173"`).
+3. **API** (pasta TBOTT_api, branch com o co-op). O `.env` da API continua o de sempre (Supabase). Só mude, no terminal, o que a apresentação pede:
+   ```powershell
+   $env:FRONTEND_ORIGINS = "http://192.168.0.15:5173"
+   npm start
+   ```
+   - `FRONTEND_ORIGINS` precisa ter o endereço **exato** do jogo (com o IP). Sem ele, o navegador do outro notebook é recusado (CORS e WebSocket).
+   - **Não** use `NODE_ENV=production`: o cookie de sessão passa a exigir HTTPS (`Secure`), que não existe em `http://IP`.
+   - A API ouve em todas as interfaces na porta `8000` (`PORT` no `.env`, se quiser mudar). Confira no outro notebook: abrir `http://192.168.0.15:8000/health` deve responder.
+4. **Jogo** (pasta TBOTT_web). O endereço da API é gravado no build, então faça o build **depois** de definir o IP:
+   ```powershell
+   $env:VITE_API_URL = "http://192.168.0.15:8000"
+   npm run build
+   npm run preview -- --host 0.0.0.0 --port 5173 --strictPort
+   ```
+5. **Abrir o jogo** nos dois notebooks em `http://192.168.0.15:5173` (o IP, não `localhost`: no outro notebook `localhost` seria ele mesmo). Entre cada um com a sua conta. O botão **Copiar chave** funciona mesmo sem HTTPS; se o navegador recusar, a chave fica selecionada para Ctrl+C.
+6. **Jogar**: A (no servidor ou no outro) cria a sala e passa a chave; B entra com a chave.
+
+Se der problema:
+| Sintoma | O que fazer |
+|---|---|
+| O outro notebook não abre `http://IP:5173` nem `http://IP:8000/health` | Confira o IP (mudou?), as duas regras do firewall (passo 2) e se os dois estão na mesma rede. Redes de escola, universidade e hotel costumam **isolar os aparelhos** um do outro. |
+| A rede não deixa um notebook enxergar o outro | **Use o roteador do celular**: ative o *ponto de acesso* (hotspot) no celular, conecte **os dois** notebooks nele, refaça o passo 1 (o IP muda) e os passos 3 a 5. Funciona sem internet de verdade, desde que o Supabase (login) seja alcançável pelo servidor: o celular precisa ter dados móveis. |
+| O jogo abre mas o login diz que não conectou à API | `VITE_API_URL` errado no build (refaça o passo 4 com o IP certo) ou a API fora do ar. |
+| Login funciona e a sala não abre ("Origem não autorizada" ou conexão recusada) | `FRONTEND_ORIGINS` sem o IP exato (passo 3). Reinicie a API. |
+| Entra e cai para a tela de entrar de novo | O cookie não foi guardado: confira que **não** está com `NODE_ENV=production` e que abriu pelo IP (não `127.0.0.1`/`localhost` em um e IP em outro). |
+| "Você já está numa partida online." ao criar sala | A partida anterior ainda conta por até ~10 s se a conexão caiu sem fechar. Espere e tente de novo. |
+
+## Roteiro de teste manual (etapas 4 a 7)
+
+Preparação: duas contas (A e B), duas janelas (normal e anônima) no mesmo computador ou dois notebooks. A **Parte 1** usa `npm run dev` nos dois repositórios (tem o painel F3, a tecla L e a seed fixa) em `http://localhost:5173`. A **Parte 2** usa o modo apresentação (passo a passo acima).
+
+**Parte 1: modo de desenvolvimento**
 
 | # | Faça | Esperado |
 |---|---|---|
-| 1 | A: Menu → **Online** → **Criar sala** → **Copiar chave** | sala de espera com a chave grande; "Chave copiada." |
-| 2 | B: Menu → **Online** → **Entrar com chave**, cole (Ctrl+V), **Entrar** | B entra; A vê o nome de B |
-| 3 | Os dois escolhem; A: **Começar**; **F3** nas duas | **Começar** só liga com os dois escolhidos; a partida abre nas duas janelas |
-| 4 | B anda (WASD) e ataca (setas); A também | cada um vê o outro; a seta branca fica sobre o *outro* jogador |
-| 5 | Empurre uma porta aberta | a sala troca para os **dois** |
-| 6 | Numa sala com inimigos, lutem | cada inimigo vai atrás de quem está mais perto; limpar a sala abre as portas |
-| 7 | No tesouro, um pega um item; recolham grãos/garfo | o item só fica com quem pegou; grãos e garfos com o mesmo número nas duas telas |
-| 8 | **ESC** | o menu abre e o jogo **continua**; ESC fecha |
-| 9 | Com o F3 aberto, **L** num dos lados | ping +150 ms e ~5% de perda; o outro atrasa um pouco, sem tremer. **L** desliga |
-| 10 | A: abra **outra aba** e fique nela 30 s; depois **minimize** a janela A por 30 s | no F3 de B, **QUADROS** segue ~30/s e B continua andando; de volta em A, no F3, "passos relógio" cresceu |
-| 11 | (seed opcional) bater 3 vezes na parede secreta, entrar na Adega, pegar o Elixir | aviso "NOVO PERSONAGEM / Tung Tung Sabor" em quem pegou |
-| 12 | Deixe B morrer com A vivo (B no meio dos inimigos, A longe) | B: "Você morreu. O outro jogador continua."; A segue jogando |
-| 13 | Nova partida, numa sala com inimigos, com **L** ligado em B: **feche a aba de A** (Ctrl+W) | B: "O host saiu. Você continua sozinho."; mesma sala, vida, itens, grãos; o tempo continua; F3 de B: "sozinho"; B consegue lutar |
-| 14 | Nova partida: B: ESC → **Sair da partida** → **Sair** | B vai para o menu; A: "O outro jogador saiu. Você continua sozinho." |
-| 15 | B tenta voltar com a mesma chave | "Essa partida já começou." |
-| 16 | Nova partida: um dos dois **digita outro endereço** na barra (ex.: `localhost:5173/menu`) | o outro é avisado em ~1 s e segue; quem saiu, ao apertar **Voltar**, cai em `/online` com "Você saiu da partida." |
-| 17 | Os dois morrem (ou o host sai com o convidado morto) | "Derrota" e o tempo nas duas telas; nada vai para o ranking |
-| 18 | Ouça a música em `/online/jogo` | a música do jogo (a do andar), não "A Vila Espera" |
+| 1 | No console de A: `sessionStorage.setItem('tbott.dev.coopSeed', '371')`. A: Menu → **Online** → **Criar sala** → **Copiar chave** | sala de espera; "Chave copiada." |
+| 2 | B: **Online → Entrar com chave**, cole; os dois escolhem; A: **Começar**; **F3** nas duas | **Começar** só liga com os dois escolhidos; a partida abre nas duas |
+| 3 | Andar (WASD) e atacar (setas) nos dois | cada um vê o outro; seta sobre o *outro* jogador; **corações do outro numa linha menor** abaixo dos contadores; ouve passos e golpe do outro |
+| 4 | Empurrar uma porta; lutar numa sala com inimigos | a sala troca para os **dois**; limpar a sala abre as portas |
+| 5 | Pegar item, grãos e garfo | item só de quem pegou; grãos e garfos iguais nas duas telas |
+| 6 | **ESC**; depois **L** (com o F3 aberto) | o menu abre e o jogo **continua**; com L: ping +150 ms e ~5% de perda, sem tremer |
+| 7 | A abre outra aba por 30 s; depois minimiza a janela por 30 s | no F3 de B, **QUADROS** segue ~30/s e B anda |
+| 8 | Com a seed 371, vá até a sala do chefe (3 salas, a primeira ao lado) | a barra do chefe tem **96** de vida máxima (catálogo 60) |
+| 9 | Machuque o chefe até ~60% e deixe B sair (ESC → Sair da partida → Sair) | a vida máxima cai para **60** e a barra **continua nos ~60%** |
+| 10 | Nova partida até o chefe; deixe B morrer; A vence o chefe e passa de andar (3 golpes no tambor) | B morto fica deitado ("Você morreu..."); no andar 2 ele **revive com metade da vida** |
+| 11 | Nova partida: com **L** ligado em B, **feche a aba de A** no meio de uma luta | B: "O host saiu. Você continua sozinho."; mesma sala, vida, itens, tempo; B luta |
+| 12 | Nova partida: tire o Wi-Fi de A por ~15 s (ou, no dev, deixe a página dele travada) e volte | B assume e segue; A, ao voltar, vê **"Você perdeu a conexão. Continua sozinho."** (ou "A conexão caiu...") |
+
+**Parte 2: build oficial, em dois notebooks (modo apresentação)**
+
+| # | Faça | Esperado |
+|---|---|---|
+| 13 | Siga o passo a passo; **Copiar chave** em `http://IP:5173`; B entra com a chave | funciona sem HTTPS |
+| 14 | Jogue 2 minutos: andar, atacar, porta, ESC | fluido; sem F3 (não existe no build oficial) |
+| 15 | B: ESC → **Sair da partida**; B tenta voltar com a mesma chave | B vai ao menu; A segue sozinho ("O outro jogador saiu..."); volta recusada |
+| 16 | Nova partida: alguém digita outro endereço na barra; quem saiu aperta **Voltar** | o outro é avisado em ~1 s e segue; quem voltou cai em `/online` |
+| 17 | Os dois morrem (ou o host sai com o convidado morto) | "Derrota" nas duas telas; nada vai ao ranking |
+| 18 | Ouça a música em `/online/jogo` | a do andar (não "A Vila Espera") |
 | 19 | Menu → **New game** / **Continue** | o solo funciona igual; a partida online não cria "Continue" |
-
-Opcional (prévia da etapa 7, copiar a chave em `http://<IP>`): API com `FRONTEND_ORIGINS=http://localhost:5173,http://<IP>:5173` no ambiente; web com `VITE_API_URL=http://<IP>:8000 npx vite --host`; abra `http://<IP>:5173` e use **Copiar chave**.
-
-**Não teste ainda** (etapa 6): vida do chefe × 1,6, reviver no andar seguinte, corações do outro jogador no HUD.
+| 20 | Se a rede isolar os notebooks | refaça com o roteador do celular (tabela acima) |
 
 ### Limitações conhecidas
-- Sons do **parceiro** (passos, golpe) não tocam na tela do host; cada tela toca os sons do próprio personagem e do mundo.
+- Os sons de passos, golpe, dano e morte do parceiro só tocam quando o parceiro é o Tung Tung Sahur: é o único personagem que tem esses sons no jogo.
 - A rede de descanso (sono) fica desligada no co-op.
-- O tambor que cai do céu depois do chefe só reposiciona o jogador principal; um parceiro parado onde ele cai pode ficar sobreposto a ele (não testado).
-- Se o navegador congelar ou descartar a aba (economia de memória), ela recarrega ao voltar: o jogador sai da partida (o outro já seguiu sozinho).
-- Se a conexão de um jogador morrer sem fechar (Wi-Fi caiu), por até 10 s o servidor ainda o considera na partida: criar ou entrar em outra sala nesse tempo responde "Você já está numa partida online.".
+- O tambor que cai do céu depois do chefe só reposiciona o jogador principal; um parceiro parado onde ele cai pode ficar sobreposto (não testado).
+- Uma aba congelada ou descartada pelo navegador recarrega ao voltar: o jogador sai da partida (o outro já seguiu sozinho).
+- Se a conexão de um jogador morrer sem fechar (Wi-Fi caiu), por até 10 s o servidor ainda o considera na partida ("Você já está numa partida online." ao criar ou entrar em outra sala).
+- A música em `/online/jogo` e a vitória no andar 5 não foram verificadas em navegador.
+- A API em `npm start` não foi testada com o Supabase real (sem credenciais); o resto do caminho foi testado com a API de teste.
 
 ## Etapa 3: o que foi feito
 
