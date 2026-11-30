@@ -578,6 +578,14 @@ function enterRoom(run, floor, room, position, direction = 'down') {
   return placePartners(entered, position, direction)
 }
 
+// Co-op: onde cada jogador está, por vaga (slot). `player` troca o do jogador da visão (a troca de sala guarda o dele no começo do quadro).
+// Quem olha a tela pode não ser quem lidera o quadro, então o desenho acha cada jogador pela vaga, e não pela posição na lista.
+export function getPlayerPositions(run, player = run.player) {
+  const positions = { [run.slot]: player }
+  for (const other of run.partners) positions[other.slot] = other.player
+  return positions
+}
+
 // Co-op: os parceiros também chegam à sala, ao lado de quem lidera (a tela é uma sala fixa, os jogadores trocam de sala
 // juntos), parados e sem golpe nem dano. Quem está morto continua morto, deitado no lugar novo.
 const PARTNER_SPACING = 56
@@ -1154,7 +1162,7 @@ function updateRoom(run, input, deltaSeconds, pass = null) {
         toRoomId,
         fromObstacles: obstacles,
         fromPlayer: player,
-        ...(run.partners ? { fromPartners: run.partners.map((other) => other.player) } : {}), // co-op (coopRun.js acerta quem é quem)
+        ...(run.partners ? { fromPlayers: getPlayerPositions(run, player) } : {}), // co-op: onde cada um estava, por vaga (o desenho acha cada um)
         elapsedMs: 0,
         durationMs: ROOM_TRANSITION_MS,
       },

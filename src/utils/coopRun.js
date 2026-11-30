@@ -2,7 +2,7 @@ import { rescaleBossesAfterLeave, scaleBossesFor } from './bossScale.js'
 import { createItemEffects, createSwing } from './itemEffects.js'
 import { normalizeHealth } from './health.js'
 import { createPlayer, updatePlayer } from './player.js'
-import { createRun, getRunStats, giveNextItem, giveRoomReward, removeTrainingTarget, toggleTrainingTarget, updatePartnerRoom, updateRun } from './run.js'
+import { createRun, getPlayerPositions, getRunStats, giveNextItem, giveRoomReward, removeTrainingTarget, toggleTrainingTarget, updatePartnerRoom, updateRun } from './run.js'
 
 // Run do co-op online: dois jogadores na MESMA run (a mesma sala, o mesmo mundo). Funções puras, sem React nem canvas,
 // para testar com node:test. O solo não passa por aqui: uma run sem `partners` é a de sempre (updateRun).
@@ -100,7 +100,7 @@ function withGroupHurt(view) {
 function fixTransition(view) {
   const { transition } = view
   if (transition?.type !== 'room') return view
-  return { ...view, transition: { ...transition, fromPlayer: view.player, fromPartners: view.partners.map((other) => other.player) } }
+  return { ...view, transition: { ...transition, fromPlayer: view.player, fromPlayers: getPlayerPositions(view) } }
 }
 
 // Quem morreu fica deitado: só a animação da morte anda
@@ -162,7 +162,7 @@ export function removePlayer(run, slot) {
   // A vida do chefe acompanha o número de jogadores: recalcula e mantém a porcentagem (bossScale.js)
   next.targets = rescaleBossesAfterLeave(next.targets, remaining.length + 1, remaining.length)
   if (next.transition?.type === 'room') {
-    next.transition = { ...next.transition, fromPlayer: next.player, fromPartners: next.partners.map((other) => other.player) }
+    next.transition = { ...next.transition, fromPlayer: next.player, fromPlayers: getPlayerPositions(next) }
   }
   return next
 }

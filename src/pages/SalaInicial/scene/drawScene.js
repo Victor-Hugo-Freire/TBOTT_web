@@ -67,6 +67,7 @@ export function drawRunScene(ctx, run, sheets, reduceMotion, screen, partnerShee
     characterId: run.characterId, // as asas do God e o chifre de cada personagem
     // Co-op: os outros jogadores da run (no solo, run.partners não existe e nada muda)
     partners: (run.partners ?? []).map((other) => ({
+      slot: other.slot,
       player: other.player,
       characterId: other.characterId,
       visibleItems: getVisibleItems(other.items, run.catalog),
@@ -90,11 +91,14 @@ export function drawRunScene(ctx, run, sheets, reduceMotion, screen, partnerShee
   const toRoom = run.floor.rooms.find((room) => room.id === transition.toRoomId)
   const fromPedestals = getRoomPedestals(run, fromRoom)
   const toPedestals = getRoomPedestals(run, toRoom)
-  const fromOptions = transition.fromPartners
-    ? { ...options, partners: options.partners.map((other, index) => ({ ...other, player: transition.fromPartners[index] ?? other.player })) }
+  // Co-op: o jogador desta tela pode não ser quem lidera o quadro, então cada um é achado pela vaga (fromPlayers), e não pelo
+  // transition.fromPlayer (que é o de quem lidera): com a morte de quem olha, o desenho da morte receberia o jogador errado
+  const fromPlayer = transition.fromPlayers?.[run.slot] ?? transition.fromPlayer
+  const fromOptions = transition.fromPlayers
+    ? { ...options, partners: options.partners.map((other) => ({ ...other, player: transition.fromPlayers[other.slot] ?? other.player })) }
     : options
   const drawFrom = () =>
-    drawRoomScene(ctx, run.floor, fromRoom, transition.fromObstacles, fromPedestals, transition.fromPlayer, isSecretMarkVisible(run), fromOptions)
+    drawRoomScene(ctx, run.floor, fromRoom, transition.fromObstacles, fromPedestals, fromPlayer, isSecretMarkVisible(run), fromOptions)
   // A sala nova entra vazia: o jogador aparece nela quando a transição termina
   const drawTo = () =>
     drawRoomScene(ctx, run.floor, toRoom, getRoomObstacles(run.floor, toRoom), toPedestals, null, false, {

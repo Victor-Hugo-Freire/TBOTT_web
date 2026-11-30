@@ -84,7 +84,7 @@ describe('um jogador sai da run (removePlayer)', () => {
     const after = removePlayer(run, 0)
 
     assert.equal(after.transition.fromPlayer, after.player)
-    assert.deepEqual(after.transition.fromPartners, [])
+    assert.deepEqual(after.transition.fromPlayers, { [after.slot]: after.player })
   })
 })
 

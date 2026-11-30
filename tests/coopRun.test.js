@@ -283,8 +283,15 @@ describe('portas, andares e morte', () => {
 
     run = frames(run, 1, { 1: { movement: SIDE_VECTORS[door.side], attackDirection: null } })
     assert.equal(run.transition?.type, 'room', 'a troca de sala começou')
-    assert.equal(run.transition.fromPartners.length, 1, 'o desenho sabe onde cada um estava')
+    assert.deepEqual(Object.keys(run.transition.fromPlayers).sort(), ['0', '1'], 'o desenho sabe onde cada um estava, por vaga')
     assert.equal(run.transition.fromPlayer, run.player, 'fromPlayer é o do jogador principal, não o de quem abriu')
+    assert.equal(run.transition.fromPlayers[run.slot], run.player, 'e a vaga do jogador principal aponta para o jogador principal')
+
+    // Visto pelo OUTRO jogador (quem olha a tela pode não ser quem lidera o quadro): cada vaga continua sendo a mesma pessoa
+    const other = viewAs(run, 1)
+    assert.equal(other.transition.fromPlayers[other.slot], other.player, 'a vaga de quem olha é o jogador dele')
+    assert.notEqual(other.transition.fromPlayers[other.slot], other.transition.fromPlayer, 'e não o jogador de quem lidera')
+    assert.equal(other.transition.fromPlayers[other.partners[0].slot], other.partners[0].player, 'o parceiro dele também é achado pela vaga')
 
     run = frames(run, Math.ceil(ROOM_TRANSITION_MS / (STEP * 1000)) + 3)
 

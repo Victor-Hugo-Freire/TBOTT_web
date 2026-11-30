@@ -184,6 +184,7 @@ export default function JogoOnline() {
     let tick = 0
     let ready = false // host: a run existe; convidado: chegou o primeiro quadro
     let deadShown = false
+    let drawErrorShown = false
     let elixirHandled = false
     let endSent = false
     let lastMusicContext = null
@@ -467,7 +468,14 @@ export default function JogoOnline() {
         deadShown = isDead
         setDead(isDead)
       }
-      drawOnlineFrame(ctx, { canvas, view, pixelRatio, run: current, sheets, partnerSheets, hudImages, reduceMotion, elapsedMs, enterMs, showMinimap, showDebug: COOP_TEST_TOOLS && showPanel })
+      // Um erro ao desenhar não pode parar o laço do jogo: ele deixaria a tela congelada (e o aviso de morte preso) enquanto a
+      // partida continua. O erro aparece uma vez no console.
+      try {
+        drawOnlineFrame(ctx, { canvas, view, pixelRatio, run: current, sheets, partnerSheets, hudImages, reduceMotion, elapsedMs, enterMs, showMinimap, showDebug: COOP_TEST_TOOLS && showPanel })
+      } catch (error) {
+        if (!drawErrorShown) console.error('Erro ao desenhar a partida online:', error)
+        drawErrorShown = true
+      }
       animationFrame = window.requestAnimationFrame(update)
     }
 
