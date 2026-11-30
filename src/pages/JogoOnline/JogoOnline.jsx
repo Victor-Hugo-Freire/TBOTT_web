@@ -9,6 +9,7 @@ import { getGameMusicContext, isSameGameMusicContext, notifyGameMusic } from '..
 import { useCoop } from '../../context/useCoop.js'
 import { useSoundEffects } from '../../context/useSoundEffects.js'
 import { ELIXIR_ITEM_ID, SABOR_ID } from '../../data/characterUnlocks.js'
+import { ITEM_SPRITES } from '../../data/itemSprites.js'
 import { FLOOR_KEYFRAME_MS, MAX_STEP_MS, SIMULATION_CLOCK_INTERVAL_MS } from '../../data/coop.js'
 import { COOP_TEST_TOOLS } from '../../data/coopFlags.js'
 import { ROUTES } from '../../routes/paths.js'
@@ -25,9 +26,11 @@ import { getRoomDoors } from '../../utils/doors.js'
 import { formatRunTime } from '../../utils/formatDuration.js'
 import { buildBossCatalog, buildEnemyCatalog, buildItemCatalog } from '../../utils/itemCatalog.js'
 import { getRoomPedestals } from '../../utils/pedestals.js'
+import { normalizePauseItemIcon } from '../../utils/pauseItemIcon.js'
 import { createRunSeed } from '../../utils/random.js'
 import { getCurrentRoom } from '../../utils/run.js'
 import { getAttackDirection, getRoomMovement, isRoomKey, RESTART_KEY } from '../../utils/roomMovement.js'
+import Opcoes from '../Opcoes/Opcoes.jsx'
 import { loadHudImages } from '../SalaInicial/scene/drawHud.js'
 import { loadDescriptionFont } from '../SalaInicial/scene/fonts.js'
 import { loadSheets } from '../SalaInicial/scene/sheets.js'
@@ -111,7 +114,10 @@ export default function JogoOnline() {
   const [initialLobby] = useState(lobby) // o que valia ao começar a partida (o papel inicial e os jogadores)
   const controlRef = useRef({}) // o que a tela pede ao laço do jogo (o outro jogador sumiu)
   const [loadError, setLoadError] = useState('')
-  const [menu, setMenu] = useState('closed') // closed | open | confirm (o jogo continua por trás)
+  const [menu, setMenu] = useState('closed') // closed | open | options | confirm (o jogo continua por trás)
+  const [menuItems, setMenuItems] = useState([]) // os itens que o jogador desta tela pegou, para o menu (como na pausa do solo)
+  const menuFocusRef = useRef(0) // qual botão do menu ganha o foco ao abrir (0 = CONTINUAR, 1 = OPÇÕES, 2 = SAIR)
+  const [menuIndex, setMenuIndex] = useState(0) // o botão destacado do menu (acompanha o foco), como na pausa do solo
   const [ending, setEnding] = useState(null) // { result, elapsedMs }
   const [dead, setDead] = useState(false) // o jogador desta tela morreu e o outro continua
   const [notice, setNotice] = useState('')
@@ -135,9 +141,24 @@ export default function JogoOnline() {
     if (lobby.connectionLost) controlRef.current.partnerGone?.('connection')
   }, [lobby.connectionLost])
 
-  function openMenu(next) {
+  function openMenu(next, focusIndex = 0) {
     menuStateRef.current = next
+    menuFocusRef.current = focusIndex
+    setMenuIndex(focusIndex)
     setMenu(next)
+  }
+
+  const menuOptionClass = (index) => `sala-inicial__pausa-opcao${menuIndex === index ? ' sala-inicial__pausa-opcao--selecionada' : ''}`
+
+  // Setas (e W/S) passam de um botão do menu para outro, como no menu de pausa do solo
+  function handleMenuKeyDown(event) {
+    const steps = { arrowup: -1, w: -1, arrowdown: 1, s: 1 }
+    const step = steps[event.key.toLowerCase()]
+    if (!step || event.altKey || event.ctrlKey || event.metaKey) return
+    event.preventDefault()
+    const buttons = [...event.currentTarget.querySelectorAll('button')]
+    const current = buttons.indexOf(document.activeElement)
+    buttons[(current + step + buttons.length) % buttons.length]?.focus()
   }
 
   function handleLeave() {
@@ -147,8 +168,9 @@ export default function JogoOnline() {
   }
 
   useEffect(() => {
-    if (menu !== 'closed') menuRef.current?.querySelector('button')?.focus()
-    else rootRef.current?.focus()
+    // Nas Opções (menu === 'options') quem põe o foco é a própria tela de Opções
+    if (menu === 'open' || menu === 'confirm') menuRef.current?.querySelectorAll('button')[menuFocusRef.current]?.focus()
+    else if (menu === 'closed') rootRef.current?.focus()
   }, [menu])
 
   useEffect(() => {
@@ -495,6 +517,18 @@ export default function JogoOnline() {
 
     // ---------- teclado e tela ----------
 
+    // Os itens que o jogador desta tela pegou, com o ícone (o mesmo da pausa do solo)
+    function getMyItems() {
+      const mine = currentView()
+      const items = []
+      for (const itemId of mine?.items ?? []) {
+        const item = mine.catalog?.[itemId]
+        const icon = item?.icon || ITEM_SPRITES[itemId]?.icon
+        if (icon) items.push({ id: itemId, name: item?.name || itemId, icon })
+      }
+      return items
+    }
+
     function resize() {
       pixelRatio = window.devicePixelRatio || 1
       canvas.width = Math.round(canvas.clientWidth * pixelRatio)
@@ -506,11 +540,16 @@ export default function JogoOnline() {
       if (event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return
 
       if (event.key === 'Escape') {
+        // Nas Opções, o Esc é do botão de voltar delas
+        if (menuStateRef.current === 'options') return
         event.preventDefault()
         if (event.repeat) return
         // O jogo NÃO para: o menu só aparece por cima
         const next = menuStateRef.current === 'closed' ? 'open' : 'closed'
+        if (next === 'open') setMenuItems(getMyItems())
         menuStateRef.current = next
+        menuFocusRef.current = 0
+        setMenuIndex(0)
         setMenu(next)
         pressedKeys.clear()
         return
@@ -662,24 +701,50 @@ export default function JogoOnline() {
         </div>
       ) : null}
 
-      {menu !== 'closed' && !ending ? (
-        <div className="jogo-online__fundo" role="dialog" aria-modal="true" aria-label="Menu da partida" ref={menuRef}>
+      {menu === 'open' && !ending ? (
+        // O mesmo menu do jogo sozinho (classes de SalaInicial.css): itens coletados, Opções e sair. O jogo NÃO para por trás.
+        <div className="sala-inicial__pausa" role="dialog" aria-modal="true" aria-label="Menu da partida" ref={menuRef}>
+          <section className="sala-inicial__pausa-painel">
+            <section className="sala-inicial__inventario" aria-labelledby="pausa-itens-titulo">
+              <h3 id="pausa-itens-titulo">ITENS COLETADOS</h3>
+              {menuItems.length > 0 ? (
+                <div className="sala-inicial__itens">
+                  {menuItems.map((item, index) => (
+                    <figure className="sala-inicial__item" key={`${item.id}-${index}`} aria-label={item.name}>
+                      <img src={item.icon} alt={item.name} draggable="false" onLoad={(event) => normalizePauseItemIcon(event.currentTarget)} />
+                    </figure>
+                  ))}
+                </div>
+              ) : (
+                <p className="sala-inicial__itens-vazio">Nenhum item coletado nesta run.</p>
+              )}
+            </section>
+
+            <div className="sala-inicial__pausa-principal">
+              <nav className="sala-inicial__pausa-menu" aria-label="Opções de pausa" onKeyDown={handleMenuKeyDown}>
+                <button type="button" className={menuOptionClass(0)} onFocus={() => setMenuIndex(0)} onClick={() => openMenu('closed')}>CONTINUAR</button>
+                <button type="button" className={menuOptionClass(1)} onFocus={() => setMenuIndex(1)} onClick={() => openMenu('options', 1)}>OPÇÕES</button>
+                <button type="button" className={menuOptionClass(2)} onFocus={() => setMenuIndex(2)} onClick={() => openMenu('confirm')}>SAIR PARA O MENU</button>
+              </nav>
+              <p className="sala-inicial__itens-vazio">O jogo continua enquanto o menu está aberto.</p>
+            </div>
+          </section>
+        </div>
+      ) : null}
+
+      {menu === 'options' && !ending ? (
+        <div className="sala-inicial__opcoes" role="dialog" aria-modal="true" aria-label="Opções">
+          <Opcoes embedded onClose={() => openMenu('open', 1)} />
+        </div>
+      ) : null}
+
+      {menu === 'confirm' && !ending ? (
+        <div className="jogo-online__fundo" role="dialog" aria-modal="true" aria-label="Sair da partida" ref={menuRef}>
           <section className="jogo-online__painel">
-            {menu === 'open' ? (
-              <>
-                <h2>Partida online</h2>
-                <p className="jogo-online__nota">O jogo continua enquanto o menu está aberto.</p>
-                <button type="button" className="jogo-online__botao" onClick={() => openMenu('closed')}>Continuar</button>
-                <button type="button" className="jogo-online__botao" onClick={() => openMenu('confirm')}>Sair da partida</button>
-              </>
-            ) : (
-              <>
-                <h2>Sair da partida?</h2>
-                <p>Você não poderá voltar para esta partida.</p>
-                <button type="button" className="jogo-online__botao" onClick={() => openMenu('closed')}>Cancelar</button>
-                <button type="button" className="jogo-online__botao" onClick={handleLeave}>Sair</button>
-              </>
-            )}
+            <h2>Sair da partida?</h2>
+            <p>Você não poderá voltar para esta partida.</p>
+            <button type="button" className="jogo-online__botao" onClick={() => openMenu('open', 2)}>Cancelar</button>
+            <button type="button" className="jogo-online__botao" onClick={handleLeave}>Sair</button>
           </section>
         </div>
       ) : null}

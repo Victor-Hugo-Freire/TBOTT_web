@@ -120,3 +120,11 @@
   pointer-events: none;
   white-space: pre;
 }
+
+/* O menu da partida usa as classes do menu de pausa do solo (SalaInicial.css). Lá o foco nunca vai para o botão e o
+   :focus-visible é transparente; aqui o foco é de verdade (Enter, Tab e leitor de tela), então o botão em foco mantém o destaque. */
+.jogo-online .sala-inicial__pausa-opcao--selecionada:focus-visible {
+  border-color: rgb(232, 210, 176);
+  background: rgba(232, 210, 176, 0.16);
+  color: rgb(255, 246, 223);
+}
