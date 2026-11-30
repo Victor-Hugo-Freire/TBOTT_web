@@ -48,8 +48,9 @@ export function lobbyReducer(state, action) {
 
     case 'socket_closed':
       if (state.status === 'idle' || state.status === 'closed') return state
-      // No meio da partida o jogo continua: quem fica assume a run (o jogo decide, veja a tela da partida)
-      if (state.status === 'playing') return { ...state, connectionLost: true }
+      // No meio da partida o jogo continua: quem fica assume a run (o jogo decide, veja a tela da partida).
+      // Exceto no fim normal: o servidor fecha a sala (finished) e o socket logo depois, e isso não é queda de conexão
+      if (state.status === 'playing') return state.closedReason === 'finished' ? state : { ...state, connectionLost: true }
       return { ...state, status: 'closed', closedReason: state.closedReason ?? 'connection' }
 
     case 'message':

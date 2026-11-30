@@ -118,6 +118,19 @@ describe('estado da sala no front', () => {
     assert.equal(state.connectionLost, true)
   })
 
+  test('fim normal da partida: o servidor fecha a sala (finished) e o socket em seguida, e isso NÃO é conexão perdida', () => {
+    const state = run(
+      message(update()),
+      message({ t: 'game:begin', hostSlot: 0, players: [] }),
+      message({ t: 'room:closed', reason: 'finished' }),
+      { type: 'socket_closed', code: 4000 },
+    )
+
+    assert.equal(state.status, 'playing')
+    assert.equal(state.closedReason, 'finished')
+    assert.equal(state.connectionLost, false, 'a tela do fim não pode mostrar "A conexão caiu"')
+  })
+
   test('fechar o socket de quem não está em sala não muda nada', () => {
     assert.equal(lobbyReducer(INITIAL_LOBBY, { type: 'socket_closed', code: 1000 }), INITIAL_LOBBY)
   })
