@@ -7,7 +7,11 @@ import SessaoPersonagem from '../pages/sessaoPersonagem/SessaoPersonagem.jsx'
 import SalaInicial from '../pages/SalaInicial/SalaInicial.jsx'
 import Ranking from '../pages/Ranking/Ranking.jsx'
 import Entrar from '../pages/Entrar/Entrar.jsx'
+import JogoOnline from '../pages/JogoOnline/JogoOnline.jsx'
+import Online from '../pages/Online/Online.jsx'
+import SalaDeEspera from '../pages/SalaDeEspera/SalaDeEspera.jsx'
 import RotaProtegida from './RotaProtegida.jsx'
+import { COOP_ONLINE_ENABLED } from '../data/coopFlags.js'
 import { ROUTES } from './paths.js'
 
 const ZzfxExperimental = import.meta.env.DEV
@@ -39,6 +43,14 @@ export default function AppRoutes() {
         <Route path={ROUTES.novaPartida} element={<SalaInicial />} />
         <Route path={ROUTES.ranking} element={<Ranking />} />
         <Route path={ROUTES.opcoes} element={<Opcoes />} />
+        {/* Co-op online (liberado: data/coopFlags.js) */}
+        {COOP_ONLINE_ENABLED && (
+          <>
+            <Route path={ROUTES.online} element={<Online />} />
+            <Route path={ROUTES.salaOnline} element={<SalaDeEspera />} />
+            <Route path={ROUTES.jogoOnline} element={<JogoOnline />} />
+          </>
+        )}
       </Route>
       {/* Endereço desconhecido volta para a tela inicial */}
       <Route path="*" element={<Navigate to={ROUTES.inicial} replace />} />

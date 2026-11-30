@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import BotaoVoltar from '../../components/BotaoVoltar/BotaoVoltar.jsx'
 import Login from '../../components/Login/Login.jsx'
+import { COOP_ONLINE_ENABLED } from '../../data/coopFlags.js'
 import { ROUTES } from '../../routes/paths.js'
 import { apiRequest } from '../../services/api.js'
 import { getMenuNavigationAction, getNextIndex, isTypingTarget } from '../../utils/menuKeyboard.js'
@@ -11,6 +12,8 @@ import './MenuPrincipal.css'
 const MENU_ITEMS = [
   { label: 'Continue', route: ROUTES.novaPartida },
   { label: 'New game', route: ROUTES.selecaoPersonagem },
+  // Co-op online (liberado: data/coopFlags.js)
+  ...(COOP_ONLINE_ENABLED ? [{ label: 'Online', route: ROUTES.online }] : []),
   { label: 'Ranks', route: ROUTES.ranking },
   { label: 'Options', route: ROUTES.opcoes },
 ]
