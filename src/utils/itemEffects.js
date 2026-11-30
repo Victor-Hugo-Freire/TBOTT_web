@@ -199,14 +199,15 @@ function createTargetFlash(itemId, variant, target, scale = 1) {
 
 // Efeitos visuais que acabaram saem da lista. O efeito de um alvo (targetId) acompanha o meio dele:
 // o Rolo empurra o alvo e os fios da Muçarela, a mordida e a faísca vão junto. O de followPlayer acompanha o Tung, followLift u acima dos pés.
-export function updateFlashes(flashes, stepMs, targets = [], player = null) {
+// slot = o jogador de `player`: no co-op o aro é de quem bateu (flash.slot) e só segue o dono. No solo os dois são undefined.
+export function updateFlashes(flashes, stepMs, targets = [], player = null, slot = undefined) {
   const next = []
   for (const flash of flashes) {
     const elapsedMs = flash.elapsedMs + stepMs
     if (elapsedMs >= flash.durationMs) continue
     const target = flash.targetId ? targets.find((one) => one.id === flash.targetId) : null
     let center = target ? getTargetCenter(target) : flash
-    if (flash.followPlayer && player) center = { x: player.x, y: player.y - flash.followLift } // o aro do Bambolê anda com o Tung
+    if (flash.followPlayer && player && flash.slot === slot) center = { x: player.x, y: player.y - flash.followLift } // o aro do Bambolê anda com o Tung
     next.push({ ...flash, elapsedMs, x: center.x, y: center.y })
   }
   return next
@@ -353,7 +354,7 @@ export function startSwing(run, freshPress, stats) {
   const coconut = getEffect(run, 'coco-do-patapim')
   if (coconut?.everySwings && effects.swingCount % coconut.everySwings === 0) {
     const index = findNearestTarget(targets, player)
-    if (index !== -1) projectiles = [...projectiles, createCoconut(targets[index], coconut)]
+    if (index !== -1) projectiles = [...projectiles, createCoconut(targets[index], coconut, run.slot)]
   }
 
   return { ...run, player: nextPlayer, effects, swing, targets, flashes, projectiles }
@@ -403,7 +404,7 @@ function showSpinRing(run, stats) {
   const hoop = getEffect(run, 'bambole')
   if (!hoop?.spinRange || !run.swing.spin || run.swing.spinShown) return run
   const center = getSpinCenter(run.player, stats)
-  const ring = { ...createFlash('bambole', 'giro', center.x, center.y, SPIN_RING_SCALE * stats.attackArea), followPlayer: true, followLift: run.player.y - center.y }
+  const ring = { ...createFlash('bambole', 'giro', center.x, center.y, SPIN_RING_SCALE * stats.attackArea), followPlayer: true, followLift: run.player.y - center.y, slot: run.slot }
   return { ...run, flashes: [...run.flashes, ring], swing: { ...run.swing, spinShown: true } }
 }
 
@@ -416,6 +417,7 @@ function fireStone(run, hitbox, direction, rearMultiplier = null) {
   const vector = DIRECTION_VECTORS[direction]
   const stone = {
     kind: 'pedra',
+    slot: run.slot, // o dono (co-op): só a passada dele anda com ela
     x: hitbox.x + hitbox.width / 2,
     y: hitbox.y + hitbox.height / 2,
     vx: vector.x * STONE_SPEED,
@@ -435,6 +437,7 @@ function throwBanana(run, hitbox, direction, rear = null) {
   if (!boomerang || !run.swing.boomerang || run.swing.boomerangThrown || hasBananaInFlight(run)) return run
   const create = (box, throwDirection, damageMultiplier, isRear) => ({
     kind: 'banana',
+    slot: run.slot,
     x: box.x + box.width / 2,
     y: box.y + box.height / 2,
     direction: throwDirection,
@@ -455,9 +458,10 @@ function throwBanana(run, hitbox, direction, rear = null) {
 }
 
 // Coco do Patapim: um coco que vai cair no alvo (acompanha o alvo até cair, coconutDelayMs depois)
-function createCoconut(target, coconut) {
+function createCoconut(target, coconut, slot) {
   return {
     kind: 'coco',
+    slot,
     targetId: target.id,
     x: target.x,
     y: target.y,
@@ -470,7 +474,7 @@ function createCoconut(target, coconut) {
 
 // Tem uma banana voando? Sem o Bambolê, o Tung não dá outro golpe enquanto ela voa (o arremesso é o golpe dele): veja updateRun
 export function hasBananaInFlight(run) {
-  return run.projectiles.some((shot) => shot.kind === 'banana')
+  return run.projectiles.some((shot) => shot.kind === 'banana' && shot.slot === run.slot) // só as suas (no co-op, slot é o do jogador da visão)
 }
 
 // Distância de um ponto (x, y) até a caixa do corpo de um alvo (a mesma que o golpe normal acerta): 0 se o ponto está dentro dela.
@@ -785,8 +789,8 @@ function updateStones(run, deltaSeconds, solids) {
     maxY: ROOM_FLOOR.bottom - STONE_RADIUS,
   }
   for (const shot of run.projectiles) {
-    if (shot.kind !== 'pedra') {
-      projectiles.push(shot) // a banana e o coco andam em updateBananas e updateCoconuts
+    if (shot.kind !== 'pedra' || shot.slot !== run.slot) {
+      projectiles.push(shot) // a banana e o coco andam em updateBananas e updateCoconuts; os de outro jogador, na passada dele
       continue
     }
     let { x, y, vx, vy, bounces } = shot
@@ -869,7 +873,7 @@ function updateBananas(run, deltaSeconds, stats) {
   let next = run
   const kept = []
   for (const shot of run.projectiles) {
-    if (shot.kind !== 'banana') {
+    if (shot.kind !== 'banana' || shot.slot !== run.slot) {
       kept.push(shot)
       continue
     }
@@ -900,13 +904,13 @@ function updateBananas(run, deltaSeconds, stats) {
 // Os cocos acompanham o alvo até caírem (delayMs depois de soltos): ao cair, dão `damage` em todos a até `range`
 // (só dano: não soltam a luz do God nem o respingo do Sabor) e quebram no chão
 function updateCoconuts(run, deltaSeconds) {
-  if (!run.projectiles.some((shot) => shot.kind === 'coco')) return run
+  if (!run.projectiles.some((shot) => shot.kind === 'coco' && shot.slot === run.slot)) return run
   const stepMs = deltaSeconds * 1000
   const targets = [...run.targets]
   const flashes = [...run.flashes]
   const kept = []
   for (const shot of run.projectiles) {
-    if (shot.kind !== 'coco') {
+    if (shot.kind !== 'coco' || shot.slot !== run.slot) {
       kept.push(shot)
       continue
     }

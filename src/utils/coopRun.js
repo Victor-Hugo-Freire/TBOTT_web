@@ -161,6 +161,9 @@ export function removePlayer(run, slot) {
   const next = { ...view, partners: view.partners.filter((other) => other.slot !== slot), pendingHits: [] }
   // A vida do chefe acompanha o número de jogadores: recalcula e mantém a porcentagem (bossScale.js)
   next.targets = rescaleBossesAfterLeave(next.targets, remaining.length + 1, remaining.length)
+  // O que ele soltou no ar (pedra, banana, coco) e o aro do Bambolê dele saem junto: ninguém mais anda com eles
+  next.projectiles = next.projectiles.filter((shot) => shot.slot !== slot)
+  next.flashes = next.flashes.filter((flash) => !(flash.followPlayer && flash.slot === slot))
   if (next.transition?.type === 'room') {
     next.transition = { ...next.transition, fromPlayer: next.player, fromPlayers: getPlayerPositions(next) }
   }
