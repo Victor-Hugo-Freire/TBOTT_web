@@ -191,6 +191,15 @@ describe('o convidado percebe que o host sumiu (createHostSilenceWatch)', () => 
     assert.equal(watch.isSilent(100 + FIRST_STATE_TIMEOUT_MS + 1), true)
   })
 
+  test('depois do fim da partida (game:end) o host não manda mais quadros, e isso não é ele ter sumido', () => {
+    const watch = createHostSilenceWatch({ startedAt: 0 })
+    watch.noteState(1000)
+    watch.noteEnd()
+
+    assert.equal(watch.isSilent(1000 + HOST_SILENCE_TAKEOVER_MS + 1), false, 'a vigia para quando a partida acaba')
+    assert.equal(watch.isSilent(1000 + FIRST_STATE_TIMEOUT_MS + 1), false, 'e nem com muito tempo depois')
+  })
+
   test('com a rede ruim de mentira (5% de perda, 75 ms), o silêncio nunca dispara à toa', () => {
     const watch = createHostSilenceWatch({ startedAt: 0 })
     let now = 0

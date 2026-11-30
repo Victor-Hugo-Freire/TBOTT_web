@@ -347,6 +347,7 @@ export default function JogoOnline() {
       netSim.transmit(message, (delivered) => {
         if (mode !== 'guest' || frozen) return
         if (delivered.t === 'game:end') {
+          silence.noteEnd()
           setEnding({ result: delivered.result, elapsedMs: delivered.elapsedMs })
           return
         }

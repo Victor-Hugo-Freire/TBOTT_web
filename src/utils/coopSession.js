@@ -130,12 +130,18 @@ export function isHostStall(sinceLastStepMs) {
 // chegou em FIRST_STATE_TIMEOUT_MS). O aviso do servidor (room:member_left) e a queda do socket são tratados à parte.
 export function createHostSilenceWatch({ startedAt, silenceMs = HOST_SILENCE_TAKEOVER_MS, firstStateMs = FIRST_STATE_TIMEOUT_MS }) {
   let lastStateAt = null
+  let ended = false
 
   return {
     noteState(now) {
       lastStateAt = now
     },
+    // O host mandou game:end: a partida acabou. Depois dela ele não manda mais quadros, e isso não é ele ter sumido
+    noteEnd() {
+      ended = true
+    },
     isSilent(now) {
+      if (ended) return false
       if (lastStateAt === null) return now - startedAt > firstStateMs
       return now - lastStateAt > silenceMs
     },
