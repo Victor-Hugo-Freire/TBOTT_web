@@ -14,7 +14,7 @@ const NUMBER_MARK = '$num'
 const NUMBER_VALUES = { Infinity, '-Infinity': -Infinity, NaN, '-0': -0 }
 
 // Campos de run que saem da seed e dos catálogos (createRun) e a simulação não altera
-export const FIXED_RUN_KEYS = ['seed', 'catalog', 'enemyCatalog', 'bossCatalog', 'bosses', 'pedestalItems', 'branchPools']
+export const FIXED_RUN_KEYS = ['seed', 'catalog', 'enemyCatalog', 'bossCatalog', 'bosses', 'itemPools']
 
 function isPlainObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
