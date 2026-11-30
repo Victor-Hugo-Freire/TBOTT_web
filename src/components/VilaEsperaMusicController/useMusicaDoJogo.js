@@ -1,15 +1,15 @@
 import { useEffect, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { useAudio } from '../../context/useAudio.js'
-import { ROUTES } from '../../routes/paths.js'
+import { isGameRoute, ROUTES } from '../../routes/paths.js'
 import { CACHE_DAS_FAIXAS } from '../../audio/music/cacheDeFaixas.js'
 import { clearGameMusicContext, subscribeGameMusic } from '../../audio/music/contextoDoJogo.js'
 import { criarMesaDoJogo, FADES, MUSICA_DO_JOGO, shouldStartGameMusic } from '../../audio/music/mesaDoJogo.js'
 import { FAIXA_INICIAL } from '../../audio/music/trackSelection.js'
 
-// Telas de onde o jogador vai para /jogo: a Cantina já fica pronta antes de a run começar
-// (o menu tem o Continue; a seleção de personagem, a partida nova)
-const ROTAS_QUE_PREPARAM_A_RUN = Object.freeze([ROUTES.menuPrincipal, ROUTES.selecaoPersonagem, ROUTES.novaPartida])
+// Telas de onde o jogador vai para o jogo: a Cantina já fica pronta antes de a run começar
+// (o menu tem o Continue; a seleção de personagem, a partida nova; a sala de espera, a partida online)
+const ROTAS_QUE_PREPARAM_A_RUN = Object.freeze([ROUTES.menuPrincipal, ROUTES.selecaoPersonagem, ROUTES.novaPartida, ROUTES.salaOnline, ROUTES.jogoOnline])
 
 // Música do jogo (/jogo). A tela do jogo só avisa o contexto da run (contextoDoJogo.js); aqui ele
 // chega à mesa (mesaDoJogo.js), que decide e faz as trocas. Para o AudioManager, a música do jogo é
@@ -19,7 +19,7 @@ export function useMusicaDoJogo() {
   const location = useLocation()
   const { state, registerMusic, unregisterMusic, playMusic, stopMusic, activeMusicName } = useAudio()
   const [mesa] = useState(() => criarMesaDoJogo({ cache: CACHE_DAS_FAIXAS }))
-  const noJogo = location.pathname === ROUTES.novaPartida
+  const noJogo = isGameRoute(location.pathname) // /jogo e /online/jogo (paths.js)
 
   // A reverb da música do jogo fica na própria mesa (cada faixa com a sua), então o envio do
   // AudioManager para esta fonte é zero

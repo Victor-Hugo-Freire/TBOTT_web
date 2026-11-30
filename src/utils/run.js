@@ -25,6 +25,7 @@ import {
   rollLuckyGrain,
   rollRoomReward,
 } from './drops.js'
+import { scaleBossesFor } from './bossScale.js'
 import { pickRunBosses } from './bosses.js'
 import {
   areEnemiesDefeated,
@@ -550,7 +551,8 @@ export function isSecretMarkVisible(run) {
 function enterRoom(run, floor, room, position, direction = 'down') {
   room.visited = true
   let enemies = []
-  if (!room.cleared && room.type === 'chefe') enemies = createRoomBoss(run.bosses[floor.number - 1], run.bossCatalog, room)
+  // Co-op: a vida do chefe cresce com o número de jogadores (bossScale.js); no solo run.partners não existe
+  if (!room.cleared && room.type === 'chefe') enemies = scaleBossesFor(createRoomBoss(run.bosses[floor.number - 1], run.bossCatalog, room), 1 + (run.partners?.length ?? 0))
   else if (!room.cleared) enemies = createRoomEnemies(run.seed, floor.number, room, run.enemyCatalog)
   // Palco no meio da luta (a run continuou dali): as ondas recomeçam da 1ª, com a cortina já fechada
   const stagePending = isStageFightPending(room)
@@ -562,7 +564,7 @@ function enterRoom(run, floor, room, position, direction = 'down') {
     drumDrop = { elapsedMs: 0 }
   }
   // Com inimigos vivos na sala, o escudo do Caldo arma
-  return armRoomShield({
+  const entered = armRoomShield({
     ...run,
     drumDrop, // { elapsedMs } enquanto o tambor cai do céu (veja getDrumFall), senão null
     drumWaitMs: 0, // ms até o tambor cair, depois que o chefe morre (veja defeatBoss); sair da sala antes faz ele cair ao voltar
@@ -595,6 +597,71 @@ function enterRoom(run, floor, room, position, direction = 'down') {
     touchingMachine: false, // Fliperama: ele estava encostado no tambor no quadro anterior (uma jogada por encostada)
     arcadeSpin: null, // Fliperama: o tambor girando, { roomId, elapsedMs, prize }
   })
+  return placePartners(entered, position, direction)
+}
+
+// Co-op: onde cada jogador está, por vaga (slot). `player` troca o do jogador da visão (a troca de sala guarda o dele no começo do quadro).
+// Quem olha a tela pode não ser quem lidera o quadro, então o desenho acha cada jogador pela vaga, e não pela posição na lista.
+export function getPlayerPositions(run, player = run.player) {
+  const positions = { [run.slot]: player }
+  for (const other of run.partners) positions[other.slot] = other.player
+  return positions
+}
+
+// Co-op: os parceiros também chegam à sala, ao lado de quem lidera (a tela é uma sala fixa, os jogadores trocam de sala
+// juntos), parados e sem golpe nem dano. Quem está morto continua morto, deitado no lugar novo.
+const PARTNER_SPACING = 56
+function placePartners(run, position, direction) {
+  if (!run.partners?.length) return run
+  const sideways = direction === 'up' || direction === 'down' ? { x: PARTNER_SPACING, y: 0 } : { x: 0, y: PARTNER_SPACING }
+  const partners = run.partners.map((other, index) => {
+    const spot = { x: position.x + sideways.x * (index + 1), y: position.y + sideways.y * (index + 1) }
+    const player = other.death ? { ...other.player, ...spot } : { ...createPlayer(spot), direction }
+    // O escudo do Caldo é de cada sala: arma de novo, com os itens dele, se houver inimigo vivo
+    const armed = armRoomShield({ ...run, items: other.items, effects: { ...other.effects, shieldHits: 0 } })
+    return {
+      ...other,
+      player,
+      effects: armed.effects,
+      slip: null,
+      swingCounted: false,
+      swing: createSwing(),
+      hurtInRoom: false,
+      collecting: [],
+      touchingPedestal: null,
+      touchingMachine: false,
+    }
+  })
+  return { ...run, partners }
+}
+
+// Co-op: quem morreu revive no começo do andar seguinte, com metade da vida máxima (em meios corações), no lugar em que
+// os parceiros chegam. Só roda no co-op: no solo a morte acaba a run.
+function revivePartners(run) {
+  if (!run.partners?.some((other) => other.death)) return run
+  const partners = run.partners.map((other) => {
+    if (!other.death) return other
+    const maxHealth = getRunStats({ ...run, characterId: other.characterId, items: other.items }).maxHealth
+    return {
+      ...other,
+      death: null,
+      health: Math.max(1, Math.ceil(maxHealth / 2)),
+      player: { ...createPlayer({ x: other.player.x, y: other.player.y }), direction: other.player.direction },
+    }
+  })
+  return { ...run, partners }
+}
+
+// Co-op: um quadro de um parceiro (veja coopRun.js). A visão traz o jogador dele no lugar do jogador principal.
+export function updatePartnerRoom(view, input, deltaSeconds) {
+  const stepMs = Math.max(0, deltaSeconds * 1000)
+  const current = {
+    ...view,
+    pickup: advancePickup(view.pickup, stepMs),
+    notice: advanceNotice(view.notice, stepMs),
+    collecting: advanceCollecting(view.collecting, stepMs),
+  }
+  return updateRoom(current, input, deltaSeconds, PARTNER_PASS)
 }
 
 // A posição salva serve? Precisa estar dentro da área dos pés e não tocar em nada que bloqueia.
@@ -834,7 +901,13 @@ function hitsTarget(room, obstacles, hitbox, player, drumFalling) {
 }
 
 // Um quadro normal dentro da sala
-function updateRoom(run, input, deltaSeconds) {
+// pass = null (o quadro normal) ou PARTNER_PASS: a passada de um parceiro do co-op (veja coopRun.js). Nela o jogador
+// da visão age (anda, bate, pega, abre portas), mas o MUNDO não avança de novo: inimigos, tiros, obstáculos rolando e os
+// relógios da sala já andaram na passada de quem lidera o quadro.
+const PARTNER_PASS = 'partner'
+
+function updateRoom(run, input, deltaSeconds, pass = null) {
+  const partner = pass === PARTNER_PASS
   const room = getCurrentRoom(run)
   const stats = getRunStats(run)
 
@@ -895,7 +968,7 @@ function updateRoom(run, input, deltaSeconds) {
   // - pisou na poça com a barbatana longe: ele cai sozinho e a barbatana mergulha.
   // death.fin guarda onde a barbatana estava, para a animação começar dali.
   // Quem voa (o God) sobrevoa a poça e a barbatana não o alcança.
-  const finMs = run.finMs + deltaSeconds * 1000
+  const finMs = partner ? run.finMs : run.finMs + deltaSeconds * 1000
   if (room.type === 'pacto' && !death && !stats.flying) {
     const fin = getSharkFinPosition(finMs)
     let cause = null
@@ -911,7 +984,7 @@ function updateRoom(run, input, deltaSeconds) {
   // Rede da Sala de Descanso: chegar perto dela com a vida incompleta faz o Tung dormir. Só uma vez por andar
   // (room.slept; só existe uma Descanso por andar). A vida enche no meio do sono, com a tela preta (veja updateSleep).
   let sleep = null
-  if (room.type === 'descanso' && !death && !room.slept && health < stats.maxHealth && isNearHammock(player)) {
+  if (room.type === 'descanso' && !run.partners?.length && !death && !room.slept && health < stats.maxHealth && isNearHammock(player)) {
     sleep = { elapsedMs: 0 }
   }
 
@@ -942,12 +1015,14 @@ function updateRoom(run, input, deltaSeconds) {
       swingCounted = true
     }
   }
-  obstacles = updateRollingObstacles(obstacles, deltaSeconds, pedestalBoxes) // o que rola quebra também no pedestal
-  obstacles = updateBreakingObstacles(obstacles, deltaSeconds)
+  if (!partner) {
+    obstacles = updateRollingObstacles(obstacles, deltaSeconds, pedestalBoxes) // o que rola quebra também no pedestal
+    obstacles = updateBreakingObstacles(obstacles, deltaSeconds)
+  }
 
   // Tambor caindo do céu: o tempo da animação anda até DRUM_DROP_MS, e aí ela acaba
-  let drumDrop = null
-  if (run.drumDrop) {
+  let drumDrop = partner ? run.drumDrop : null
+  if (run.drumDrop && !partner) {
     const elapsedMs = run.drumDrop.elapsedMs + deltaSeconds * 1000
     if (elapsedMs < DRUM_DROP_MS) drumDrop = { elapsedMs }
   }
@@ -964,12 +1039,32 @@ function updateRoom(run, input, deltaSeconds) {
   const world = { player: { x: player.x, y: player.y }, solids: targetSolids, deltaSeconds, hits: [], flashes: [], floor: [], shots: [], mobEvents: [], bossEvents: [] }
   world.floorObstacles = [...obstacles, ...run.enemyFloor] // o piso vale para os inimigos também
   world.enemyCatalog = run.enemyCatalog // a Nonna chama almôndegas (Polpettas) do catálogo
+  // Co-op: os inimigos e os tiros miram o jogador vivo mais perto (coopTargets.js)
+  if (run.partners?.length) {
+    world.players = [
+      { slot: run.slot, x: player.x, y: player.y },
+      ...run.partners.filter((other) => !other.death).map((other) => ({ slot: other.slot, x: other.player.x, y: other.player.y })),
+    ]
+  }
   // O barril (ou a roda) rolando que encosta num inimigo tira ROLL_DAMAGE dele e quebra ali
-  const rolled = rollIntoTargets(obstacles, updateEnemies(updateTargets(run.targets, deltaSeconds, targetSolids), world))
-  obstacles = rolled.obstacles
-  const { targets } = rolled
-  const enemyShots = [...updateEnemyShots(run.enemyShots, world), ...world.shots]
-  for (const hit of world.hits) {
+  let targets = run.targets
+  let enemyShots = run.enemyShots
+  // Passada do parceiro: o mundo não avança de novo. Os golpes que o mundo deu nele neste quadro vêm de pendingHits.
+  if (!partner) {
+    const rolled = rollIntoTargets(obstacles, updateEnemies(updateTargets(run.targets, deltaSeconds, targetSolids), world))
+    obstacles = rolled.obstacles
+    targets = rolled.targets
+    enemyShots = [...updateEnemyShots(run.enemyShots, world), ...world.shots]
+  }
+  // Golpes do mundo: no solo e em quem lidera o quadro, os do jogador da visão; os dos outros jogadores esperam a vez
+  // deles (pendingHits, veja coopRun.js)
+  const incomingHits = partner ? (run.pendingHits ?? []).filter((hit) => hit.slot === run.slot) : world.hits
+  const hitsForOthers = []
+  for (const hit of incomingHits) {
+    if (!partner && hit.slot !== undefined && hit.slot !== run.slot) {
+      hitsForOthers.push(hit)
+      continue
+    }
     const result = damagePlayer(run, player, health, effects, hit.damage, hit.cause, stats)
     player = result.player
     health = result.health
@@ -979,12 +1074,12 @@ function updateRoom(run, input, deltaSeconds) {
     if (result.lostHealth) hurtInRoom = true
   }
   const previousMobEventSequence = run.mobEventSequence ?? 0
-  const mobEvents = world.mobEvents.map((event, index) => ({
+  const mobEvents = partner ? run.mobEvents : world.mobEvents.map((event, index) => ({
     ...event,
     sequence: previousMobEventSequence + index + 1,
   }))
   const previousBossEventSequence = run.bossEventSequence ?? 0
-  const bossEvents = world.bossEvents.map((event, index) => ({
+  const bossEvents = partner ? run.bossEvents : world.bossEvents.map((event, index) => ({
     ...event,
     sequence: previousBossEventSequence + index + 1,
   }))
@@ -1002,17 +1097,20 @@ function updateRoom(run, input, deltaSeconds) {
     effects: updateEffectTimers(effects, stepMs),
     targets,
     mobEvents,
-    mobEventSequence: previousMobEventSequence + mobEvents.length,
+    mobEventSequence: partner ? previousMobEventSequence : previousMobEventSequence + mobEvents.length,
     bossEvents,
-    bossEventSequence: previousBossEventSequence + bossEvents.length,
-    itemAudioEvents: [],
+    bossEventSequence: partner ? previousBossEventSequence : previousBossEventSequence + bossEvents.length,
+    itemAudioEvents: partner ? run.itemAudioEvents : [],
     itemAudioEventSequence: run.itemAudioEventSequence ?? 0,
-    flashes: [...updateFlashes(run.flashes, stepMs, targets, player), ...world.flashes], // o efeito em cima de um alvo vai junto com ele
-    enemyFloor: [...updateEnemyFloor(run.enemyFloor, stepMs), ...world.floor], // o gelo do Pinguino e o queijo quente
+    flashes: partner ? run.flashes : [...updateFlashes(run.flashes, stepMs, targets, player), ...world.flashes], // o efeito em cima de um alvo vai junto com ele
+    enemyFloor: partner ? run.enemyFloor : [...updateEnemyFloor(run.enemyFloor, stepMs), ...world.floor], // o gelo do Pinguino e o queijo quente
     enemyShots, // caroços, pizzas e anéis de vapor voando
     // A seta está segurada agora? (a Batuta só conta o golpe de uma seta apertada de novo, e não segurada)
     attackHeld: input.attackDirection !== null,
   }
+  // Co-op: o que o mundo fez com os outros jogadores espera a passada deles; a deste já foi aplicada (ou consumida)
+  if (world.players) next.pendingHits = hitsForOthers
+  else if (partner && run.pendingHits) next.pendingHits = run.pendingHits.filter((hit) => hit.slot !== run.slot)
   for (const { itemId, cue } of itemAudioCues) next = appendItemAudioEvent(next, itemId, cue)
   next = addBumpFlashes(next)
   if (swingEnded) next = endSwing(next)
@@ -1021,25 +1119,28 @@ function updateRoom(run, input, deltaSeconds) {
   if (newSwing && next.swing.rear && next.player.attack) next.player = { ...next.player, attack: { ...next.player.attack, rear: true } }
   // O golpe não acerta quem está atrás de obstáculo (cada obstáculo conta com o tamanho da casa, veja getSwingBlockers)
   if (hitbox) next = hitWithSwing(next, hitbox, swingDirection, stats, getSwingBlockers(run.obstacles, pedestalBoxes))
-  next = updateShards(next, deltaSeconds, solids)
-  next = updateProjectiles(next, deltaSeconds, solids, stats)
-  next = updatePuddles(next, stepMs)
-  // Tênis de Mola: pisou num piso que o afetaria? Mostra o "boing" nos pés
+  if (!partner) {
+    next = updateShards(next, deltaSeconds, solids)
+    next = updateProjectiles(next, deltaSeconds, solids, stats)
+    next = updatePuddles(next, stepMs)
+  }
+  // Tênis de Mola: pisou num piso que o afetaria? Mostra o "boing" nos pés (cada jogador, nos pés dele)
   if (hasFloorImmunity(run) && !stats.flying) next = showSpringBoing(next, getFloorEffect(floorObstacles, run.player), player.x, player.y)
   const killed = findNewKills(run.targets, next.targets)
   next = dropLuckyGrains(next, room, killed)
   next = onKills({ ...next, roomKills: run.roomKills + killed.length }, killed.length)
 
   // Chefe morto: o tambor espera DRUM_AFTER_BOSS_MS e cai do céu
-  if (next.drumWaitMs > 0) {
+  if (!partner && next.drumWaitMs > 0) {
     next.drumWaitMs = Math.max(0, next.drumWaitMs - stepMs)
     if (next.drumWaitMs === 0) next = dropDrum(next, room)
   }
 
   // O último inimigo morreu: a sala fica limpa (as portas abrem) e pode soltar a recompensa.
   // O chefe não dá recompensa de sala limpa (defeatBoss). No Palco, quem decide é a luta das ondas.
-  if (next.stage) next = updateStage(next, room, stepMs)
-  else if (!room.cleared && areEnemiesDefeated(next.targets)) {
+  if (next.stage) {
+    if (!partner) next = updateStage(next, room, stepMs)
+  } else if (!room.cleared && areEnemiesDefeated(next.targets)) {
     room.cleared = true
     next = room.type === 'chefe' ? defeatBoss(next) : giveRoomReward(next)
   }
@@ -1049,7 +1150,7 @@ function updateRoom(run, input, deltaSeconds) {
 
   // Coisas no chão (drops.js): a animação de aparecer anda e encostar pega. Grão e garfo vão para os contadores;
   // o coração cura (com a vida cheia, ele fica no chão).
-  room.drops = advanceDrops(room.drops, stepMs)
+  room.drops = advanceDrops(room.drops, partner ? 0 : stepMs)
   const counters = { grains: next.grains, forks: next.forks, health: next.health, maxHealth: stats.maxHealth }
   const picked = collectDrops(room.drops, player, counters)
   room.drops = picked.drops
@@ -1063,13 +1164,13 @@ function updateRoom(run, input, deltaSeconds) {
   if (touched) next = takeFromPedestal(next, room, pedestals, touched, firstTouch, stats.maxHealth)
 
   // Fliperama: o tambor (jogada e prêmio)
-  if (room.type === 'fliperama') next = updateArcade(next, room, player, stepMs)
+  if (room.type === 'fliperama') next = updateArcade(next, room, player, partner ? 0 : stepMs)
 
   // Porta trancada: empurrar pagando (1 garfo no nó de espaguete, ou ARCADE_DOOR_PRICE grãos no Fliperama) abre a sala
   // para o resto da run (target.unlocked). Enquanto a animação toca, a porta ainda não deixa passar; sem garfo ou
   // grão, ela só fica trancada.
   if (next.unlocking) {
-    const elapsedMs = next.unlocking.elapsedMs + deltaSeconds * 1000
+    const elapsedMs = next.unlocking.elapsedMs + (partner ? 0 : deltaSeconds) * 1000
     next.unlocking = elapsedMs >= FORK_UNLOCK_MS ? null : { ...next.unlocking, elapsedMs }
   }
   const roomDoors = getRoomDoors(run.floor, room)
@@ -1109,6 +1210,7 @@ function updateRoom(run, input, deltaSeconds) {
         toRoomId,
         fromObstacles: obstacles,
         fromPlayer: player,
+        ...(run.partners ? { fromPlayers: getPlayerPositions(run, player) } : {}), // co-op: onde cada um estava, por vaga (o desenho acha cada um)
         elapsedMs: 0,
         durationMs: ROOM_TRANSITION_MS,
       },
@@ -1148,6 +1250,7 @@ function updateFloorTransition(run, stepMs) {
     next.banner = createBanner(floor)
     // Andar novo: as curas do Caldo da Mamãe ("por andar") voltam
     next.effects = { ...next.effects, floorHealsUsed: 0 }
+    next = revivePartners(next)
   }
 
   if (elapsedMs >= FLOOR_TRANSITION_MS) next.transition = null
