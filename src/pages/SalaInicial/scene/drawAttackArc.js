@@ -14,6 +14,37 @@ export function drawAttackArc(ctx, player) {
   drawArc(ctx, getRearAttackArc(player)) // Retrovisor: o golpe também bate para trás
 }
 
+// O arpão, desenhado "para a direita" a partir do ponto (0, 0): haste de madeira e uma ponta de metal com duas farpas virada para a frente.
+// length = quanto dele aparece agora (a haste cresce, a ponta tem tamanho fixo).
+const HARPOON_HEAD = 64
+const HARPOON_BARB = 24
+function drawHarpoon(ctx, length) {
+  const headStart = Math.max(length - HARPOON_HEAD, 0)
+  ctx.lineJoin = 'round'
+  ctx.strokeStyle = '#2b3140'
+  ctx.lineWidth = 3
+  // haste
+  ctx.fillStyle = '#9a6a3a'
+  ctx.fillRect(0, -6, headStart + 2, 12)
+  ctx.strokeRect(0, -6, headStart + 2, 12)
+  // ponta com farpas: ponta no fim, farpas para trás, haste no meio
+  ctx.beginPath()
+  ctx.moveTo(length, 0)
+  ctx.lineTo(headStart + 10, -HARPOON_BARB)
+  ctx.lineTo(headStart + 18, -6)
+  ctx.lineTo(headStart, -6)
+  ctx.lineTo(headStart, 6)
+  ctx.lineTo(headStart + 18, 6)
+  ctx.lineTo(headStart + 10, HARPOON_BARB)
+  ctx.closePath()
+  ctx.fillStyle = '#f4f7fb'
+  ctx.shadowColor = '#fff'
+  ctx.shadowBlur = ARC_STYLE.glow
+  ctx.fill()
+  ctx.shadowBlur = 0
+  ctx.stroke()
+}
+
 function drawArc(ctx, arc) {
   if (!arc) return
 
@@ -33,6 +64,13 @@ function drawArc(ctx, arc) {
   ctx.globalAlpha = arc.opacity
   ctx.translate(origin.x, origin.y)
   ctx.rotate(ARC_ANGLE[arc.direction])
+
+  // Arpão: em vez do crescente, a estocada mostra um arpão que sai e recolhe junto com o golpe
+  if (arc.thrust) {
+    drawHarpoon(ctx, depth * (0.4 + 0.6 * arc.opacity))
+    ctx.restore()
+    return
+  }
 
   // Crescente = meia elipse de fora (profundidade total) menos meia elipse de dentro (ARC_STYLE.inner)
   ctx.beginPath()

@@ -173,6 +173,9 @@ export function normalizeProgressPayload(value) {
     floorHealsUsed: Number.isInteger(source.floorHealsUsed) ? clamp(source.floorHealsUsed, 0, MAX_FLOOR_USES) : 0,
     // O andar em que a cura do Pão Bento na Sala do Chefe já foi usada (0 = nenhuma): no mesmo andar ela não se repete. Save antigo: 0.
     breadHealFloor: Number.isInteger(source.breadHealFloor) ? clamp(source.breadHealFloor, 0, MAX_FLOOR_USES) : 0,
+    // O Gato Preto já foi usado na run (0 ou 1) e o andar em que o Taco de Vidro quebrou (0 = não quebrou). Save antigo: 0 e 0.
+    catUsed: source.catUsed === 1 ? 1 : 0,
+    glassBrokenFloor: Number.isInteger(source.glassBrokenFloor) ? clamp(source.glassBrokenFloor, 0, MAX_FLOOR_USES) : 0,
     // A sala ao lado do chefe deste andar, decidida na morte dele: 'god' (venceu sem perder vida) ou 'pacto'.
     // null = o chefe ainda não morreu, o andar não tem essa sala, ou save antigo (vale o tipo da geração do andar).
     pactRoomType: PACT_ROOM_TYPES.includes(source.pactRoomType) ? source.pactRoomType : null,
@@ -203,6 +206,8 @@ export function createProgressSnapshot({
   items,
   floorHealsUsed,
   breadHealFloor,
+  catUsed,
+  glassBrokenFloor,
   pactRoomType,
   seenItems,
 }) {
@@ -225,6 +230,8 @@ export function createProgressSnapshot({
     items,
     floorHealsUsed,
     breadHealFloor,
+    catUsed,
+    glassBrokenFloor,
     pactRoomType,
     seenItems,
   })

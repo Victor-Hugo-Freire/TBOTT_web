@@ -15,6 +15,8 @@ const NEW = [
   'seringa-de-trembolona', 'ima-de-geladeira', 'cofrinho', 'esparadrapo', 'garrafa-termica', 'guarda-chuva',
   'saca-rolhas', 'espumante', 'barril', 'gorgonzola', 'ampulheta', 'lanterna',
   'megafone', 'pandeiro', 'sapato-de-sapateado', 'guitarra', 'globo-de-espelho',
+  'bastao-cravado', 'olho-do-tralalero', 'agulha-e-linha', 'taco-de-vidro', 'asas-do-bombardiro',
+  'vela-preta', 'coroa-de-espinhos', 'meia-fedida', 'gato-preto', 'arpao',
 ]
 const OLD = ALL.filter((id) => !NEW.includes(id))
 const ATTACKS = ['up', 'right', 'down', 'left']

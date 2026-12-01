@@ -35,12 +35,12 @@ import { getCharacterFolder } from './characterSprites.js'
 // Ordem de desenho das posições (pernas e tronco são do personagem)
 export const APPEARANCE_DRAW_ORDER = ['aura', 'atras', 'pernas', 'sapatos', 'tronco', 'frente']
 
-// Bater de asas das Asas de Querubim: uma camada com `frames` troca de imagem pelo relógio do voo (player.flyMs), em ciclos de 0,6 s como o
+// Bater de asas das Asas de Querubim e do Bombardiro: uma camada com `frames` troca de imagem pelo relógio do voo (player.flyMs), em ciclos de 0,6 s como o
 // God (veja getAppearanceLayers). `path` é o primeiro quadro (a asa parada). Os arquivos são o normal e -f1 a -f5.
 const FLAP_FRAMES = 6
 
-function flapFrames(direction) {
-  const base = `/sprites/characters/tung-tung-sahur/aparencia/asas-de-querubim-${direction}`
+function flapFrames(itemId, direction) {
+  const base = `/sprites/characters/tung-tung-sahur/aparencia/${itemId}-${direction}`
   const frames = [`${base}.png`]
   for (let k = 1; k < FLAP_FRAMES; k++) frames.push(`${base}-f${k}.png`)
   return frames
@@ -234,10 +234,10 @@ export const APPEARANCE_SPRITES = {
     slot: 'costas',
     hiddenFor: ['tung-tung-god'],
     layers: {
-      down: { path: '/sprites/characters/tung-tung-sahur/aparencia/asas-de-querubim-baixo.png', frames: flapFrames('baixo'), position: 'atras' },
-      left: { path: '/sprites/characters/tung-tung-sahur/aparencia/asas-de-querubim-esquerda.png', frames: flapFrames('esquerda'), position: 'atras' },
-      right: { path: '/sprites/characters/tung-tung-sahur/aparencia/asas-de-querubim-direita.png', frames: flapFrames('direita'), position: 'atras' },
-      up: { path: '/sprites/characters/tung-tung-sahur/aparencia/asas-de-querubim-cima.png', frames: flapFrames('cima'), position: 'frente' },
+      down: { path: '/sprites/characters/tung-tung-sahur/aparencia/asas-de-querubim-baixo.png', frames: flapFrames('asas-de-querubim', 'baixo'), position: 'atras' },
+      left: { path: '/sprites/characters/tung-tung-sahur/aparencia/asas-de-querubim-esquerda.png', frames: flapFrames('asas-de-querubim', 'esquerda'), position: 'atras' },
+      right: { path: '/sprites/characters/tung-tung-sahur/aparencia/asas-de-querubim-direita.png', frames: flapFrames('asas-de-querubim', 'direita'), position: 'atras' },
+      up: { path: '/sprites/characters/tung-tung-sahur/aparencia/asas-de-querubim-cima.png', frames: flapFrames('asas-de-querubim', 'cima'), position: 'frente' },
     },
   },
   aureola: {
@@ -257,6 +257,48 @@ export const APPEARANCE_SPRITES = {
       left: { path: '/sprites/characters/tung-tung-sahur/aparencia/sino-esquerda.png', position: 'frente' },
       right: { path: '/sprites/characters/tung-tung-sahur/aparencia/sino-direita.png', position: 'frente' },
       up: { path: '/sprites/characters/tung-tung-sahur/aparencia/sino-cima.png', position: 'frente' },
+    },
+  },
+  // Leva D (2026-12-01), itens da Sala do Pacto. As Asas do Bombardiro funcionam como as de Querubim (voam, batem as asas, ganham o slot das
+  // costas e o God não as mostra). Os cravos do Bastão Cravado e a capa de vidro do Taco de Vidro ficam no bastão (slot bastao); a Coroa
+  // de Espinhos flutua na cabeça e, como o chifre e a Auréola, tem imagem por personagem (perCharacter). Os outros itens do Pacto
+  // ficam sem camada.
+  'asas-do-bombardiro': {
+    slot: 'costas',
+    hiddenFor: ['tung-tung-god'],
+    layers: {
+      down: { path: '/sprites/characters/tung-tung-sahur/aparencia/asas-do-bombardiro-baixo.png', frames: flapFrames('asas-do-bombardiro', 'baixo'), position: 'atras' },
+      left: { path: '/sprites/characters/tung-tung-sahur/aparencia/asas-do-bombardiro-esquerda.png', frames: flapFrames('asas-do-bombardiro', 'esquerda'), position: 'atras' },
+      right: { path: '/sprites/characters/tung-tung-sahur/aparencia/asas-do-bombardiro-direita.png', frames: flapFrames('asas-do-bombardiro', 'direita'), position: 'atras' },
+      up: { path: '/sprites/characters/tung-tung-sahur/aparencia/asas-do-bombardiro-cima.png', frames: flapFrames('asas-do-bombardiro', 'cima'), position: 'frente' },
+    },
+  },
+  'bastao-cravado': {
+    slot: 'bastao',
+    layers: {
+      down: { path: '/sprites/characters/tung-tung-sahur/aparencia/bastao-cravado-baixo.png', position: 'frente' },
+      left: { path: '/sprites/characters/tung-tung-sahur/aparencia/bastao-cravado-esquerda.png', position: 'frente' },
+      right: { path: '/sprites/characters/tung-tung-sahur/aparencia/bastao-cravado-direita.png', position: 'frente' },
+      up: { path: '/sprites/characters/tung-tung-sahur/aparencia/bastao-cravado-cima.png', position: 'frente' },
+    },
+  },
+  'taco-de-vidro': {
+    slot: 'bastao',
+    layers: {
+      down: { path: '/sprites/characters/tung-tung-sahur/aparencia/taco-de-vidro-baixo.png', position: 'frente' },
+      left: { path: '/sprites/characters/tung-tung-sahur/aparencia/taco-de-vidro-esquerda.png', position: 'frente' },
+      right: { path: '/sprites/characters/tung-tung-sahur/aparencia/taco-de-vidro-direita.png', position: 'frente' },
+      up: { path: '/sprites/characters/tung-tung-sahur/aparencia/taco-de-vidro-cima.png', position: 'frente' },
+    },
+  },
+  'coroa-de-espinhos': {
+    slot: 'cabeca',
+    perCharacter: true,
+    layers: {
+      down: { path: '/sprites/characters/tung-tung-sahur/aparencia/coroa-de-espinhos-baixo.png', position: 'frente' },
+      left: { path: '/sprites/characters/tung-tung-sahur/aparencia/coroa-de-espinhos-esquerda.png', position: 'frente' },
+      right: { path: '/sprites/characters/tung-tung-sahur/aparencia/coroa-de-espinhos-direita.png', position: 'frente' },
+      up: { path: '/sprites/characters/tung-tung-sahur/aparencia/coroa-de-espinhos-cima.png', position: 'frente' },
     },
   },
   'elixir-eletrico': {

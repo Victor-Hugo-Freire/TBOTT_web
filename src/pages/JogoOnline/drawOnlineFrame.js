@@ -3,6 +3,7 @@ import { CONSUMABLE_SPRITES } from '../../data/itemSprites.js'
 import { findNearbyPedestal, getRoomPedestals } from '../../utils/pedestals.js'
 import { formatRunTime } from '../../utils/formatDuration.js'
 import { getHeartStates } from '../../utils/health.js'
+import { getExtraLives } from '../../utils/itensPacto.js'
 import { getCurrentRoom, getEnterFade, getRunStats } from '../../utils/run.js'
 import { drawBossBar, getBossBar } from '../SalaInicial/scene/drawBossBar.js'
 import { drawDebug, drawDebugPanel } from '../SalaInicial/scene/drawDebug.js'
@@ -56,6 +57,7 @@ export function drawOnlineFrame(ctx, frame) {
   drawHud(ctx, hudImages, {
     health: run.health,
     maxHealth: getRunStats(run).maxHealth,
+    extraLives: getExtraLives(run),
     grains: run.grains,
     forks: run.forks,
     left: toScreenX(screen.left + 20),

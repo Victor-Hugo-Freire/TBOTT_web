@@ -411,6 +411,7 @@ describe('Fliperama: o pedestal à frente do tambor', () => {
 // Na leva B (2026-11-28) o Chefe passou de 1 para 7 itens: os chefes dos andares 2 a 5 também ganharam recompensa.
 // Na Adega e no Palco (2026-12-01) cada tipo passou de 1 para 6 ou 7 itens: os Palcos que ficavam vazios (andares 3, 4 e 5) ganharam item,
 // e a Adega entrou na fotografia. O Tesouro e o Chefe não mudaram (a lista deles é sorteada antes das da Adega e do Palco).
+// Com os 10 itens do Pacto (leva D, 2026-12-01) a lista do Pacto passou a gastar sorteios antes da do Palco: os Palcos mudaram de item.
 // Se o sorteio dos itens mudar de novo, esta lista muda e o teste avisa.
 const SEED_12345_ITEM_ROOMS = {
   '1:6-1': ['espumante'],
@@ -419,16 +420,16 @@ const SEED_12345_ITEM_ROOMS = {
   '4:6-6': ['gorgonzola'],
   '1:4-0': ['rolo-de-bronze'],
   '1:6-4': ['marmita', 'mucarela'],
-  '2:3-4': ['batuta-do-maestro'],
+  '2:3-4': ['guitarra'],
   '2:2-1': ['colher-de-pau'],
   '2:2-3': ['estilingue'],
   '3:6-3': ['pandeiro'],
   '3:6-0': ['retrovisor'],
   '3:7-1': ['concha-longa', 'dicionario'],
   '4:5-4': ['bambole'],
-  '4:3-5': ['guitarra'],
+  '4:3-5': ['sapato-de-sapateado'],
   '4:5-7': ['coco-do-patapim'],
-  '5:5-3': ['megafone'],
+  '5:5-3': ['batuta-do-maestro'],
   '5:2-4': ['capuz-do-assassino'],
   '5:3-1': ['lupa', 'cafe-duplo'],
 }
