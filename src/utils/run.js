@@ -1,6 +1,7 @@
 import { ARCADE_DOOR_PRICE, ARCADE_PLAY_PRICE, ARCADE_SPIN_MS, NOTICE_MS } from '../data/economy.js'
 import { STAGE } from '../data/enemyBehavior.js'
 import { ITEM_BANNERS } from '../data/itemBanners.js'
+import { ITEM_PLACEHOLDERS } from '../data/itemPlaceholders.js'
 import { ARCADE_PRIZE_CELL, isTouchingMachine, rollArcadePrize } from './arcade.js'
 import { overlaps } from './collision.js'
 import {
@@ -55,6 +56,28 @@ import {
   updateGodShots,
   updateHalo,
 } from './itensGod.js'
+import {
+  chargeGuitar,
+  fireChord,
+  fireSpecialShots,
+  getBodySize,
+  getHurtMargin,
+  getShopItemBonuses,
+  getWorldTimeScale,
+  healOnCleanRoom,
+  megaphoneFlashes,
+  hitWithRoll,
+  onSpecialItemsHurt,
+  pullDrops,
+  reflectEnemyShots,
+  spreadPoison,
+  startSpecialSwing,
+  stepRoll,
+  stunOnFightStart,
+  updateFootprints,
+  updateMirrorBall,
+  updateSpecialShots,
+} from './itensEspeciais.js'
 import {
   dropEntryBombs,
   getEmptyHeartDamage,
@@ -207,7 +230,7 @@ export function getCurrentRoom(run) {
 // O voo vem da ficha (God) ou de um item de voo (canFly, em itensGod.js): quem pega as Asas passa a sobrevoar na hora.
 export function getRunStats(run) {
   const base = { ...getBaseStats(run.characterId), flying: canFly(run.characterId, run.items, run.catalog) }
-  const bonuses = [...getItemBonuses(run), ...getGodItemBonuses(run), ...getPactItemBonuses(run)]
+  const bonuses = [...getItemBonuses(run), ...getGodItemBonuses(run), ...getShopItemBonuses(run), ...getPactItemBonuses(run)]
   const stats = getPlayerStats(base, bonuses)
   // Olho do Tralalero: o dano a mais depende da vida máxima (a conta acima), então só entra numa segunda conta
   const eyeDamage = getEmptyHeartDamage(run, stats.maxHealth)
@@ -294,8 +317,10 @@ function giveItem(run, itemId) {
   } else {
     next.health = Math.min(next.health + (effect?.maxHealthBonus ?? 0), maxHealth)
   }
+  // Seringa de Trembolona: as cruzes vermelhas sobem do Tung (o resto do efeito é ele ficar maior)
+  if (effect?.sizeMultiplier) next.flashes = [...next.flashes, createFlash(itemId, 'pico', next.player.x, next.player.y - 70)]
   const name = run.catalog[itemId]?.name ?? itemId
-  next.banner = { text: removeAccents(name), subtitle: ITEM_BANNERS[itemId] ?? '', elapsedMs: 0 }
+  next.banner = { text: removeAccents(name), subtitle: ITEM_BANNERS[itemId] ?? ITEM_PLACEHOLDERS[itemId]?.frase ?? '', elapsedMs: 0 }
   next.pickup = { itemId, elapsedMs: 0 }
   return next
 }
@@ -502,7 +527,7 @@ function updateStage(run, room, stepMs) {
     const enemies = createWaveEnemies(run.seed, run.floor.number, room, stage.wave, run.enemyCatalog)
     const clouds = enemies.map((enemy) => createEnemyFlash('poof', enemy.x, enemy.y - enemy.height / 2))
     const others = run.targets.filter((target) => !target.enemyId) // os mortos da onda anterior saem; o alvo de treino fica
-    return { ...run, stage, targets: [...others, ...enemies], flashes: [...run.flashes, ...clouds] }
+    return { ...run, stage, targets: [...others, ...stunOnFightStart(run, enemies)], flashes: [...run.flashes, ...clouds, ...megaphoneFlashes(run, enemies)] } // Megafone: a onda entra atordoada
   }
   if (run.targets.some((target) => target.enemyId && !target.dead)) return { ...run, stage }
   if (stage.wave + 1 < STAGE.waves.length) return { ...run, stage: { ...stage, wave: stage.wave + 1, waitMs: STAGE.wavePauseMs } }
@@ -619,7 +644,7 @@ function enterRoom(run, floor, room, position, direction = 'down') {
     swingCounted: false,
     unlocking: null, // porta trancada abrindo agora: { side, elapsedMs } (veja "Porta trancada" em updateRoom)
     // Alvos da sala (targets.js): os inimigos e, no F3, o alvo de treino. Saem ao trocar de sala.
-    targets: enemies,
+    targets: stunOnFightStart(run, enemies), // Megafone: quem entra na sala com inimigos já os encontra atordoados
     hurtInRoom: false, // ele perdeu vida nesta sala: na do chefe, vencer assim dá o Pacto, e não o God (defeatBoss)
     stage: stagePending ? startStage(true) : null, // a luta das ondas do Palco (veja updateStage)
     swing: createSwing(), // o golpe atual: alvos que ele já acertou e os efeitos de item que valem nele
@@ -630,7 +655,7 @@ function enterRoom(run, floor, room, position, direction = 'down') {
     puddles: [], // poças da Concha
     enemyFloor: [], // rastros dos inimigos no chão (gelo do Pinguino, queijo quente): obstáculos de piso que somem com o tempo
     enemyShots: [], // projéteis dos inimigos voando (enemyShots.js)
-    flashes: [], // efeitos visuais que tocam uma vez (estalo, notas, mordida, faísca...)
+    flashes: megaphoneFlashes(run, enemies), // efeitos visuais que tocam uma vez (estalo, notas, mordida, faísca...); o grito do Megafone
     effects: { ...run.effects, shieldHits: 0 }, // o escudo do Caldo é de cada sala
     itemAudioEvents: [],
     collecting: [], // o que acabou de ser pego, tocando a animação "coleta" (veja advanceCollecting)
@@ -981,7 +1006,10 @@ function updateRoom(run, input, deltaSeconds, pass = null) {
   // Bumerangue de Banana: com a banana voando, o Tung não dá outro golpe (o arremesso é o golpe dele). Com o Bambolê o golpe é
   // o giro, que continua batendo: só a banana não sai de novo enquanto a outra voa (veja throwBanana)
   const bananaBlocks = hasBananaInFlight(run) && !getEffect(run, 'bambole')?.spinRange
-  const attackDirection = bananaBlocks ? null : input.attackDirection
+  // Guitarra: segurar a seta carrega o acorde em vez de bater (veja chargeGuitar)
+  const guitar = chargeGuitar(run, input.attackDirection, deltaSeconds * 1000)
+  run = guitar.run
+  const attackDirection = bananaBlocks ? null : guitar.attackDirection
   let player = updatePlayer(run.player, { movement, attackDirection }, deltaSeconds, {
     solids: playerSolids,
     speedMultiplier: effect.speedMultiplier,
@@ -989,6 +1017,10 @@ function updateRoom(run, input, deltaSeconds, pass = null) {
   })
   const slip = stopBlockedAxes(slipping.slip, run.player, player, deltaSeconds)
   player = { ...player, ...pushPlayer(player, effect.push, deltaSeconds, playerSolids) }
+  // Barril: a rolada anda com o Tung e o deixa invencível
+  const rolled = stepRoll(player, run.effects, deltaSeconds, playerSolids)
+  player = rolled.player
+  run = { ...run, effects: rolled.effects }
 
   // Chapa quente (encostar) e cacos de vidro (pisar): meio coração por machucado. Encostar num inimigo vivo: o dano
   // dele (catálogo), e a causa da morte é o id dele. Tudo passa por damagePlayer; enquanto ele está invencível,
@@ -998,7 +1030,8 @@ function updateRoom(run, input, deltaSeconds, pass = null) {
   let itemAudioCues = []
   let hazard = null
   let hazardDamage = DAMAGE_LIGHT
-  const touchedEnemy = findTouchingEnemy(run.targets, player)
+  const hurtMargin = getHurtMargin(getBodySize(run.items, run.catalog)) // Trembolona: o Tung maior é mais fácil de acertar
+  const touchedEnemy = findTouchingEnemy(run.targets, player, hurtMargin)
   // Voando, a chapa, os cacos e o queijo quente não o machucam
   if (!stats.flying && touchesHot(run.obstacles, player)) hazard = HOT_PLATE_CAUSE
   else if (!stats.flying && isOnShards(run.obstacles, player)) hazard = SHARDS_CAUSE
@@ -1093,14 +1126,20 @@ function updateRoom(run, input, deltaSeconds, pass = null) {
   const targetSolids = [...solids, ...Object.values(DOOR_HIT_ZONES)]
   // Os inimigos agem (enemyBehaviors.js) e deixam no "mundo" o que fizeram: dano fora do contato, efeitos, rastros
   // e projéteis novos. Depois os projéteis que já voavam andam (enemyShots.js) e também deixam dano e queijo.
-  const world = { player: { x: player.x, y: player.y }, solids: targetSolids, deltaSeconds, hits: [], flashes: [], floor: [], shots: [], mobEvents: [], bossEvents: [] }
+  // Ampulheta: o tempo dos inimigos e dos tiros anda devagar depois que alguém do grupo leva dano
+  const world = { player: { x: player.x, y: player.y, hurtMargin }, solids: targetSolids, deltaSeconds: deltaSeconds * getWorldTimeScale(run), hits: [], flashes: [], floor: [], shots: [], mobEvents: [], bossEvents: [] }
   world.floorObstacles = [...obstacles, ...run.enemyFloor] // o piso vale para os inimigos também
   world.enemyCatalog = run.enemyCatalog // a Nonna chama almôndegas (Polpettas) do catálogo
   // Co-op: os inimigos e os tiros miram o jogador vivo mais perto (coopTargets.js)
   if (run.partners?.length) {
     world.players = [
-      { slot: run.slot, x: player.x, y: player.y },
-      ...run.partners.filter((other) => !other.death).map((other) => ({ slot: other.slot, x: other.player.x, y: other.player.y })),
+      { slot: run.slot, x: player.x, y: player.y, hurtMargin },
+      ...run.partners.filter((other) => !other.death).map((other) => ({
+        slot: other.slot,
+        x: other.player.x,
+        y: other.player.y,
+        hurtMargin: getHurtMargin(getBodySize(other.items, run.catalog)),
+      })),
     ]
   }
   // O barril (ou a roda) rolando que encosta num inimigo tira ROLL_DAMAGE dele e quebra ali
@@ -1192,6 +1231,8 @@ function updateRoom(run, input, deltaSeconds, pass = null) {
   if (newSwing) {
     next = startSwing(next, !run.attackHeld, stats)
     next = startGodSwing(next) // Asas de Querubim: este é o golpe da pena? (depois de startSwing, que conta o golpe)
+    next = startSpecialSwing(next) // Barril (rolada), Espumante (rolha) e Pandeiro (eco)
+    next = startPactSwing(next) // Arpão: o golpe vira estocada
     next = startPactSwing(next) // Arpão: o golpe vira estocada
   }
   // Retrovisor: o golpe que bate para trás mostra também o arco de trás (veja getRearAttackArc)
@@ -1200,7 +1241,11 @@ function updateRoom(run, input, deltaSeconds, pass = null) {
   if (hitbox) {
     next = hitWithSwing(next, hitbox, swingDirection, stats, getSwingBlockers(run.obstacles, pedestalBoxes))
     next = fireGodShots(next, hitbox, swingDirection) // Asas de Querubim e Estrela-Guia: saem no primeiro quadro de acerto do golpe
+    next = reflectEnemyShots(next, hitbox) // Guarda-Chuva: o golpe rebate os tiros dos inimigos que estão na caixa dele
+    next = fireSpecialShots(next, hitbox, swingDirection, stats) // Espumante: a rolha; Pandeiro: o eco
   }
+  next = hitWithRoll(next, stats, getSwingBlockers(run.obstacles, pedestalBoxes)) // Barril: a rolada acerta quem ela encosta
+  next = fireChord(next, stats) // Guitarra: o acorde solto neste quadro
   if (!partner) {
     next = updateShards(next, deltaSeconds, solids)
     next = updatePuddles(next, stepMs)
@@ -1208,12 +1253,16 @@ function updateRoom(run, input, deltaSeconds, pass = null) {
   // Pedras, bananas e cocos têm dono (shot.slot): cada passada anda só com os do jogador da visão (no solo, slot é undefined)
   next = updateProjectiles(next, deltaSeconds, solids, stats)
   next = updateGodShots(next, deltaSeconds) // a pena das Asas de Querubim e a Estrela-Guia (também têm dono)
+  next = updateSpecialShots(next, deltaSeconds) // tiros rebatidos, rolhas e ecos (também têm dono)
+  next = updateFootprints(next, stepMs) // Sapato de Sapateado: as pegadas
+  next = updateMirrorBall(next, stepMs) // Globo de Espelho: os raios que giram
   next = updateHalo(next, stepMs) // Auréola: as esferas giram em volta do Tung, queimam e bloqueiam tiros
   next = updateDove(next, stepMs) // Pomba da Paz: segue o Tung e bica o inimigo mais perto
   next = updatePactShots(next, deltaSeconds) // espinhos da Coroa e bombas das Asas do Bombardiro (também têm dono)
   next = updateStink(next, stepMs) // Meia Fedida: a aura machuca quem está perto
   if (hurtNow) {
     next = onGodItemsHurt(next) // Sino: levar dano atordoa o inimigo mais perto
+    next = onSpecialItemsHurt(next) // Ampulheta: levar dano deixa o tempo dos inimigos devagar
     next = onPactItemsHurt(next) // Coroa de Espinhos solta os espinhos e o Taco de Vidro quebra
   }
   if (revived) next = { ...next, flashes: [...next.flashes, createFlash('gato-preto', 'ressurge', next.player.x, next.player.y - 40)] }
@@ -1222,6 +1271,7 @@ function updateRoom(run, input, deltaSeconds, pass = null) {
   if (hasFloorImmunity(run) && !stats.flying) next = showSpringBoing(next, getFloorEffect(floorObstacles, run.player), player.x, player.y)
   const killed = findNewKills(run.targets, next.targets)
   next = dropLuckyGrains(next, room, killed)
+  next = spreadPoison(next, killed) // Gorgonzola: o veneno de quem morreu passa para os vizinhos
   next = onKills({ ...next, roomKills: run.roomKills + killed.length }, killed.length)
   next = onPactKills(next, killed, stats.maxHealth) // Vela Preta explode quem morre e a Agulha e Linha cura a cada 6 abates
 
@@ -1240,12 +1290,13 @@ function updateRoom(run, input, deltaSeconds, pass = null) {
     next = room.type === 'chefe' ? defeatBoss(next) : giveRoomReward(next)
   }
 
+  next = healOnCleanRoom(next, room, stats.maxHealth) // Esparadrapo: sala limpa sem levar dano cura meio coração
   if (death) return next // morto não atravessa porta nem passa de andar
   if (sleep) return { ...next, sleep } // começou a dormir: neste quadro ele não atravessa porta
 
   // Coisas no chão (drops.js): a animação de aparecer anda e encostar pega. Grão e garfo vão para os contadores;
   // o coração cura (com a vida cheia, ele fica no chão).
-  room.drops = advanceDrops(room.drops, partner ? 0 : stepMs)
+  room.drops = pullDrops(next, advanceDrops(room.drops, partner ? 0 : stepMs), player, stepMs, next.health, stats.maxHealth) // Ímã: o chão vem até o Tung
   const counters = { grains: next.grains, forks: next.forks, health: next.health, maxHealth: stats.maxHealth }
   const picked = collectDrops(room.drops, player, counters)
   room.drops = picked.drops
@@ -1472,9 +1523,15 @@ export function removeTrainingTarget(run) {
 
 // Tecla I: dá o próximo item do catálogo que o jogador ainda não tem (na ordem do catálogo, que vem por nome),
 // com o banner, como se tivesse pego. Ele não aparece mais no pedestal da sala dele.
-export function giveNextItem(run) {
+// roomTypes (opcional, a tecla L): só entram os itens que aparecem em alguma dessas salas.
+export function giveNextItem(run, roomTypes = null) {
   for (const id of Object.keys(run.catalog)) {
-    if (!run.items.includes(id)) return giveItem(run, id)
+    if (run.items.includes(id)) continue
+    if (roomTypes && !run.catalog[id].roomTypes?.some((type) => roomTypes.includes(type))) continue
+    return giveItem(run, id)
   }
   return run
 }
+
+// As salas dos itens que a tecla L do F3 dá (Loja, Adega e Palco): para testar esses itens sem achar a sala
+export const SPECIAL_ROOM_TYPES = ['loja', 'adega', 'palco']

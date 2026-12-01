@@ -150,6 +150,13 @@ export function settleOnFloor(enemy, world) {
   return next
 }
 
+// Medo (Lanterna): o inimigo corre para longe do Tung (andando em linha reta, parando no que bloqueia)
+export function flee(enemy, world) {
+  const to = getDirectionTo(enemy, world.player)
+  const animation = getEnemySprite(enemy.enemyId)?.animations?.andando ? 'andando' : enemy.animation
+  return moveEnemy(setAnimation(enemy, animation), { x: -to.x, y: -to.y }, enemy.speed, world)
+}
+
 // Anda até o Tung a `speed` u/s, desviando dos obstáculos pelo caminho da grade (enemyPath.js)
 export function chase(enemy, world, speed) {
   const point = getChasePoint(enemy, world.player, world.chaseMap, world.pathSolids, world.hazardBoxes)

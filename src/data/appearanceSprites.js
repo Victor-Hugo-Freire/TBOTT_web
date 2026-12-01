@@ -313,6 +313,149 @@ export const APPEARANCE_SPRITES = {
       up: { path: '/sprites/characters/tung-tung-sahur/aparencia/elixir-eletrico-cima.png', position: 'frente' },
     },
   },
+  // Loja (2026-12-01): o campo magnético do Ímã é uma aura no chão (igual nas 4 direções), a garrafa fica pendurada no quadril
+  // e o guarda-chuva fechado vai preso nas costas, na diagonal (como a concha). A Seringa de Trembolona não tem camada: o que se vê é o Tung maior.
+  'ima-de-geladeira': {
+    slot: 'aura',
+    layers: {
+      down: { path: '/sprites/characters/tung-tung-sahur/aparencia/ima-de-geladeira-aura.png', position: 'aura' },
+      left: { path: '/sprites/characters/tung-tung-sahur/aparencia/ima-de-geladeira-aura.png', position: 'aura' },
+      right: { path: '/sprites/characters/tung-tung-sahur/aparencia/ima-de-geladeira-aura.png', position: 'aura' },
+      up: { path: '/sprites/characters/tung-tung-sahur/aparencia/ima-de-geladeira-aura.png', position: 'aura' },
+    },
+  },
+  'garrafa-termica': {
+    slot: 'cintura',
+    layers: {
+      down: { path: '/sprites/characters/tung-tung-sahur/aparencia/garrafa-termica-baixo.png', position: 'frente' },
+      left: { path: '/sprites/characters/tung-tung-sahur/aparencia/garrafa-termica-esquerda.png', position: 'frente' },
+      right: { path: '/sprites/characters/tung-tung-sahur/aparencia/garrafa-termica-direita.png', position: 'frente' },
+      up: { path: '/sprites/characters/tung-tung-sahur/aparencia/garrafa-termica-cima.png', position: 'frente' },
+    },
+  },
+  'guarda-chuva': {
+    slot: 'costas',
+    layers: {
+      down: { path: '/sprites/characters/tung-tung-sahur/aparencia/guarda-chuva-baixo.png', position: 'atras' },
+      left: { path: '/sprites/characters/tung-tung-sahur/aparencia/guarda-chuva-esquerda.png', position: 'atras' },
+      right: { path: '/sprites/characters/tung-tung-sahur/aparencia/guarda-chuva-direita.png', position: 'atras' },
+      up: { path: '/sprites/characters/tung-tung-sahur/aparencia/guarda-chuva-cima.png', position: 'frente' },
+    },
+  },
+  // Adega e Palco (2026-12-01): Lanterna, Saca-Rolhas, Ampulheta, Pandeiro e Gorgonzola pendurados no quadril (slot cintura, como a garrafa
+  // térmica e o bambolê); Guitarra, Megafone e Barril presos nas costas na diagonal (como o guarda-chuva e a concha); o Sapato de Sapateado
+  // nos pés (um por pé, como os tênis) e as luzes do Globo de Espelho no chão (slot aura). Quem disputa o slot segue a regra de raridade.
+  lanterna: {
+    slot: 'cintura',
+    layers: {
+      down: { path: '/sprites/characters/tung-tung-sahur/aparencia/lanterna-baixo.png', position: 'frente' },
+      left: { path: '/sprites/characters/tung-tung-sahur/aparencia/lanterna-esquerda.png', position: 'frente' },
+      right: { path: '/sprites/characters/tung-tung-sahur/aparencia/lanterna-direita.png', position: 'frente' },
+      up: { path: '/sprites/characters/tung-tung-sahur/aparencia/lanterna-cima.png', position: 'frente' },
+    },
+  },
+  'saca-rolhas': {
+    slot: 'cintura',
+    layers: {
+      down: { path: '/sprites/characters/tung-tung-sahur/aparencia/saca-rolhas-baixo.png', position: 'frente' },
+      left: { path: '/sprites/characters/tung-tung-sahur/aparencia/saca-rolhas-esquerda.png', position: 'frente' },
+      right: { path: '/sprites/characters/tung-tung-sahur/aparencia/saca-rolhas-direita.png', position: 'frente' },
+      up: { path: '/sprites/characters/tung-tung-sahur/aparencia/saca-rolhas-cima.png', position: 'frente' },
+    },
+  },
+  ampulheta: {
+    slot: 'cintura',
+    layers: {
+      down: { path: '/sprites/characters/tung-tung-sahur/aparencia/ampulheta-baixo.png', position: 'frente' },
+      left: { path: '/sprites/characters/tung-tung-sahur/aparencia/ampulheta-esquerda.png', position: 'frente' },
+      right: { path: '/sprites/characters/tung-tung-sahur/aparencia/ampulheta-direita.png', position: 'frente' },
+      up: { path: '/sprites/characters/tung-tung-sahur/aparencia/ampulheta-cima.png', position: 'frente' },
+    },
+  },
+  pandeiro: {
+    slot: 'cintura',
+    layers: {
+      down: { path: '/sprites/characters/tung-tung-sahur/aparencia/pandeiro-baixo.png', position: 'frente' },
+      left: { path: '/sprites/characters/tung-tung-sahur/aparencia/pandeiro-esquerda.png', position: 'frente' },
+      right: { path: '/sprites/characters/tung-tung-sahur/aparencia/pandeiro-direita.png', position: 'frente' },
+      up: { path: '/sprites/characters/tung-tung-sahur/aparencia/pandeiro-cima.png', position: 'frente' },
+    },
+  },
+  gorgonzola: {
+    slot: 'cintura',
+    layers: {
+      down: { path: '/sprites/characters/tung-tung-sahur/aparencia/gorgonzola-baixo.png', position: 'frente' },
+      left: { path: '/sprites/characters/tung-tung-sahur/aparencia/gorgonzola-esquerda.png', position: 'frente' },
+      right: { path: '/sprites/characters/tung-tung-sahur/aparencia/gorgonzola-direita.png', position: 'frente' },
+      up: { path: '/sprites/characters/tung-tung-sahur/aparencia/gorgonzola-cima.png', position: 'frente' },
+    },
+  },
+  guitarra: {
+    slot: 'costas',
+    layers: {
+      down: { path: '/sprites/characters/tung-tung-sahur/aparencia/guitarra-baixo.png', position: 'atras' },
+      left: { path: '/sprites/characters/tung-tung-sahur/aparencia/guitarra-esquerda.png', position: 'atras' },
+      right: { path: '/sprites/characters/tung-tung-sahur/aparencia/guitarra-direita.png', position: 'atras' },
+      up: { path: '/sprites/characters/tung-tung-sahur/aparencia/guitarra-cima.png', position: 'frente' },
+    },
+  },
+  megafone: {
+    slot: 'costas',
+    layers: {
+      down: { path: '/sprites/characters/tung-tung-sahur/aparencia/megafone-baixo.png', position: 'atras' },
+      left: { path: '/sprites/characters/tung-tung-sahur/aparencia/megafone-esquerda.png', position: 'atras' },
+      right: { path: '/sprites/characters/tung-tung-sahur/aparencia/megafone-direita.png', position: 'atras' },
+      up: { path: '/sprites/characters/tung-tung-sahur/aparencia/megafone-cima.png', position: 'frente' },
+    },
+  },
+  barril: {
+    slot: 'costas',
+    layers: {
+      down: { path: '/sprites/characters/tung-tung-sahur/aparencia/barril-baixo.png', position: 'atras' },
+      left: { path: '/sprites/characters/tung-tung-sahur/aparencia/barril-esquerda.png', position: 'atras' },
+      right: { path: '/sprites/characters/tung-tung-sahur/aparencia/barril-direita.png', position: 'atras' },
+      up: { path: '/sprites/characters/tung-tung-sahur/aparencia/barril-cima.png', position: 'frente' },
+    },
+  },
+  espumante: {
+    slot: 'costas',
+    layers: {
+      down: { path: '/sprites/characters/tung-tung-sahur/aparencia/espumante-baixo.png', position: 'atras' },
+      left: { path: '/sprites/characters/tung-tung-sahur/aparencia/espumante-esquerda.png', position: 'atras' },
+      right: { path: '/sprites/characters/tung-tung-sahur/aparencia/espumante-direita.png', position: 'atras' },
+      up: { path: '/sprites/characters/tung-tung-sahur/aparencia/espumante-cima.png', position: 'frente' },
+    },
+  },
+  'globo-de-espelho': {
+    slot: 'aura',
+    layers: {
+      down: { path: '/sprites/characters/tung-tung-sahur/aparencia/globo-de-espelho-aura.png', position: 'aura' },
+      left: { path: '/sprites/characters/tung-tung-sahur/aparencia/globo-de-espelho-aura.png', position: 'aura' },
+      right: { path: '/sprites/characters/tung-tung-sahur/aparencia/globo-de-espelho-aura.png', position: 'aura' },
+      up: { path: '/sprites/characters/tung-tung-sahur/aparencia/globo-de-espelho-aura.png', position: 'aura' },
+    },
+  },
+  'sapato-de-sapateado': {
+    slot: 'pes',
+    layers: {
+      down: [
+        { path: '/sprites/characters/tung-tung-sahur/aparencia/sapato-de-sapateado-baixo-esquerdo.png', position: 'sapatos', foot: 'left' },
+        { path: '/sprites/characters/tung-tung-sahur/aparencia/sapato-de-sapateado-baixo-direito.png', position: 'sapatos', foot: 'right' },
+      ],
+      left: [
+        { path: '/sprites/characters/tung-tung-sahur/aparencia/sapato-de-sapateado-esquerda-esquerdo.png', position: 'sapatos', foot: 'left' },
+        { path: '/sprites/characters/tung-tung-sahur/aparencia/sapato-de-sapateado-esquerda-direito.png', position: 'sapatos', foot: 'right' },
+      ],
+      right: [
+        { path: '/sprites/characters/tung-tung-sahur/aparencia/sapato-de-sapateado-direita-esquerdo.png', position: 'sapatos', foot: 'left' },
+        { path: '/sprites/characters/tung-tung-sahur/aparencia/sapato-de-sapateado-direita-direito.png', position: 'sapatos', foot: 'right' },
+      ],
+      up: [
+        { path: '/sprites/characters/tung-tung-sahur/aparencia/sapato-de-sapateado-cima-esquerdo.png', position: 'sapatos', foot: 'left' },
+        { path: '/sprites/characters/tung-tung-sahur/aparencia/sapato-de-sapateado-cima-direito.png', position: 'sapatos', foot: 'right' },
+      ],
+    },
+  },
 }
 
 // As camadas de um item numa direção, sempre como lista: [] se ele não aparece nessa direção (null), uma só camada, ou

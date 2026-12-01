@@ -19,7 +19,8 @@ const LEGS_HIP_Y = 175
 // flying = voa? O God voa pela ficha e quem tem item de voo (Asas) também (canFly, em itensGod.js); sem ele, vale a ficha.
 // Quem voa é desenhado acima do chão (getLiftedFeet) e inclinado para o lado do voo (player.lean): a sombra, a aura do
 // Caldo (no chão) e o arco do golpe ficam nos pés de verdade, e o corpo e os itens sobem e inclinam juntos.
-export function drawPlayer(ctx, sheets, player, reduceMotion, visibleItems = [], characterId, timeMs = 0, flying = getBaseStats(characterId).flying) {
+// size = o tamanho do corpo (1 = normal; a Seringa de Trembolona dá 1,25): o corpo e os itens crescem a partir dos pés.
+export function drawPlayer(ctx, sheets, player, reduceMotion, visibleItems = [], characterId, timeMs = 0, flying = getBaseStats(characterId).flying, size = 1) {
   const pose = getPlayerPose(player, reduceMotion, flying)
   const { sprite, image } = sheets[pose.sheet]
   const body = getLiftedFeet(player, characterId, reduceMotion, timeMs, flying)
@@ -38,6 +39,11 @@ export function drawPlayer(ctx, sheets, player, reduceMotion, visibleItems = [],
       if (lean) {
         ctx.translate(body.x, body.y)
         ctx.rotate((lean * Math.PI) / 180)
+        ctx.translate(-body.x, -body.y)
+      }
+      if (size !== 1) {
+        ctx.translate(body.x, body.y)
+        ctx.scale(size, size)
         ctx.translate(-body.x, -body.y)
       }
     } else if (position === 'pernas') {

@@ -33,6 +33,7 @@ import {
   giveRoomReward,
   removeTrainingTarget,
   RESTART_HOLD_MS,
+  SPECIAL_ROOM_TYPES,
   toggleTrainingTarget,
   updateRestartHold,
   updateRestartKey,
@@ -57,6 +58,7 @@ import AvisoPersonagem, { AVISO_PERSONAGEM_MS } from '../../components/AvisoPers
 import { ELIXIR_ITEM_ID, GOD_ID, SABOR_ID, SAHUR_ID } from '../../data/characterUnlocks.js'
 import { retryPendingUnlocks, unlockCharacter } from '../../services/unlocks.js'
 import { ITEM_SPRITES } from '../../data/itemSprites.js'
+import { getPlaceholderIcon } from './scene/drawItemPlaceholder.js'
 import { getMenuNavigationAction } from '../../utils/menuKeyboard.js'
 import { canPauseRun } from '../../utils/pause.js'
 import { normalizePauseItemIcon } from '../../utils/pauseItemIcon.js'
@@ -557,14 +559,16 @@ export default function SalaInicial() {
         return
       }
 
-      // Ferramentas de teste do F3: T põe ou tira o alvo de treino, I dá o próximo item que ele ainda não tem e G
-      // dá a recompensa de sala limpa nesta sala (contando os abates do alvo de treino). Segurar a tecla não repete.
-      const testKeys = ['KeyT', 'KeyI', 'KeyG']
+      // Ferramentas de teste do F3: T põe ou tira o alvo de treino, I dá o próximo item que ele ainda não tem, L dá o
+      // próximo item da Loja, da Adega ou do Palco e G dá a recompensa de sala limpa nesta sala (contando os abates do
+      // alvo de treino). Segurar a tecla não repete.
+      const testKeys = ['KeyT', 'KeyI', 'KeyL', 'KeyG']
       if (import.meta.env.DEV && showDebug && run && testKeys.includes(event.code)) {
         event.preventDefault()
         if (event.repeat) return
         if (event.code === 'KeyT') run = toggleTrainingTarget(run)
         if (event.code === 'KeyI') run = giveNextItem(run)
+        if (event.code === 'KeyL') run = giveNextItem(run, SPECIAL_ROOM_TYPES)
         if (event.code === 'KeyG') run = giveRoomReward(run)
         return
       }
@@ -609,7 +613,7 @@ export default function SalaInicial() {
       return (Array.isArray(run?.items) ? run.items : []).map((itemId) => {
         const item = run?.catalog?.[itemId]
         const sprite = ITEM_SPRITES[itemId]
-        const icon = item?.icon || sprite?.icon
+        const icon = item?.icon || sprite?.icon || getPlaceholderIcon(itemId)
         return icon ? { id: itemId, name: item?.name || itemId, icon } : null
       }).filter(Boolean)
     }

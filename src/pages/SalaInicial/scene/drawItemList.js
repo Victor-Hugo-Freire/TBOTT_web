@@ -1,4 +1,5 @@
 import { ITEM_SPRITES } from '../../../data/itemSprites.js'
+import { getPlaceholderIcon } from './drawItemPlaceholder.js'
 import { getImage, isImageReady } from './images.js'
 
 // Itens que ele já pegou, embaixo do minimapa, na ordem em que foram pegos (como no Isaac): ícones em fileiras
@@ -11,9 +12,9 @@ export function drawItemList(ctx, items, { right, top, size }) {
   ctx.save()
   ctx.imageSmoothingEnabled = true
   for (let index = 0; index < items.length; index++) {
-    const sprite = ITEM_SPRITES[items[index]]
-    if (!sprite) continue
-    const icon = getImage(sprite.icon)
+    const iconPath = ITEM_SPRITES[items[index]]?.icon ?? getPlaceholderIcon(items[index])
+    if (!iconPath) continue
+    const icon = getImage(iconPath)
     if (!isImageReady(icon)) continue
     // A primeira coluna fica à esquerda: a fileira cheia termina na borda direita
     const col = index % ITEMS_PER_ROW

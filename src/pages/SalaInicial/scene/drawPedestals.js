@@ -6,6 +6,7 @@ import { VANISH_MS } from '../../../utils/run.js'
 import { getTimedFrame, getTotalDuration } from '../../../utils/spriteAnimation.js'
 import { drawFloorThing } from './drawDrops.js'
 import { drawHearts } from './drawHearts.js'
+import { drawItemPlaceholder } from './drawItemPlaceholder.js'
 import { drawFrame } from './drawSprite.js'
 
 // Pedestal com o item em cima (pedestals.js) e o item pego sobre a cabeça do Tung, em unidades da sala.
@@ -29,12 +30,22 @@ export function drawPedestal(ctx, pedestal, { timeMs, reduceMotion, leaving }) {
   if (!pedestal.itemId) return
 
   const sprite = ITEM_SPRITES[pedestal.itemId]
-  const { row, durations } = sprite.animations.pedestal
-  const frame = reduceMotion ? 0 : getTimedFrame(durations, timeMs % getTotalDuration(durations))
-  drawFrame(ctx, sprite, row, frame, pedestal.x, pedestal.y)
+  if (sprite) {
+    const { row, durations } = sprite.animations.pedestal
+    const frame = reduceMotion ? 0 : getTimedFrame(durations, timeMs % getTotalDuration(durations))
+    drawFrame(ctx, sprite, row, frame, pedestal.x, pedestal.y)
+  } else {
+    // Item sem arte: o marcador flutua em cima do tampo do pedestal (parado com "reduzir movimento")
+    const bob = reduceMotion ? 0 : Math.sin(timeMs / 300) * 4
+    drawItemPlaceholder(ctx, pedestal.itemId, pedestal.x, pedestal.y - PEDESTAL_TOP_HEIGHT - PLACEHOLDER_LIFT + bob, PLACEHOLDER_SIZE)
+  }
   if (pedestal.maxHealthCost > 0) drawCost(ctx, pedestal)
   if (pedestal.price > 0) drawPrice(ctx, pedestal)
 }
+
+// Item sem arte (itemPlaceholders.js): o marcador por código tem este lado e fica este tanto acima do tampo do pedestal
+const PLACEHOLDER_SIZE = 70
+const PLACEHOLDER_LIFT = 48
 
 // Etiqueta do preço em grãos, embaixo da plaquinha do grão do pedestal da Loja: placa clara com contorno e o número
 // na fonte do jogo. Desenhada por código, no estilo da folha grao-de-cafe-preco, porque essa folha só vai até 9.
@@ -73,6 +84,7 @@ function drawVanishingItem(ctx, pedestal, leaving) {
   ctx.save()
   ctx.globalAlpha = 1 - progress
   if (sprite) drawFrame(ctx, sprite, sprite.animations.pedestal.row, 0, pedestal.x, pedestal.y - VANISH_RISE * progress)
+  else drawItemPlaceholder(ctx, leaving.itemId, pedestal.x, pedestal.y - PEDESTAL_TOP_HEIGHT - PLACEHOLDER_LIFT - VANISH_RISE * progress, PLACEHOLDER_SIZE)
 
   // Fumacinha: quadradinhos brancos que se afastam do item e apagam junto com ele
   const centerY = pedestal.y - 55 - VANISH_RISE * progress
@@ -91,12 +103,18 @@ function drawVanishingItem(ctx, pedestal, leaving) {
 // HELD_ITEM_LIFT = quanto acima dos pés fica o pé da célula do item (o Tung tem cerca de 105 u de altura).
 const HELD_ITEM_LIFT = 80
 
-export function drawHeldItem(ctx, player, pickup) {
+// size = o tamanho do corpo (Seringa de Trembolona): o item sobe junto com a cabeça.
+export function drawHeldItem(ctx, player, pickup, size = 1) {
+  const lift = HELD_ITEM_LIFT * size
   const sprite = ITEM_SPRITES[pickup.itemId]
-  if (!sprite) return
+  if (!sprite) {
+    // Item sem arte: o marcador fica sobre a cabeça, sem a animação de coleta
+    drawItemPlaceholder(ctx, pickup.itemId, player.x, player.y - lift - PLACEHOLDER_LIFT, PLACEHOLDER_SIZE)
+    return
+  }
   const collect = sprite.animations.coleta
   const frame = getTimedFrame(collect.durations, pickup.elapsedMs)
-  const y = player.y - HELD_ITEM_LIFT
+  const y = player.y - lift
   if (frame >= 0) drawFrame(ctx, sprite, collect.row, frame, player.x, y)
   else drawFrame(ctx, sprite, sprite.animations.pedestal.row, 0, player.x, y)
 }

@@ -80,6 +80,10 @@ export function drawFlashes(ctx, flashes) {
       drawSplash(ctx, flash)
       continue
     }
+    if (flash.drawn === 'acorde') {
+      drawChord(ctx, flash)
+      continue
+    }
     if (flash.drawn === 'mancha') continue // a mancha é do chão: drawFloorFlashes a desenha antes de todos
     const sprite = getFlashSprite(flash)
     let frame = getEffectSpriteFrame(sprite, flash.elapsedMs, Boolean(flash.loop))
@@ -241,9 +245,114 @@ export function drawProjectiles(ctx, projectiles) {
     else if (shot.kind === 'coco') drawCoconut(ctx, shot)
     else if (shot.kind === 'pena') drawFeather(ctx, shot)
     else if (shot.kind === 'estrela') drawStar(ctx, shot)
+    else if (shot.kind === 'refletido') drawReflectedShot(ctx, shot)
+    else if (shot.kind === 'rolha') drawCork(ctx, shot)
+    else if (shot.kind === 'eco') drawEcho(ctx, shot)
+    else if (shot.kind === 'pegada') drawFootprint(ctx, shot)
     else if (shot.kind === 'espinho') drawSpike(ctx, shot)
     else if (shot.kind === 'bomba-item') drawItemBomb(ctx, shot)
   }
+}
+
+// Espumante: a rolha de champanhe voando (um cilindro bege com contorno preto), desenhada por código
+function drawCork(ctx, shot) {
+  ctx.save()
+  ctx.translate(shot.x, shot.y)
+  ctx.rotate(Math.atan2(shot.vy, shot.vx))
+  ctx.lineWidth = 3
+  ctx.strokeStyle = '#000'
+  ctx.fillStyle = '#e8c88a'
+  ctx.beginPath()
+  ctx.rect(-12, -8, 24, 16)
+  ctx.fill()
+  ctx.stroke()
+  ctx.fillStyle = '#b98a50'
+  ctx.fillRect(4, -8, 5, 16)
+  ctx.restore()
+}
+
+// Pandeiro: o eco que vai bater (a caixa dele aparece fraca e acende perto da hora)
+function drawEcho(ctx, shot) {
+  const glow = Math.max(0, 1 - shot.leftMs / 200)
+  ctx.save()
+  ctx.globalAlpha = 0.15 + 0.5 * glow
+  ctx.strokeStyle = '#ffe9a8'
+  ctx.lineWidth = 3
+  ctx.setLineDash([8, 6])
+  ctx.strokeRect(shot.box.x, shot.box.y, shot.box.width, shot.box.height)
+  ctx.restore()
+}
+
+// Sapato de Sapateado: a pegada no chão (dois ovais marrons) que apaga com o tempo
+const FOOTPRINT_FADE_MS = 500
+
+function drawFootprint(ctx, shot) {
+  const left = shot.ageMs > 1500 - FOOTPRINT_FADE_MS ? Math.max(0, (1500 - shot.ageMs) / FOOTPRINT_FADE_MS) : 1
+  ctx.save()
+  ctx.globalAlpha = 0.75 * left
+  ctx.fillStyle = '#3a2418'
+  ctx.strokeStyle = '#140806'
+  ctx.lineWidth = 2
+  for (const dx of [-9, 9]) {
+    ctx.beginPath()
+    ctx.ellipse(shot.x + dx, shot.y - 6, 8, 12, 0, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.stroke()
+  }
+  ctx.restore()
+}
+
+// Guitarra: o acorde, um leque de notas dourado que abre na direção do golpe (cone de 90 graus)
+function drawChord(ctx, flash) {
+  const progress = flash.elapsedMs / flash.durationMs
+  ctx.save()
+  ctx.translate(flash.x, flash.y)
+  ctx.rotate(flash.angle)
+  ctx.globalAlpha = 0.6 * (1 - progress)
+  ctx.fillStyle = '#ffd84a'
+  ctx.beginPath()
+  ctx.moveTo(0, 0)
+  ctx.arc(0, 0, flash.range * Math.min(1, progress * 3), -Math.PI / 4, Math.PI / 4)
+  ctx.closePath()
+  ctx.fill()
+  ctx.restore()
+}
+
+// Globo de Espelho: os raios que giram em volta do Tung (de effects.mirrorRays), por cima do chão
+export function drawMirrorRays(ctx, effects) {
+  if (!effects?.mirrorRays) return
+  ctx.save()
+  ctx.lineCap = 'round'
+  for (const ray of effects.mirrorRays) {
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)'
+    ctx.lineWidth = 9
+    ctx.beginPath()
+    ctx.moveTo(ray.x0, ray.y0)
+    ctx.lineTo(ray.x1, ray.y1)
+    ctx.stroke()
+    ctx.strokeStyle = 'rgba(190, 230, 255, 0.95)'
+    ctx.lineWidth = 3
+    ctx.stroke()
+  }
+  ctx.restore()
+}
+
+// Guarda-Chuva: o tiro rebatido, uma bolinha azul-clara com contorno preto e brilho (desenhada por código)
+const REFLECT_DRAW_RADIUS = 11
+
+function drawReflectedShot(ctx, shot) {
+  ctx.save()
+  ctx.translate(shot.x, shot.y)
+  ctx.shadowColor = 'rgba(120, 200, 255, 0.95)'
+  ctx.shadowBlur = 12
+  ctx.lineWidth = 3
+  ctx.strokeStyle = '#000'
+  ctx.fillStyle = '#9fe0ff'
+  ctx.beginPath()
+  ctx.arc(0, 0, REFLECT_DRAW_RADIUS, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.stroke()
+  ctx.restore()
 }
 
 // Espinho da Coroa de Espinhos: um espinho claro com contorno preto, apontando para onde voa (desenhado por código)
@@ -570,7 +679,51 @@ export function drawPlayerAuras(ctx, player, effects, timeMs) {
   if (effects.sugarMs > 0) {
     drawEffectFrame(ctx, 'achocolatado', 'po-de-cacau', getEffectFrame('achocolatado', 'po-de-cacau', timeMs, true), player.x, player.y - 25)
   }
+  // Qualquer item que carrega o golpe segurando a seta (hoje a Guitarra) mostra a barra de carga em círculo em volta do Tung
+  if (effects.charge) drawChargeBar(ctx, player, effects.charge)
   // A Auréola (cada esfera) e a Pomba da Paz saem da ordem dos pés (veja drawHaloOrb e drawDove)
+}
+
+// Barra de carga em círculo, pequena, ao lado da cabeça do Tung: um relógio que enche no sentido horário a partir do topo. O disco inteiro
+// e o anel de fora ficam sempre desenhados (o círculo nunca parece quebrado) e a fatia colorida mostra quanto já carregou.
+// charge = { ms, maxMs } (effects.charge): a fatia é cinza enquanto carrega e fica dourada perto do fim; quando enche, o golpe sai.
+const CHARGE_BAR = { up: 100, side: 62, radius: 10, border: 3 }
+
+export function drawChargeBar(ctx, player, charge) {
+  const progress = Math.min(1, charge.ms / charge.maxMs)
+  const centerX = player.x + CHARGE_BAR.side
+  const centerY = player.y - CHARGE_BAR.up
+  const { radius, border } = CHARGE_BAR
+  const start = -Math.PI / 2
+  const ready = progress >= 0.75
+  const full = progress >= 1
+  ctx.save()
+  // O disco inteiro, escuro, com o contorno
+  ctx.beginPath()
+  ctx.arc(centerX, centerY, radius, 0, Math.PI * 2)
+  ctx.fillStyle = 'rgba(20, 8, 6, 0.9)'
+  ctx.fill()
+  // A fatia carregada (do centro até a borda)
+  if (progress > 0) {
+    ctx.beginPath()
+    ctx.moveTo(centerX, centerY)
+    ctx.arc(centerX, centerY, radius - 1, start, start + Math.PI * 2 * progress)
+    ctx.closePath()
+    ctx.fillStyle = full ? (Math.floor(charge.ms / 90) % 2 === 0 ? '#ffffff' : '#ffe27a') : ready ? '#ffcf3a' : '#b8b8c4'
+    if (ready) {
+      ctx.shadowColor = 'rgba(255, 214, 90, 0.9)'
+      ctx.shadowBlur = full ? 8 : 4
+    }
+    ctx.fill()
+  }
+  // O anel de fora, inteiro, claro quando já vale o acorde
+  ctx.shadowBlur = 0
+  ctx.beginPath()
+  ctx.arc(centerX, centerY, radius, 0, Math.PI * 2)
+  ctx.lineWidth = border
+  ctx.strokeStyle = ready ? '#fff3c4' : '#d8d2cc'
+  ctx.stroke()
+  ctx.restore()
 }
 
 // Escudo do Caldo: uma bolha dourada e meio transparente em volta do Tung, desenhada por código (como o arco
