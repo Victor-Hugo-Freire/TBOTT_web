@@ -38,6 +38,7 @@ const DEATH_CAUSES = {
   cacos: 'os cacos de vidro', // do garrafão quebrado
   tralalero: 'o Tralalero', // puxado para a poça da Sala do Pacto
   'poca-tralalero': 'a poça do Tralalero', // caiu sozinho na poça, com a barbatana longe
+  'custo-do-pacto': 'o custo do Pacto', // pegou um item do Pacto sem vida máxima para pagar
   // Inimigos (a causa é o id do inimigo: encostar, ataque ou projétil dele)
   'cannolo-carica': 'o Cannolo Carica',
   'fenicottero-fornarino': 'o Fenicottero Fornarino',

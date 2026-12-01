@@ -241,7 +241,99 @@ export function drawProjectiles(ctx, projectiles) {
     else if (shot.kind === 'coco') drawCoconut(ctx, shot)
     else if (shot.kind === 'pena') drawFeather(ctx, shot)
     else if (shot.kind === 'estrela') drawStar(ctx, shot)
+    else if (shot.kind === 'espinho') drawSpike(ctx, shot)
+    else if (shot.kind === 'bomba-item') drawItemBomb(ctx, shot)
   }
+}
+
+// Espinho da Coroa de Espinhos: um espinho claro com contorno preto, apontando para onde voa (desenhado por código)
+function drawSpike(ctx, shot) {
+  ctx.save()
+  ctx.translate(shot.x, shot.y)
+  ctx.rotate(Math.atan2(shot.vy, shot.vx))
+  ctx.lineWidth = 3
+  ctx.lineJoin = 'round'
+  ctx.strokeStyle = '#000'
+  ctx.fillStyle = '#f2ead8'
+  ctx.beginPath()
+  ctx.moveTo(14, 0)
+  ctx.lineTo(-10, -5)
+  ctx.lineTo(-10, 5)
+  ctx.closePath()
+  ctx.fill()
+  ctx.stroke()
+  ctx.restore()
+}
+
+// Bomba das Asas do Bombardiro caindo: a sombra no chão cresce e a bomba cai do alto até ela (progress = 0 ao sair e 1 ao cair); um
+// anel fraco mostra a área da explosão (shot.range) na segunda metade da queda
+const ITEM_BOMB_FALL_HEIGHT = 480
+const ITEM_BOMB_RADIUS = 11
+
+function drawItemBomb(ctx, shot) {
+  const progress = Math.min(1, shot.ageMs / shot.fallMs)
+  const shadow = 8 + 16 * progress
+  ctx.save()
+  ctx.fillStyle = `rgba(0, 0, 0, ${0.25 + 0.3 * progress})`
+  ctx.beginPath()
+  ctx.ellipse(shot.x, shot.y, shadow, shadow * 0.4, 0, 0, Math.PI * 2)
+  ctx.fill()
+  if (progress > 0.5) {
+    ctx.strokeStyle = `rgba(255, 150, 40, ${(progress - 0.5) * 0.9})`
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    ctx.arc(shot.x, shot.y, shot.range, 0, Math.PI * 2)
+    ctx.stroke()
+  }
+  const y = shot.y - 14 - ITEM_BOMB_FALL_HEIGHT * (1 - progress) ** 2
+  ctx.lineWidth = 3
+  ctx.strokeStyle = '#000'
+  ctx.fillStyle = '#2c2c34'
+  ctx.beginPath()
+  ctx.arc(shot.x, y, ITEM_BOMB_RADIUS, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.stroke()
+  ctx.fillStyle = '#7a7a8a'
+  ctx.beginPath()
+  ctx.arc(shot.x - 3.5, y - 3.5, 3, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.fillStyle = '#ffb53c' // o pavio aceso
+  ctx.beginPath()
+  ctx.arc(shot.x + 2, y - ITEM_BOMB_RADIUS - 3, 3, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.restore()
+}
+
+// Meia Fedida: a aura de fedor no chão, um círculo verde fraco do tamanho do alcance (radius) com bolhas subindo. Desenhada embaixo de todos.
+export function drawStinkAura(ctx, player, radius, timeMs) {
+  ctx.save()
+  const glow = ctx.createRadialGradient(player.x, player.y, 0, player.x, player.y, radius)
+  glow.addColorStop(0, 'rgba(140, 200, 70, 0.04)')
+  glow.addColorStop(0.8, 'rgba(120, 190, 60, 0.16)')
+  glow.addColorStop(1, 'rgba(120, 190, 60, 0.28)')
+  ctx.fillStyle = glow
+  ctx.beginPath()
+  ctx.arc(player.x, player.y, radius, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.strokeStyle = 'rgba(160, 220, 90, 0.45)'
+  ctx.lineWidth = 2
+  ctx.setLineDash([10, 8])
+  ctx.lineDashOffset = -timeMs / 60
+  ctx.beginPath()
+  ctx.arc(player.x, player.y, radius - 1, 0, Math.PI * 2)
+  ctx.stroke()
+  ctx.setLineDash([])
+  for (let i = 0; i < 6; i++) { // bolhas de fedor subindo
+    const phase = ((timeMs / 1400 + i / 6) % 1)
+    const angle = i * 2.1 + 0.7
+    const x = player.x + Math.cos(angle) * radius * 0.6 * (0.4 + 0.6 * ((i % 3) / 2))
+    const y = player.y + Math.sin(angle) * radius * 0.5 - phase * 46
+    ctx.fillStyle = `rgba(150, 210, 80, ${0.5 * (1 - phase)})`
+    ctx.beginPath()
+    ctx.arc(x, y, 4 + 3 * phase, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  ctx.restore()
 }
 
 // Estrela-Guia: uma estrela dourada de cinco pontas girando, com brilho e contorno preto (desenhada por código)

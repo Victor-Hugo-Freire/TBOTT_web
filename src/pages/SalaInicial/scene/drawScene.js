@@ -22,7 +22,7 @@ import { drawCollecting, drawDrops, drawNotice } from './drawDrops.js'
 import { drawEnemy, drawEnemyFloor, drawEnemyShots, drawEnemyShotsFloor } from './drawEnemies.js'
 import { drawDrum, drawDrumDust, drawDrumText } from './drawDrum.js'
 import { drawBreakingObstacles, drawFloorObstacles, drawObstacle } from './drawObstacles.js'
-import { drawDove, drawFlashes, drawFloorFlashes, drawHaloOrb, drawPlayerAuras, drawProjectiles, drawPuddles, drawShards } from './drawItemEffects.js'
+import { drawDove, drawFlashes, drawFloorFlashes, drawHaloOrb, drawPlayerAuras, drawProjectiles, drawPuddles, drawShards, drawStinkAura } from './drawItemEffects.js'
 import { drawHeldItem, drawPedestal } from './drawPedestals.js'
 import { drawPlayer, getLiftedFeet } from './drawPlayer.js'
 import { drawRoom } from './drawRoom.js'
@@ -171,6 +171,11 @@ function drawRoomScene(ctx, floor, room, obstacles, pedestals, player, showSecre
   drawFloorObstacles(ctx, obstacles, timeMs, reduceMotion)
   drawPuddles(ctx, puddles) // poças de molho da Concha, no chão
   drawFloorFlashes(ctx, flashes) // mancha de whisky do respingo do Sabor, no chão
+  // Meia Fedida: a aura de fedor de cada jogador, no chão (o tamanho vem de effects.stinkRadius)
+  if (player && !player.dead && effects?.stinkRadius) drawStinkAura(ctx, player, effects.stinkRadius, timeMs)
+  for (const other of partners) {
+    if (other.effects?.stinkRadius && !other.player.dead) drawStinkAura(ctx, other.player, other.effects.stinkRadius, timeMs)
+  }
   drawEnemyFloor(ctx, enemyFloor) // gelo do Pinguino e queijo quente, no chão
   drawEnemyShotsFloor(ctx, enemyShots) // sombras dos projéteis, marca da pizza e anel de vapor, no chão
   const arcadeSpinMs = arcadeSpin?.roomId === room.id ? arcadeSpin.elapsedMs : null

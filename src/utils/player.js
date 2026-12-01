@@ -219,7 +219,22 @@ export const OPPOSITE_DIRECTION = { up: 'down', down: 'up', left: 'right', right
 // Caixa do golpe no mundo. Com a área maior (attack.area, por exemplo 1,3 da Concha Longa), a caixa cresce
 // para a frente (o lado do Tung fica parado: todo o ganho vira alcance) e abre igual para os dois lados.
 function getAttackBox(player) {
-  return getAttackBoxToward(player, player.attack.direction, player.attack.area ?? 1)
+  const { direction, area, thrust } = player.attack
+  const box = getAttackBoxToward(player, direction, area ?? 1)
+  return thrust ? getThrustBox(box, direction, thrust) : box
+}
+
+// Arpão (attack.thrust = { reach, width }): o golpe vira estocada. A caixa fica reach vezes mais comprida para a frente (o lado de
+// perto do Tung fica parado) e width vezes mais estreita, no meio. Atravessa a fila de inimigos (o golpe acerta todos na caixa).
+function getThrustBox(box, direction, { reach, width }) {
+  if (direction === 'left' || direction === 'right') {
+    const length = box.width * reach
+    const thickness = box.height * width
+    return { x: direction === 'left' ? box.x + box.width - length : box.x, y: box.y + (box.height - thickness) / 2, width: length, height: thickness }
+  }
+  const length = box.height * reach
+  const thickness = box.width * width
+  return { x: box.x + (box.width - thickness) / 2, y: direction === 'up' ? box.y + box.height - length : box.y, width: thickness, height: length }
 }
 
 // A caixa do golpe se o Tung batesse para `direction` com a área `area`. O Retrovisor usa a direção contrária à do golpe.
@@ -260,7 +275,8 @@ export function getAttackArc(player) {
   if (elapsed < ARC_FULL_MS) opacity = (elapsed - ARC_START_MS) / (ARC_FULL_MS - ARC_START_MS)
   else if (elapsed > ARC_HOLD_END_MS) opacity = (ARC_END_MS - elapsed) / (ARC_END_MS - ARC_HOLD_END_MS)
 
-  return { ...getAttackBox(player), direction, opacity }
+  // thrust: o golpe é a estocada do Arpão (o desenho mostra um arpão em vez do arco)
+  return { ...getAttackBox(player), direction, opacity, ...(player.attack.thrust ? { thrust: true } : {}) }
 }
 
 // Retrovisor: o arco do golpe para trás (attack.rear, marcado ao começar o golpe), mais fraco que o da frente.

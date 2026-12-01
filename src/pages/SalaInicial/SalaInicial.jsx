@@ -7,6 +7,7 @@ import { getDeathCauseLabel } from '../../utils/health.js'
 import { CONSUMABLE_INFO } from '../../data/economy.js'
 import { CONSUMABLE_SPRITES } from '../../data/itemSprites.js'
 import { buildBossCatalog, buildEnemyCatalog, buildItemCatalog } from '../../utils/itemCatalog.js'
+import { getExtraLives } from '../../utils/itensPacto.js'
 import { findNearbyPedestal, getRoomPedestals } from '../../utils/pedestals.js'
 import { applyEndedRun, ENDED_RUN_STORAGE_KEY, normalizeProgressPayload } from '../../utils/progress.js'
 import { getSleepFade, getSleepText } from '../../utils/roomInteractions.js'
@@ -362,6 +363,8 @@ export default function SalaInicial() {
         items: progress.items,
         floorHealsUsed: progress.floorHealsUsed,
         breadHealFloor: progress.breadHealFloor,
+        catUsed: progress.catUsed,
+        glassBrokenFloor: progress.glassBrokenFloor,
       })
       elapsedMs = progress.elapsedMs
       enterMs = 0 // a sala surge do preto, com a faixa do andar (New game e Continue)
@@ -762,6 +765,7 @@ export default function SalaInicial() {
       drawHud(ctx, hudImages, {
         health: run.health,
         maxHealth: getRunStats(run).maxHealth,
+        extraLives: getExtraLives(run),
         grains: run.grains,
         forks: run.forks,
         left: toScreenX(screen.left + 20),
