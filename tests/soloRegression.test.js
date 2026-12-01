@@ -16,37 +16,39 @@ import { hashSoloScenario, SOLO_CHECKPOINTS, SOLO_SCENARIOS } from './helpers/so
 // deram iguais, ou seja, o código novo não muda o solo; mudou só o sorteio da lista dos itens (run.itemPools), que está no estado.
 // Regravados outra vez em 01/12/2026, quando a Pomba da Paz passou de doveEveryMs 1200 para 1600 (o catálogo faz parte do estado): com
 // 1200 os hashes da linha acima batiam, ou seja, o código novo da pomba e das asas não muda o solo.
+// Regravados mais uma vez em 01/12/2026: o estado da run ganhou o campo effects.breadHealFloor (a cura do Pão Bento vai no save). Com o campo
+// só quando for maior que 0, os hashes de antes batiam nos 14 cenários, ou seja, o jogo solo não mudou, só o estado.
 // Os números são arredondados na 6ª casa. Se só trocar a versão do Node e os hashes mudarem sem nenhuma mudança
 // no código, a conta de ponto flutuante do motor mudou: confira com o git stash antes de regravar.
 const EXPECTED_HASHES = [
   // andar 1, seed 1
-  ['ba69b80657dd5b5c', 'e06e33ceb6bc8dc5', '0bb48e29eedade61', '4030ddfc6e83b580'],
+  ['1365628aea46b111', 'e63c9eb6880f66e9', '780eeec9ce5e0e6c', '96aff519ba973905'],
   // andar 2, seed 7
-  ['d6d02b3d86dd8f3d', '196784ddfdeb6905', 'e61db9f80d06e1b7', '5a4ad11de887acf9'],
+  ['6c6ee5b7c9ca5c8d', 'd1c6853ee0f2ace3', '691f085b26a9145c', 'b94e9d707f8629e7'],
   // andar 3, seed 42, com itens e grãos
-  ['3499960f3a2bc957', '4d39ed8f4be12397', '7b60a6528615eb11', 'ae716d2a5ea66b8b'],
+  ['f3a880d0bb017b63', '0dda2772aeb7e71d', '1e8644ca2e5ca675', 'fa9a17492fce9e9d'],
   // andar 4, seed 99
-  ['e9106ef05a869f7f', '23eeefa7dc73e1fc', '72426859d10791aa', 'aeccb6e46d503e78'],
+  ['43e7293c8ead07db', 'eeb5987ce866afd4', 'ad5f7660146fbc8e', 'cb8015ef7fbcd8aa'],
   // andar 5, seed 1234, sala do chefe final
-  ['df1a95f3fc578257', '8b907a58a63925c3', '98c39d269d334b23', '98c39d269d334b23'],
+  ['4fab17e8e27899ed', '5717808e811648e6', '1b2144744ebdfc8a', '1b2144744ebdfc8a'],
   // andar 1, seed 5, sala do chefe
-  ['70d37f7605863a6f', '7c9cb72f530bff7c', '1281b7495cfa2452', 'ce9210b3ad6fad79'],
+  ['f957c60592a1c33f', '43d384a9b95e32c9', '84ff35a9bc5808fa', 'f593086b26d8b1f4'],
   // andar 2, seed 3, todos os itens
-  ['f8de8507e3a96bfd', '6f7cc600e22cdace', '8484f262e028614a', '4110f7d83f06df9f'],
+  ['6921ff9b90b6704c', 'fa541030878ea0e3', 'd67f595d27590c56', 'd2672e23dd48bcee'],
   // andar 1, seed 11, sem proteção (morre)
-  ['060cbbea40db5685', 'a3d50dea949abdd3', 'a3d50dea949abdd3', 'a3d50dea949abdd3'],
+  ['c7e244528d56f23e', '5ef9b6ad3b4d37d4', '5ef9b6ad3b4d37d4', '5ef9b6ad3b4d37d4'],
   // andar 2, seed 7, começa na sala do tesouro (pega o item)
-  ['6ddf0116e05aa4ea', '11cc0014c29e1fca', '6931ca83b2c5548c', 'bd29455c007ebb35'],
+  ['bfdc4f6b2e7b7b9d', '69463cfd303876db', '5e78ee5c70604a05', '863e69a2c94b6ed0'],
   // andar 3, seed 21, começa na Loja (compra)
-  ['230a7592373dd657', 'e6c75234352f82c2', 'ff38f55628a0d53b', '67981df4a19e33b1'],
+  ['bb8e59bf2f701254', '2d8f584e42a83470', 'aba0ed3c65f28c91', 'd08ffbd7745daea3'],
   // andar 1, seed 2, Cinquecento Turbo
-  ['90cc177a7f5bb2a7', '3d945d3fb5be3ed9', '3af1d99040c4b8e7', 'f419c017ff110d21'],
+  ['18e55d0fa1ad7c96', '01f455cdeaff458a', 'bf7973dead7f2d08', '3482366be9d85071'],
   // andar 4, seed 1, Bombardiro Crocodilo
-  ['26e8ed3a9d30a805', 'cf6f1042697e8563', 'b319ecb4c5f1e191', '41f0d8591845a672'],
+  ['ea731ad4457c5e74', 'eaf98b30de76e0c3', 'a0dd3442364f0399', '1dada0b110ac0ac7'],
   // andar 3, seed 42, Cappuccino Assassino
-  ['547fb65a6d232be3', 'dc8dce81f81f4cfc', '6b4e58a4c80a0779', '77e10b2638e764b3'],
+  ['7de27f4d2b6084ce', 'cb6b088990c866fe', 'fca2ae55f54e373b', '6488a72691a4231d'],
   // andar 2, seed 3, itens das levas A e B
-  ['fa0a618973a80c14', '353c7e338a6040e8', 'c6712eabfe2a1266', 'aefdb22b67e0e08b'],
+  ['45d09079afe85445', '7a87fefa072efb83', '26267e6de8cb07e5', '9ffacde8c169ec36'],
 ]
 
 describe('solo igual antes e depois do co-op', () => {

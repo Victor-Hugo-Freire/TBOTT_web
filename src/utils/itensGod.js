@@ -75,8 +75,8 @@ function findNearestTarget(targets, x, y, range = Infinity) {
 // ---------- Pão Bento e Sino ----------
 
 // Pão Bento: no primeiro quadro dele na Sala do Chefe de cada andar, cura bossRoomHeal (1 coração). Cada jogador tem o seu
-// (a conta fica em effects.breadHealFloor, o número do andar). Com a vida cheia o uso do andar também se gasta.
-// Não vai para o save: continuar a run no meio do andar pode dar a cura de novo.
+// (a conta fica em effects.breadHealFloor, o número do andar em que ela foi usada). Com a vida cheia o uso do andar também se gasta.
+// Vai no save (breadHealFloor, em progress.js): continuar a run no meio do andar não dá a cura de novo.
 export function healInBossRoom(run, room, maxHealth) {
   const bread = getEffect(run, 'pao-bento')
   if (!bread?.bossRoomHeal || room.type !== 'chefe' || run.death || run.health <= 0) return run
@@ -87,12 +87,15 @@ export function healInBossRoom(run, room, maxHealth) {
   return { ...run, health, effects, flashes: [...run.flashes, createFlash('pao-bento', 'cura', run.player.x, run.player.y - 60)] }
 }
 
-// O Tung levou dano (perdeu vida). Sino: a badalada atordoa todos os inimigos da sala por stunMs (o chefe, pelo tempo curto de
-// sempre; o mesmo inimigo só é atordoado de novo depois de restunDelayMs).
+// O Tung levou dano (perdeu vida). Sino: a badalada atordoa SÓ o inimigo mais perto do Tung, por stunMs (o chefe, pelo tempo curto
+// de sempre; o mesmo inimigo só é atordoado de novo depois de restunDelayMs). Sem inimigo vivo na sala, nada acontece.
 export function onGodItemsHurt(run) {
   const bell = getEffect(run, 'sino')
   if (!bell?.stunMs) return run
-  const targets = run.targets.map((target) => stunTarget(target, bell.stunMs, bell.restunDelayMs))
+  const index = findNearestTarget(run.targets, run.player.x, run.player.y)
+  if (index === -1) return run
+  const targets = [...run.targets]
+  targets[index] = stunTarget(targets[index], bell.stunMs, bell.restunDelayMs)
   const flashes = [...run.flashes, createFlash('sino', 'badalada', run.player.x, run.player.y - 40)]
   return { ...run, targets, flashes }
 }

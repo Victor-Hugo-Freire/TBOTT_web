@@ -269,34 +269,33 @@ function drawStar(ctx, shot) {
   ctx.restore()
 }
 
-// Auréola: esferas de luz em órbita em volta dos pés do Tung (orbs = as posições no chão, de effects.haloOrbs): uma sombra no chão
-// e a esfera um pouco acima dela
+// Auréola: uma esfera de luz em órbita em volta dos pés do Tung (orb = a posição dela no chão, de effects.haloOrbs): uma sombra no
+// chão e a esfera um pouco acima dela. Cada esfera é desenhada na ordem dos pés (drawScene.js), pela posição dela no chão: a que
+// está atrás do Tung passa por trás dele, e a da frente passa na frente.
 const HALO_LIFT = 40
 const HALO_DRAW_RADIUS = 14
 
-function drawHalo(ctx, orbs, timeMs) {
+export function drawHaloOrb(ctx, orb, timeMs) {
   ctx.save()
-  for (const orb of orbs) {
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.25)'
-    ctx.beginPath()
-    ctx.ellipse(orb.x, orb.y, 14, 6, 0, 0, Math.PI * 2)
-    ctx.fill()
-    const y = orb.y - HALO_LIFT + 3 * Math.sin(timeMs / 200 + orb.x)
-    const glow = ctx.createRadialGradient(orb.x, y, 0, orb.x, y, HALO_DRAW_RADIUS * 2)
-    glow.addColorStop(0, 'rgba(255, 250, 220, 0.9)')
-    glow.addColorStop(1, 'rgba(255, 214, 102, 0)')
-    ctx.fillStyle = glow
-    ctx.beginPath()
-    ctx.arc(orb.x, y, HALO_DRAW_RADIUS * 2, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.lineWidth = 3
-    ctx.strokeStyle = '#000'
-    ctx.fillStyle = '#fffbe6'
-    ctx.beginPath()
-    ctx.arc(orb.x, y, HALO_DRAW_RADIUS, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.stroke()
-  }
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.25)'
+  ctx.beginPath()
+  ctx.ellipse(orb.x, orb.y, 14, 6, 0, 0, Math.PI * 2)
+  ctx.fill()
+  const y = orb.y - HALO_LIFT + 3 * Math.sin(timeMs / 200 + orb.x)
+  const glow = ctx.createRadialGradient(orb.x, y, 0, orb.x, y, HALO_DRAW_RADIUS * 2)
+  glow.addColorStop(0, 'rgba(255, 250, 220, 0.9)')
+  glow.addColorStop(1, 'rgba(255, 214, 102, 0)')
+  ctx.fillStyle = glow
+  ctx.beginPath()
+  ctx.arc(orb.x, y, HALO_DRAW_RADIUS * 2, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.lineWidth = 3
+  ctx.strokeStyle = '#000'
+  ctx.fillStyle = '#fffbe6'
+  ctx.beginPath()
+  ctx.arc(orb.x, y, HALO_DRAW_RADIUS, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.stroke()
   ctx.restore()
 }
 
@@ -479,8 +478,7 @@ export function drawPlayerAuras(ctx, player, effects, timeMs) {
   if (effects.sugarMs > 0) {
     drawEffectFrame(ctx, 'achocolatado', 'po-de-cacau', getEffectFrame('achocolatado', 'po-de-cacau', timeMs, true), player.x, player.y - 25)
   }
-  // Auréola: já tem a posição no chão (effects.haloOrbs), de cada jogador. A Pomba da Paz sai da ordem dos pés (veja drawDove)
-  if (effects.haloOrbs?.length > 0) drawHalo(ctx, effects.haloOrbs, timeMs)
+  // A Auréola (cada esfera) e a Pomba da Paz saem da ordem dos pés (veja drawHaloOrb e drawDove)
 }
 
 // Escudo do Caldo: uma bolha dourada e meio transparente em volta do Tung, desenhada por código (como o arco

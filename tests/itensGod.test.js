@@ -7,7 +7,8 @@ import { generateFloor } from '../src/utils/floorGenerator.js'
 import { canFly, getEnemyShotSpeed, onGodItemsHurt, updateDove, updateFeathers, updateHalo, updateStars } from '../src/utils/itensGod.js'
 import { createPlayer } from '../src/utils/player.js'
 import { PUDDLE } from '../src/utils/roomInteractions.js'
-import { createRun, getRunStats, updateRun } from '../src/utils/run.js'
+import { normalizeProgressPayload } from '../src/utils/progress.js'
+import { createRun, createRunSnapshot, getRunStats, updateRun } from '../src/utils/run.js'
 import { createTrainingTarget } from '../src/utils/targets.js'
 import { TEST_CATALOG } from './helpers/testCatalog.js'
 
@@ -205,6 +206,20 @@ describe('Pão Bento', () => {
     assert.equal(steps(bossRun([]), 1).health, 2, 'sem o item, não cura')
   })
 
+  test('a cura do chefe vai no save: continuar a run no mesmo andar não cura de novo, e no andar seguinte sim', () => {
+    const boss = generateFloor(1, 1).rooms.find((room) => room.type === 'chefe')
+    const run = steps(runWith(['pao-bento'], { roomId: boss.id, health: 2 }), 1)
+    const saved = createRunSnapshot(run, 0)
+    assert.equal(saved.breadHealFloor, 1)
+    const back = (breadHealFloor) => steps(runWith(['pao-bento'], { roomId: boss.id, health: 2, breadHealFloor }), 1)
+    assert.equal(back(saved.breadHealFloor).health, 2, 'já usou neste andar: não cura de novo')
+    assert.equal(back(0).health, 4, 'sem a marca no save, cura')
+    assert.equal(back(3).health, 4, 'a marca é de outro andar: cura')
+    assert.equal(normalizeProgressPayload({}).breadHealFloor, 0, 'save antigo, sem o campo')
+    assert.equal(normalizeProgressPayload({ breadHealFloor: 'x' }).breadHealFloor, 0)
+    assert.equal(normalizeProgressPayload({ breadHealFloor: 99 }).breadHealFloor, 9, 'o limite do save')
+  })
+
   test('com a vida cheia ele não faz nada (e o uso do andar se gasta)', () => {
     const boss = generateFloor(1, 1).rooms.find((room) => room.type === 'chefe')
     const run = steps(runWith(['pao-bento'], { roomId: boss.id }), 1)
@@ -214,14 +229,20 @@ describe('Pão Bento', () => {
 })
 
 describe('Sino', () => {
-  test('levar dano atordoa os inimigos da sala por stunMs', () => {
+  test('levar dano atordoa só o inimigo mais perto do Tung, por stunMs', () => {
     let run = runWith(['sino'])
-    run.targets = [target('um', 400, 400), target('dois', 1200, 400)]
+    run.targets = [target('longe', 1200, 400), target('perto', 700, 500)]
     run.enemyShots = [seedShot(run.player.x, run.player.y, 0)] // um caroço em cima do Tung
     run = updateRun(run, IDLE, STEP)
     assert.ok(run.health < getRunStats(run).maxHealth, 'o Tung levou dano')
-    assert.equal(run.targets[0].stunMs, 1500)
-    assert.equal(run.targets[1].stunMs, 1500)
+    assert.equal(run.targets[1].stunMs, 1500, 'o mais perto')
+    assert.equal(run.targets[0].stunMs, 0, 'o outro não')
+  })
+
+  test('sem inimigo vivo na sala o sino não faz nada (nem mostra a badalada)', () => {
+    const run = runWith(['sino'])
+    run.targets = [{ ...target('morto', 700, 500), dead: true, health: 0 }]
+    assert.equal(onGodItemsHurt(run), run)
   })
 
   test('sem o item, o dano não atordoa ninguém', () => {

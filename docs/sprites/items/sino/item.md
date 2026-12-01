@@ -5,7 +5,7 @@
 - como se obtém: Aparece num pedestal da Sala do Tung Tung God, ao lado do chefe, quando o chefe é vencido sem perder vida.
 - frase do banner: BADALA E ASSUSTA
 - aparência: Sino dourado de igreja, com argola e badalo.
-- humor/ideia: Sino: o sacristão toca quando alguém se machuca, e o salão inteiro congela.
+- humor/ideia: Sino: o sacristão toca quando alguém se machuca, e quem estava mais perto congela.
 - efeito visual: `badalada` (sprites/badalada_sheet.png)
 - estado da arte: ícone, pedestal (6 quadros), coleta (6 quadros), banner e efeito visual: feitos
 

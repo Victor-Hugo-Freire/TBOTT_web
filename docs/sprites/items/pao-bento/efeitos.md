@@ -8,5 +8,5 @@ Tudo aqui é proposta para o Victor avaliar. Vida, dano, sorte, moeda, lentidão
 - **Duração:** Uma vez ao pegar; a cura do chefe, uma vez por andar.
 - **Efeito visual:** `cura`: cruzes douradas subindo em volta do Tung (5 quadros, 400 ms).
 - **Sinergias:** Marmita e Muçarela: também dão +1 coração; juntos cabem no teto de 5. Caldo da Mamãe: a cura do chefe não gasta a do Caldo. Com a vida cheia ao entrar, o uso do andar se perde.
-- **Riscos de bug ou de desequilíbrio:** A cura do chefe vale só no primeiro quadro na sala: curar antes (vida cheia) não rende. Não vai para o save: continuar a partida no meio do andar pode dar a cura de novo.
+- **Riscos de bug ou de desequilíbrio:** A cura do chefe vale só no primeiro quadro na sala: curar antes (vida cheia) não rende. Fica no save (breadHealFloor): continuar a partida no mesmo andar não repete a cura.
 - **Como testar no jogo:** Entrar na Sala do Chefe com a vida pela metade: ela sobe 1 coração.

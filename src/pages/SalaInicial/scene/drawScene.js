@@ -22,7 +22,7 @@ import { drawCollecting, drawDrops, drawNotice } from './drawDrops.js'
 import { drawEnemy, drawEnemyFloor, drawEnemyShots, drawEnemyShotsFloor } from './drawEnemies.js'
 import { drawDrum, drawDrumDust, drawDrumText } from './drawDrum.js'
 import { drawBreakingObstacles, drawFloorObstacles, drawObstacle } from './drawObstacles.js'
-import { drawDove, drawFlashes, drawFloorFlashes, drawPlayerAuras, drawProjectiles, drawPuddles, drawShards } from './drawItemEffects.js'
+import { drawDove, drawFlashes, drawFloorFlashes, drawHaloOrb, drawPlayerAuras, drawProjectiles, drawPuddles, drawShards } from './drawItemEffects.js'
 import { drawHeldItem, drawPedestal } from './drawPedestals.js'
 import { drawPlayer, getLiftedFeet } from './drawPlayer.js'
 import { drawRoom } from './drawRoom.js'
@@ -227,10 +227,11 @@ function drawRoomScene(ctx, floor, room, obstacles, pedestals, player, showSecre
     const feetY = other.flying ? getFlyingSortY(other.player, obstacles) : other.player.y
     sprites.push({ feetY, draw: () => drawPartner(ctx, other, reduceMotion, timeMs) })
   }
-  // A Pomba da Paz entra na ordem dos pés pela posição dela no chão: quando voa até o inimigo, fica na frente dele
-  if (effects?.dove && player && !player.dead) sprites.push({ feetY: effects.dove.y, draw: () => drawDove(ctx, effects.dove, timeMs) })
+  // A Pomba da Paz e cada esfera da Auréola entram na ordem dos pés pela posição delas no chão: a pomba, quando voa até o inimigo, fica
+  // na frente dele; a esfera que está atrás do Tung passa por trás dele
+  if (player && !player.dead) pushItemFollowers(sprites, effects, ctx, timeMs)
   for (const other of partners) {
-    if (other.effects?.dove && !other.player.dead) sprites.push({ feetY: other.effects.dove.y, draw: () => drawDove(ctx, other.effects.dove, timeMs) })
+    if (!other.player.dead) pushItemFollowers(sprites, other.effects, ctx, timeMs)
   }
   sprites.sort((a, b) => a.feetY - b.feetY).forEach((sprite) => sprite.draw())
   drawEnemyShots(ctx, enemyShots) // o caroço e a pizza voando, na frente de todos
@@ -249,6 +250,12 @@ function drawRoomScene(ctx, floor, room, obstacles, pedestals, player, showSecre
   for (const other of partners) {
     if (other.notice && !other.player.dead) drawNotice(ctx, other.player, other.notice)
   }
+}
+
+// As esferas da Auréola e a Pomba da Paz de um jogador (effects), como sprites da ordem dos pés
+function pushItemFollowers(sprites, effects, ctx, timeMs) {
+  for (const orb of effects?.haloOrbs ?? []) sprites.push({ feetY: orb.y, draw: () => drawHaloOrb(ctx, orb, timeMs) })
+  if (effects?.dove) sprites.push({ feetY: effects.dove.y, draw: () => drawDove(ctx, effects.dove, timeMs) })
 }
 
 // Um jogador que não é o da tela (co-op): o personagem, os efeitos dos itens dele e a seta que o marca

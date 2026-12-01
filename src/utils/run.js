@@ -785,6 +785,7 @@ export function createRun({
   seenItems = [],
   items = [],
   floorHealsUsed = 0,
+  breadHealFloor = 0,
 }) {
   const floor = generateFloor(seed, floorNumber)
   prepareCellarDrops(floor)
@@ -838,7 +839,7 @@ export function createRun({
     seenItems: seen, // os itens que ele já viu: saem das listas e não voltam (vai no save)
     pickup: null, // item pego agora, sobre a cabeça do Tung: { itemId, elapsedMs } (some depois de PICKUP_MS)
     vanishing: [], // itens sumindo da sala de escolha: { roomId, pedestalId, itemId, elapsedMs } (VANISH_MS)
-    effects: createItemEffects(floorHealsUsed), // tempos e contagens dos efeitos dos itens (itemEffects.js)
+    effects: { ...createItemEffects(floorHealsUsed), breadHealFloor }, // tempos e contagens dos efeitos dos itens (itemEffects.js); breadHealFloor: Pão Bento
     itemAudioEvents: [],
     itemAudioEventSequence: 0,
     swing: createSwing(), // o golpe atual (o enterRoom zera de novo a cada sala)
@@ -879,6 +880,7 @@ export function createRunSnapshot(run, elapsedMs) {
     deathCause: run.death?.cause ?? null,
     items: run.items,
     floorHealsUsed: run.effects.floorHealsUsed,
+    breadHealFloor: run.effects.breadHealFloor ?? 0,
     pactRoomType: getSavedPactRoomType(run.floor),
     seenItems: run.seenItems,
   })
