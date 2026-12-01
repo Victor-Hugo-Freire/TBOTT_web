@@ -239,7 +239,145 @@ export function drawProjectiles(ctx, projectiles) {
     if (shot.kind === 'pedra') drawStone(ctx, shot)
     else if (shot.kind === 'banana') drawBanana(ctx, shot)
     else if (shot.kind === 'coco') drawCoconut(ctx, shot)
+    else if (shot.kind === 'pena') drawFeather(ctx, shot)
+    else if (shot.kind === 'estrela') drawStar(ctx, shot)
   }
+}
+
+// Estrela-Guia: uma estrela dourada de cinco pontas girando, com brilho e contorno preto (desenhada por código)
+const STAR_DRAW_RADIUS = 17
+
+function drawStar(ctx, shot) {
+  ctx.save()
+  ctx.translate(shot.x, shot.y)
+  ctx.rotate(shot.ageMs / 120)
+  ctx.shadowColor = 'rgba(255, 224, 120, 0.95)'
+  ctx.shadowBlur = 16
+  ctx.lineWidth = 3
+  ctx.lineJoin = 'round'
+  ctx.strokeStyle = '#000'
+  ctx.fillStyle = '#ffd84a'
+  ctx.beginPath()
+  for (let i = 0; i < 10; i++) {
+    const radius = i % 2 === 0 ? STAR_DRAW_RADIUS : STAR_DRAW_RADIUS * 0.45
+    const angle = (i * Math.PI) / 5 - Math.PI / 2
+    ctx.lineTo(Math.cos(angle) * radius, Math.sin(angle) * radius)
+  }
+  ctx.closePath()
+  ctx.fill()
+  ctx.stroke()
+  ctx.restore()
+}
+
+// Auréola: esferas de luz em órbita em volta dos pés do Tung (orbs = as posições no chão, de effects.haloOrbs): uma sombra no chão
+// e a esfera um pouco acima dela
+const HALO_LIFT = 40
+const HALO_DRAW_RADIUS = 14
+
+function drawHalo(ctx, orbs, timeMs) {
+  ctx.save()
+  for (const orb of orbs) {
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.25)'
+    ctx.beginPath()
+    ctx.ellipse(orb.x, orb.y, 14, 6, 0, 0, Math.PI * 2)
+    ctx.fill()
+    const y = orb.y - HALO_LIFT + 3 * Math.sin(timeMs / 200 + orb.x)
+    const glow = ctx.createRadialGradient(orb.x, y, 0, orb.x, y, HALO_DRAW_RADIUS * 2)
+    glow.addColorStop(0, 'rgba(255, 250, 220, 0.9)')
+    glow.addColorStop(1, 'rgba(255, 214, 102, 0)')
+    ctx.fillStyle = glow
+    ctx.beginPath()
+    ctx.arc(orb.x, y, HALO_DRAW_RADIUS * 2, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.lineWidth = 3
+    ctx.strokeStyle = '#000'
+    ctx.fillStyle = '#fffbe6'
+    ctx.beginPath()
+    ctx.arc(orb.x, y, HALO_DRAW_RADIUS, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.stroke()
+  }
+  ctx.restore()
+}
+
+// Pomba da Paz: uma pombinha branca batendo as asas (dove = { x, y no chão, lift = a altura do corpo, facing = 1 olhando para a
+// direita ou -1 para a esquerda, peckAgeMs = ms desde a última bicada }). Na bicada ela mergulha de bico no inimigo.
+// É desenhada na ordem dos pés (drawScene.js), pela posição dela no chão: assim fica na frente do inimigo que bica.
+const DOVE_PECK_DIVE_MS = 260
+
+export function drawDove(ctx, dove, timeMs) {
+  const bob = 4 * Math.sin(timeMs / 260)
+  const flap = Math.sin(timeMs / 70) * 0.7
+  const dive = dove.peckAgeMs < DOVE_PECK_DIVE_MS ? Math.sin((Math.PI * dove.peckAgeMs) / DOVE_PECK_DIVE_MS) : 0
+  ctx.save()
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.2)' // a sombra no chão
+  ctx.beginPath()
+  ctx.ellipse(dove.x, dove.y, 14, 5, 0, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.translate(dove.x, dove.y - dove.lift + bob)
+  ctx.scale(dove.facing, 1)
+  ctx.translate(8 * dive, 6 * dive)
+  ctx.rotate(0.7 * dive)
+  ctx.lineWidth = 3
+  ctx.strokeStyle = '#000'
+  ctx.fillStyle = '#ffffff'
+  ctx.beginPath() // a asa de trás
+  ctx.ellipse(-4, -6, 8, 15, -0.5 - flap, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.stroke()
+  ctx.beginPath() // o corpo
+  ctx.ellipse(0, 0, 17, 11, 0, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.stroke()
+  ctx.beginPath() // a cabeça
+  ctx.arc(14, -8, 8, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.stroke()
+  ctx.fillStyle = '#f2a33a' // o bico
+  ctx.beginPath()
+  ctx.moveTo(20, -9)
+  ctx.lineTo(28, -6)
+  ctx.lineTo(20, -5)
+  ctx.closePath()
+  ctx.fill()
+  ctx.fillStyle = '#000' // o olho
+  ctx.beginPath()
+  ctx.arc(16, -10, 1.8, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.fillStyle = '#ffffff'
+  ctx.lineWidth = 3
+  ctx.beginPath() // a asa da frente
+  ctx.ellipse(-2, -3, 8, 15, 0.5 + flap, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.stroke()
+  ctx.restore()
+}
+
+// Pena de luz das Asas de Querubim: uma pena branca com brilho dourado, apontando para onde voa (desenhada por código)
+const FEATHER_LENGTH = 34
+const FEATHER_WIDTH = 11
+
+function drawFeather(ctx, shot) {
+  ctx.save()
+  ctx.translate(shot.x, shot.y)
+  ctx.rotate(Math.atan2(shot.vy, shot.vx))
+  ctx.shadowColor = 'rgba(255, 214, 102, 0.9)'
+  ctx.shadowBlur = 14
+  ctx.lineWidth = 3
+  ctx.strokeStyle = '#000'
+  ctx.fillStyle = '#fffaf0'
+  ctx.beginPath()
+  ctx.ellipse(0, 0, FEATHER_LENGTH / 2, FEATHER_WIDTH / 2, 0, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.stroke()
+  ctx.shadowBlur = 0
+  ctx.lineWidth = 2
+  ctx.strokeStyle = '#e0b84a' // a haste da pena
+  ctx.beginPath()
+  ctx.moveTo(-FEATHER_LENGTH / 2 - 4, 0)
+  ctx.lineTo(FEATHER_LENGTH / 2 - 4, 0)
+  ctx.stroke()
+  ctx.restore()
 }
 
 function drawStone(ctx, shot) {
@@ -341,6 +479,8 @@ export function drawPlayerAuras(ctx, player, effects, timeMs) {
   if (effects.sugarMs > 0) {
     drawEffectFrame(ctx, 'achocolatado', 'po-de-cacau', getEffectFrame('achocolatado', 'po-de-cacau', timeMs, true), player.x, player.y - 25)
   }
+  // Auréola: já tem a posição no chão (effects.haloOrbs), de cada jogador. A Pomba da Paz sai da ordem dos pés (veja drawDove)
+  if (effects.haloOrbs?.length > 0) drawHalo(ctx, effects.haloOrbs, timeMs)
 }
 
 // Escudo do Caldo: uma bolha dourada e meio transparente em volta do Tung, desenhada por código (como o arco

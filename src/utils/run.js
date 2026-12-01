@@ -44,6 +44,18 @@ import { updateEnemyShots } from './enemyShots.js'
 import { generateFloor, getPactRoomType, LAST_FLOOR, setPactRoomType } from './floorGenerator.js'
 import { applyDamage, DAMAGE_LIGHT, normalizeHealth } from './health.js'
 import {
+  canFly,
+  fireGodShots,
+  getEnemyShotSpeed,
+  getGodItemBonuses,
+  healInBossRoom,
+  onGodItemsHurt,
+  startGodSwing,
+  updateDove,
+  updateGodShots,
+  updateHalo,
+} from './itensGod.js'
+import {
   buildItemPools,
   CHOICE_ROOM_TYPES,
   findTouchedPedestal,
@@ -177,9 +189,11 @@ export function getCurrentRoom(run) {
 }
 
 // Atributos do jogador agora (dano, velocidades, vida máxima e invencibilidade): a ficha do personagem com os
-// bônus dos itens (getItemBonuses, em itemEffects.js; os limites ficam em stats.js)
+// bônus dos itens (getItemBonuses, em itemEffects.js; os limites ficam em stats.js).
+// O voo vem da ficha (God) ou de um item de voo (canFly, em itensGod.js): quem pega as Asas passa a sobrevoar na hora.
 export function getRunStats(run) {
-  return getPlayerStats(getBaseStats(run.characterId), getItemBonuses(run))
+  const base = { ...getBaseStats(run.characterId), flying: canFly(run.characterId, run.items, run.catalog) }
+  return getPlayerStats(base, [...getItemBonuses(run), ...getGodItemBonuses(run)])
 }
 
 // Dano no jogador (a chapa quente, os cacos, os inimigos e os chefes). Devolve { player, health, death, effects, lostHealth }.
@@ -941,6 +955,7 @@ function updateRoom(run, input, deltaSeconds, pass = null) {
   // dele (catálogo), e a causa da morte é o id dele. Tudo passa por damagePlayer; enquanto ele está invencível,
   // nada tira vida. Sem vida, ele morre (e a animação de dano nem toca).
   let { health, death, effects, hurtInRoom } = run
+  let hurtNow = false // ele perdeu vida neste quadro (o Sino toca)
   let itemAudioCues = []
   let hazard = null
   let hazardDamage = DAMAGE_LIGHT
@@ -960,7 +975,10 @@ function updateRoom(run, input, deltaSeconds, pass = null) {
     effects = hit.effects
     itemAudioCues.push(...hit.itemAudioCues)
     if (hit.death) death = hit.death
-    if (hit.lostHealth) hurtInRoom = true
+    if (hit.lostHealth) {
+      hurtInRoom = true
+      hurtNow = true
+    }
   }
 
   // Poça do Tralalero (Sala do Pacto): a barbatana dá voltas na poça. Ele morre na hora, com qualquer vida:
@@ -1054,7 +1072,9 @@ function updateRoom(run, input, deltaSeconds, pass = null) {
     const rolled = rollIntoTargets(obstacles, updateEnemies(updateTargets(run.targets, deltaSeconds, targetSolids), world))
     obstacles = rolled.obstacles
     targets = rolled.targets
-    enemyShots = [...updateEnemyShots(run.enemyShots, world), ...world.shots]
+    // Vitral: os tiros dos inimigos andam mais devagar (o tempo deles passa mais curto); o resto do mundo não muda
+    const shotsWorld = { ...world, deltaSeconds: world.deltaSeconds * getEnemyShotSpeed(run) }
+    enemyShots = [...updateEnemyShots(run.enemyShots, shotsWorld), ...world.shots]
   }
   // Golpes do mundo: no solo e em quem lidera o quadro, os do jogador da visão; os dos outros jogadores esperam a vez
   // deles (pendingHits, veja coopRun.js)
@@ -1071,7 +1091,10 @@ function updateRoom(run, input, deltaSeconds, pass = null) {
     effects = result.effects
     itemAudioCues.push(...result.itemAudioCues)
     if (result.death) death = result.death
-    if (result.lostHealth) hurtInRoom = true
+    if (result.lostHealth) {
+      hurtInRoom = true
+      hurtNow = true
+    }
   }
   const previousMobEventSequence = run.mobEventSequence ?? 0
   const mobEvents = partner ? run.mobEvents : world.mobEvents.map((event, index) => ({
@@ -1115,17 +1138,28 @@ function updateRoom(run, input, deltaSeconds, pass = null) {
   for (const { itemId, cue } of itemAudioCues) next = appendItemAudioEvent(next, itemId, cue)
   next = addBumpFlashes(next)
   if (swingEnded) next = endSwing(next)
-  if (newSwing) next = startSwing(next, !run.attackHeld, stats)
+  if (newSwing) {
+    next = startSwing(next, !run.attackHeld, stats)
+    next = startGodSwing(next) // Asas de Querubim: este é o golpe da pena? (depois de startSwing, que conta o golpe)
+  }
   // Retrovisor: o golpe que bate para trás mostra também o arco de trás (veja getRearAttackArc)
   if (newSwing && next.swing.rear && next.player.attack) next.player = { ...next.player, attack: { ...next.player.attack, rear: true } }
   // O golpe não acerta quem está atrás de obstáculo (cada obstáculo conta com o tamanho da casa, veja getSwingBlockers)
-  if (hitbox) next = hitWithSwing(next, hitbox, swingDirection, stats, getSwingBlockers(run.obstacles, pedestalBoxes))
+  if (hitbox) {
+    next = hitWithSwing(next, hitbox, swingDirection, stats, getSwingBlockers(run.obstacles, pedestalBoxes))
+    next = fireGodShots(next, hitbox, swingDirection) // Asas de Querubim e Estrela-Guia: saem no primeiro quadro de acerto do golpe
+  }
   if (!partner) {
     next = updateShards(next, deltaSeconds, solids)
     next = updatePuddles(next, stepMs)
   }
   // Pedras, bananas e cocos têm dono (shot.slot): cada passada anda só com os do jogador da visão (no solo, slot é undefined)
   next = updateProjectiles(next, deltaSeconds, solids, stats)
+  next = updateGodShots(next, deltaSeconds) // a pena das Asas de Querubim e a Estrela-Guia (também têm dono)
+  next = updateHalo(next, stepMs) // Auréola: as esferas giram em volta do Tung, queimam e bloqueiam tiros
+  next = updateDove(next, stepMs) // Pomba da Paz: segue o Tung e bica o inimigo mais perto
+  if (hurtNow) next = onGodItemsHurt(next) // Sino: levar dano atordoa os inimigos da sala
+  next = healInBossRoom(next, room, stats.maxHealth) // Pão Bento: entrar na Sala do Chefe cura 1 coração (1 vez por andar)
   // Tênis de Mola: pisou num piso que o afetaria? Mostra o "boing" nos pés (cada jogador, nos pés dele)
   if (hasFloorImmunity(run) && !stats.flying) next = showSpringBoing(next, getFloorEffect(floorObstacles, run.player), player.x, player.y)
   const killed = findNewKills(run.targets, next.targets)

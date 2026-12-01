@@ -38,7 +38,7 @@ const BANANA_CATCH_DISTANCE = 40 // Bumerangue: o Tung pega a banana de volta qu
 const BANANA_CATCH_LIFT = 40 // Bumerangue: a banana volta para o meio do corpo do Tung, e não para os pés
 const BANANA_SPIN = 18 // Bumerangue: giros da banana, em radianos por segundo (só desenho)
 
-const DIRECTION_VECTORS = { up: { x: 0, y: -1 }, down: { x: 0, y: 1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } }
+export const DIRECTION_VECTORS = { up: { x: 0, y: -1 }, down: { x: 0, y: 1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } }
 
 // Estado dos efeitos que dura a run (não vai para o save, menos os usos por andar do Caldo)
 export function createItemEffects(floorHealsUsed = 0) {

@@ -1,10 +1,10 @@
 import { getVisibleItems } from '../../../utils/appearance.js'
 import { applyUnlocking, getRoomDoors, SIDE_VECTORS } from '../../../utils/doors.js'
+import { canFly } from '../../../utils/itensGod.js'
 import { getRoomPedestals } from '../../../utils/pedestals.js'
 import { PUDDLE_FALL_CAUSE, TRALALERO_CAUSE } from '../../../utils/roomInteractions.js'
 import { ROOM_SIZE } from '../../../utils/roomMovement.js'
 import { getFlyingSortY } from '../../../utils/roomObstacles.js'
-import { getBaseStats } from '../../../utils/stats.js'
 import {
   applyStageDoor,
   FLOOR_TRANSITION_MS,
@@ -22,7 +22,7 @@ import { drawCollecting, drawDrops, drawNotice } from './drawDrops.js'
 import { drawEnemy, drawEnemyFloor, drawEnemyShots, drawEnemyShotsFloor } from './drawEnemies.js'
 import { drawDrum, drawDrumDust, drawDrumText } from './drawDrum.js'
 import { drawBreakingObstacles, drawFloorObstacles, drawObstacle } from './drawObstacles.js'
-import { drawFlashes, drawFloorFlashes, drawPlayerAuras, drawProjectiles, drawPuddles, drawShards } from './drawItemEffects.js'
+import { drawDove, drawFlashes, drawFloorFlashes, drawPlayerAuras, drawProjectiles, drawPuddles, drawShards } from './drawItemEffects.js'
 import { drawHeldItem, drawPedestal } from './drawPedestals.js'
 import { drawPlayer, getLiftedFeet } from './drawPlayer.js'
 import { drawRoom } from './drawRoom.js'
@@ -64,14 +64,16 @@ export function drawRunScene(ctx, run, sheets, reduceMotion, screen, partnerShee
     enemyShots: run.enemyShots, // caroços, pizzas e anéis de vapor
     stage: run.stage, // a luta das ondas do Palco (a cortina nas portas)
     fullHealth: run.health >= getRunStats(run).maxHealth, // sem a vida cheia, a porta do Palco aparece fechada
-    visibleItems: getVisibleItems(run.items, run.catalog), // itens que aparecem no Tung (1 por slot)
+    visibleItems: getVisibleItems(run.items, run.catalog, run.characterId), // itens que aparecem no Tung (1 por slot)
     characterId: run.characterId, // as asas do God e o chifre de cada personagem
+    flying: canFly(run.characterId, run.items, run.catalog), // voa pela ficha (God) ou por item (Asas)
     // Co-op: os outros jogadores da run (no solo, run.partners não existe e nada muda)
     partners: (run.partners ?? []).map((other) => ({
       slot: other.slot,
       player: other.player,
       characterId: other.characterId,
-      visibleItems: getVisibleItems(other.items, run.catalog),
+      flying: canFly(other.characterId, other.items, run.catalog),
+      visibleItems: getVisibleItems(other.items, run.catalog, other.characterId),
       effects: other.effects,
       pickup: other.pickup,
       notice: other.notice,
@@ -156,7 +158,7 @@ export function getFloorFade(run) {
 // pedestals = getRoomPedestals da sala; player = null desenha a sala sem o jogador.
 function drawRoomScene(ctx, floor, room, obstacles, pedestals, player, showSecretMark, options) {
   const { sheets, reduceMotion, extraX, timeMs, unlocking, death, finMs, drumDrop, pickup, vanishing } = options
-  const { puddles, shards, projectiles, flashes, effects, visibleItems, characterId } = options // efeitos e aparência dos itens
+  const { puddles, shards, projectiles, flashes, effects, visibleItems, characterId, flying } = options // efeitos e aparência dos itens
   const { collecting, notice, arcadeSpin } = options // grãos, garfos e corações; aviso; tambor do Fliperama
   const { targets, enemyFloor, enemyShots, stage, fullHealth } = options // os inimigos, os rastros deles no chão, os projéteis e o Palco
   const partners = options.partners ?? [] // co-op: os outros jogadores
@@ -210,20 +212,25 @@ function drawRoomScene(ctx, floor, room, obstacles, pedestals, player, showSecre
       else if (fellInPuddle) drawPuddleFall(ctx, sheets, player, death.fin, reduceMotion)
       else {
         // Efeitos dos itens que acompanham o Tung, na frente dele: a bolha do escudo, o vapor e o cacau
-        drawPlayer(ctx, sheets, player, reduceMotion, visibleItems, characterId, timeMs)
-        // Quem voa (o God) está acima do chão: a bolha e o vapor acompanham o corpo
-        if (effects && !player.dead) drawPlayerAuras(ctx, getLiftedFeet(player, characterId, reduceMotion, timeMs), effects, timeMs)
+        drawPlayer(ctx, sheets, player, reduceMotion, visibleItems, characterId, timeMs, flying)
+        // Quem voa (o God, ou quem tem as Asas) está acima do chão: a bolha e o vapor acompanham o corpo
+        if (effects && !player.dead) drawPlayerAuras(ctx, getLiftedFeet(player, characterId, reduceMotion, timeMs, flying), effects, timeMs)
       }
       // Item que ele acabou de pegar, sobre a cabeça (não aparece na morte)
-      if (pickup && !player.dead) drawHeldItem(ctx, getLiftedFeet(player, characterId, reduceMotion, timeMs), pickup)
+      if (pickup && !player.dead) drawHeldItem(ctx, getLiftedFeet(player, characterId, reduceMotion, timeMs, flying), pickup)
     }
-    // Quem voa (o God) fica por cima do obstáculo que está sobrevoando
-    const feetY = getBaseStats(characterId).flying ? getFlyingSortY(player, obstacles) : player.y
+    // Quem voa fica por cima do obstáculo que está sobrevoando
+    const feetY = flying ? getFlyingSortY(player, obstacles) : player.y
     sprites.push({ feetY, draw: drawTung })
   }
   for (const other of partners) {
-    const feetY = getBaseStats(other.characterId).flying ? getFlyingSortY(other.player, obstacles) : other.player.y
+    const feetY = other.flying ? getFlyingSortY(other.player, obstacles) : other.player.y
     sprites.push({ feetY, draw: () => drawPartner(ctx, other, reduceMotion, timeMs) })
+  }
+  // A Pomba da Paz entra na ordem dos pés pela posição dela no chão: quando voa até o inimigo, fica na frente dele
+  if (effects?.dove && player && !player.dead) sprites.push({ feetY: effects.dove.y, draw: () => drawDove(ctx, effects.dove, timeMs) })
+  for (const other of partners) {
+    if (other.effects?.dove && !other.player.dead) sprites.push({ feetY: other.effects.dove.y, draw: () => drawDove(ctx, other.effects.dove, timeMs) })
   }
   sprites.sort((a, b) => a.feetY - b.feetY).forEach((sprite) => sprite.draw())
   drawEnemyShots(ctx, enemyShots) // o caroço e a pizza voando, na frente de todos
@@ -246,10 +253,10 @@ function drawRoomScene(ctx, floor, room, obstacles, pedestals, player, showSecre
 
 // Um jogador que não é o da tela (co-op): o personagem, os efeitos dos itens dele e a seta que o marca
 function drawPartner(ctx, other, reduceMotion, timeMs) {
-  const { player, characterId, visibleItems, effects, pickup, sheets } = other
-  drawPlayer(ctx, sheets, player, reduceMotion, visibleItems, characterId, timeMs)
+  const { player, characterId, flying, visibleItems, effects, pickup, sheets } = other
+  drawPlayer(ctx, sheets, player, reduceMotion, visibleItems, characterId, timeMs, flying)
   if (player.dead) return
-  const feet = getLiftedFeet(player, characterId, reduceMotion, timeMs)
+  const feet = getLiftedFeet(player, characterId, reduceMotion, timeMs, flying)
   if (effects) drawPlayerAuras(ctx, feet, effects, timeMs)
   if (pickup) drawHeldItem(ctx, feet, pickup)
   drawPartnerMarker(ctx, feet, reduceMotion ? 0 : Math.sin(timeMs / 260) * 4)
