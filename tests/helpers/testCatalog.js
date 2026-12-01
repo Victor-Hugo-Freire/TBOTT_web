@@ -12,11 +12,32 @@ const ITEMS = [
     effect: { trigger: 'golpe-acerta', attackSpeedBonus: 0.25, moveSpeedMultiplier: 1.2, bonusDurationMs: 2000 },
   },
   {
+    id: 'agulha-e-linha',
+    name: 'Agulha e Linha',
+    rarity: 'especial',
+    roomTypes: ['pacto'],
+    effect: { trigger: 'abate', damageBonus: 0.5, killsPerHeal: 6, healAmount: 1, maxHealthCost: 2 },
+  },
+  {
+    id: 'arpao',
+    name: 'Arpão',
+    rarity: 'especial',
+    roomTypes: ['pacto'],
+    effect: { trigger: 'golpe', thrustReach: 2.2, thrustWidth: 0.5, damageBonus: 0.5, maxHealthCost: 2 },
+  },
+  {
     id: 'asas-de-querubim',
     name: 'Asas de Querubim',
     rarity: 'especial',
     roomTypes: ['god'],
     effect: { trigger: 'golpe', flying: true, everySwings: 4, featherDamage: 3 },
+  },
+  {
+    id: 'asas-do-bombardiro',
+    name: 'Asas do Bombardiro',
+    rarity: 'especial',
+    roomTypes: ['pacto'],
+    effect: { trigger: 'entrar-em-sala', flying: true, speedMultiplier: 1.1, bombCount: 3, bombDamage: 4, bombRange: 70, maxHealthCost: 2 },
   },
   {
     id: 'aureola',
@@ -31,6 +52,13 @@ const ITEMS = [
     rarity: 'incomum',
     roomTypes: ['tesouro'],
     effect: { trigger: 'golpe', spinRange: 110, spinDamageMultiplier: 0.7, attackSpeedBonus: -0.15 },
+  },
+  {
+    id: 'bastao-cravado',
+    name: 'Bastão Cravado',
+    rarity: 'especial',
+    roomTypes: ['pacto'],
+    effect: { trigger: 'passivo', damageBonus: 2, maxHealthCost: 2 },
   },
   {
     id: 'batuta-do-maestro',
@@ -88,6 +116,13 @@ const ITEMS = [
     rarity: 'comum',
     roomTypes: ['tesouro'],
     effect: { trigger: 'golpe-acerta', puddleDurationMs: 2000, enemySpeedMultiplier: 0.5, attackAreaMultiplier: 1.3 },
+  },
+  {
+    id: 'coroa-de-espinhos',
+    name: 'Coroa de Espinhos',
+    rarity: 'especial',
+    roomTypes: ['pacto'],
+    effect: { trigger: 'levar-dano', spikes: 8, spikeDamage: 3, maxHealthCost: 2 },
   },
   {
     id: 'dente-de-tubarao',
@@ -148,6 +183,13 @@ const ITEMS = [
     effect: { trigger: 'terceiro-golpe', everySwings: 3, starDamage: 2.5 },
   },
   {
+    id: 'gato-preto',
+    name: 'Gato Preto',
+    rarity: 'especial',
+    roomTypes: ['pacto'],
+    effect: { trigger: 'morrer', reviveHealth: 2, maxHealthCost: 2 },
+  },
+  {
     id: 'lupa',
     name: 'Lupa',
     rarity: 'comum',
@@ -169,11 +211,25 @@ const ITEMS = [
     effect: { trigger: 'pegar', maxHealthBonus: 2, healFull: true },
   },
   {
+    id: 'meia-fedida',
+    name: 'Meia Fedida',
+    rarity: 'especial',
+    roomTypes: ['pacto'],
+    effect: { trigger: 'passivo', stinkRange: 100, stinkDamage: 1, stinkTickMs: 750, maxHealthCost: 2 },
+  },
+  {
     id: 'mucarela',
     name: 'Muçarela',
     rarity: 'incomum',
     roomTypes: ['tesouro'],
     effect: { trigger: 'golpe-acerta', stunDurationMs: 800, restunDelayMs: 2000, maxHealthBonus: 2 },
+  },
+  {
+    id: 'olho-do-tralalero',
+    name: 'Olho do Tralalero',
+    rarity: 'especial',
+    roomTypes: ['pacto'],
+    effect: { trigger: 'passivo', damagePerEmptyHeart: 1, maxEmptyHeartDamage: 3, maxHealthCost: 2 },
   },
   {
     id: 'pao-bento',
@@ -225,11 +281,25 @@ const ITEMS = [
     effect: { trigger: 'levar-dano', stunMs: 1500, restunDelayMs: 3000 },
   },
   {
+    id: 'taco-de-vidro',
+    name: 'Taco de Vidro',
+    rarity: 'especial',
+    roomTypes: ['pacto'],
+    effect: { trigger: 'levar-dano', damageMultiplier: 2, maxHealthCost: 2 },
+  },
+  {
     id: 'tenis-de-mola',
     name: 'Tênis de Mola',
     rarity: 'comum',
     roomTypes: ['tesouro'],
     effect: { trigger: 'passivo', speedMultiplier: 1.2, ignoresFloor: true },
+  },
+  {
+    id: 'vela-preta',
+    name: 'Vela Preta',
+    rarity: 'especial',
+    roomTypes: ['pacto'],
+    effect: { trigger: 'abate', blastDamage: 3, blastRange: 90, maxHealthCost: 2 },
   },
   {
     id: 'vitral',

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 import { FORK_UNLOCK_MS, getEntryPosition, getRoomDoors, OPPOSITE_SIDE, SIDE_VECTORS } from '../src/utils/doors.js'
 import { generateFloor, LAST_FLOOR } from '../src/utils/floorGenerator.js'
-import { DAMAGE_LIGHT } from '../src/utils/health.js'
+import { DAMAGE_LIGHT, getDeathCauseLabel } from '../src/utils/health.js'
 import { createPlayer, DEATH_DURATION_MS, getAttackHitbox, killPlayer } from '../src/utils/player.js'
 import { normalizeProgressPayload } from '../src/utils/progress.js'
 import { FIN_LAP_MS, getHammockBox, PUDDLE, SHARK_DEATH_MS, SLEEP_MS } from '../src/utils/roomInteractions.js'
@@ -257,6 +257,8 @@ describe('createRun', () => {
       items: [],
       floorHealsUsed: 0,
       breadHealFloor: 0,
+      catUsed: 0,
+      glassBrokenFloor: 0,
       pactRoomType: null,
       seenItems: [],
     })
@@ -1481,7 +1483,8 @@ describe('pedestais: coleta, banner e custo do Pacto', () => {
 
   test('Sala do Pacto: o Dente custa 1 coração de vida máxima, e a vida acima do novo máximo cai junto', () => {
     let run = walkIntoPedestal(runInRoom(2, 'pacto'))
-    assert.deepEqual(run.items, ['dente-de-tubarao'])
+    assert.equal(run.items.length, 1) // a sala sorteia o item entre os da lista do Pacto
+    assert.ok(TEST_CATALOG[run.items[0]].roomTypes.includes('pacto'), run.items[0])
     assert.equal(getRunStats(run).maxHealth, MAX_HEALTH - 2)
     assert.equal(run.health, MAX_HEALTH - 2)
     // com a vida baixa, ela não muda
@@ -1517,11 +1520,17 @@ describe('pedestais: coleta, banner e custo do Pacto', () => {
     assert.equal(getRunStats(run).maxHealth, MAX_HEALTH - 4, 'pagou os dois custos')
   })
 
-  test('Sala do Pacto: não deixa pegar se a vida máxima ficar menor que 1 coração', () => {
-    const tooExpensive = { ...TEST_CATALOG, 'dente-de-tubarao': { ...TEST_CATALOG['dente-de-tubarao'], effect: { maxHealthCost: 6 } } }
+  test('Sala do Pacto: sem vida máxima para pagar, o Tung pega o item e morre ao pegar', () => {
+    // todos os itens do Pacto custam 6 (3 corações): com a vida máxima de 3 corações, não sobra vida para pagar
+    const tooExpensive = { ...TEST_CATALOG }
+    for (const id of Object.keys(TEST_CATALOG)) {
+      if (TEST_CATALOG[id].roomTypes.includes('pacto')) tooExpensive[id] = { ...TEST_CATALOG[id], effect: { maxHealthCost: 6 } }
+    }
     const run = walkIntoPedestal(runInRoom(2, 'pacto', { catalog: tooExpensive }))
-    assert.deepEqual(run.items, [])
-    assert.equal(getRoomPedestals(run, getCurrentRoom(run))[0].itemId, 'dente-de-tubarao')
+    assert.equal(run.items.length, 1, 'pegou o item')
+    assert.equal(run.health, 0)
+    assert.equal(run.death.cause, 'custo-do-pacto')
+    assert.equal(getDeathCauseLabel(run.death.cause), 'o custo do Pacto')
   })
 
   test('a vida máxima menor continua depois de salvar e continuar', () => {

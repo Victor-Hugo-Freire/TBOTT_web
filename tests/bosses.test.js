@@ -508,12 +508,15 @@ describe('itens da sala do Pacto/God (só o tipo final, uma sala só da run)', (
   // A sala do God tem 2 pedestais (2 casas 't' no layout) e sorteia os 2 da lista dos itens do God
   const GOD_IDS = Object.keys(TEST_CATALOG).filter((id) => TEST_CATALOG[id].roomTypes.includes('god'))
   const isGodPair = (ids) => ids.length === 2 && ids[0] !== ids[1] && ids.every((id) => GOD_IDS.includes(id))
+  // A sala do Pacto sorteia os itens dela entre os da lista do Pacto (11 depois da leva D)
+  const PACT_IDS = Object.keys(TEST_CATALOG).filter((id) => TEST_CATALOG[id].roomTypes.includes('pacto'))
+  const isPactItems = (ids) => ids.length >= 1 && new Set(ids).size === ids.length && ids.every((id) => PACT_IDS.includes(id))
 
   test('vencendo sem perder vida a sala é a do God e mostra 2 itens do God; perdendo vida, a do Pacto e o do Pacto', () => {
     const won = killBoss(bossRun(SEED, 2))
     assert.ok(isGodPair(itemsOf(won)), itemsOf(won).join(', '))
     const hurt = killBoss(touchBoss(bossRun(SEED, 2)))
-    assert.deepEqual(itemsOf(hurt), ['dente-de-tubarao'])
+    assert.ok(isPactItems(itemsOf(hurt)), itemsOf(hurt).join(', '))
   })
 
   test('sempre do tipo final, nas duas trocas possíveis (geração do God virando Pacto e a do Pacto virando God)', () => {
@@ -522,7 +525,7 @@ describe('itens da sala do Pacto/God (só o tipo final, uma sala só da run)', (
       const won = killBoss(bossRun(seed, 2))
       assert.ok(isGodPair(itemsOf(won)), `gerada ${generated}, vencida sem dano`)
       const pact = killBoss(touchBoss(bossRun(seed, 2)))
-      assert.deepEqual(itemsOf(pact), ['dente-de-tubarao'], `gerada ${generated}, com dano`)
+      assert.ok(isPactItems(itemsOf(pact)), `gerada ${generated}, com dano`)
     }
   })
 
@@ -566,12 +569,12 @@ describe('itens da sala do Pacto/God (só o tipo final, uma sala só da run)', (
     assert.equal(getPactRoomType(god.floor), 'god')
     assert.deepEqual(itemsOf(god), [], 'todos os itens do God já foram oferecidos')
     const pact = killBoss(touchBoss(boss()))
-    assert.deepEqual(itemsOf(pact), ['dente-de-tubarao'], 'o do Pacto ainda não foi oferecido')
+    assert.ok(isPactItems(itemsOf(pact)), 'os do Pacto ainda não foram oferecidos')
   })
 
-  test('o Dente oferecido num andar não volta no seguinte, e o item do Pacto pego fecha o God', () => {
+  test('os itens do Pacto já oferecidos não voltam no seguinte, e o item do Pacto pego fecha o God', () => {
     const floor3Seed = findSeed(3, (room) => room.type === 'pacto')
-    const run = killBoss(bossRun(floor3Seed, 3, { items: ['dente-de-tubarao'], seenItems: ['dente-de-tubarao'] }))
+    const run = killBoss(bossRun(floor3Seed, 3, { items: ['dente-de-tubarao'], seenItems: PACT_IDS }))
     assert.equal(getPactRoomType(run.floor), 'pacto', 'com o item do Pacto, vencer sem dano ainda dá o Pacto')
     assert.deepEqual(itemsOf(run), [], 'sem item para oferecer')
   })

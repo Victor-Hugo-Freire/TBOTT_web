@@ -20,6 +20,8 @@ describe('nome do item na faixa (fonte em pixel do jogo)', () => {
     names.push('Elixir Elétrico', 'Muçarela', 'Estalinhos', 'Parmesão Curado', 'Rolo de Bronze', 'Achocolatado')
     names.push('Bambolê', 'Estilingue', 'Tênis de Mola', 'Marmita', 'Macarrão de Piscina', 'Dicionário', 'Lupa')
     names.push('Asas de Querubim', 'Auréola', 'Pão Bento', 'Sino', 'Pomba da Paz', 'Estrela-Guia', 'Vitral')
+    names.push('Bastão Cravado', 'Olho do Tralalero', 'Agulha e Linha', 'Taco de Vidro', 'Asas do Bombardiro')
+    names.push('Vela Preta', 'Coroa de Espinhos', 'Meia Fedida', 'Gato Preto', 'Arpão')
     for (const name of names) {
       for (const char of removeAccents(name)) assert.ok(char.toUpperCase() in SMALL_FONT.glyphs, `${name}: "${char}"`)
     }
