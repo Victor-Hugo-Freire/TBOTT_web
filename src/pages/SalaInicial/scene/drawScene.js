@@ -1,5 +1,6 @@
 import { getVisibleItems } from '../../../utils/appearance.js'
 import { applyUnlocking, getRoomDoors, SIDE_VECTORS } from '../../../utils/doors.js'
+import { getBodySize } from '../../../utils/itensEspeciais.js'
 import { canFly } from '../../../utils/itensGod.js'
 import { getRoomPedestals } from '../../../utils/pedestals.js'
 import { PUDDLE_FALL_CAUSE, TRALALERO_CAUSE } from '../../../utils/roomInteractions.js'
@@ -22,7 +23,7 @@ import { drawCollecting, drawDrops, drawNotice } from './drawDrops.js'
 import { drawEnemy, drawEnemyFloor, drawEnemyShots, drawEnemyShotsFloor } from './drawEnemies.js'
 import { drawDrum, drawDrumDust, drawDrumText } from './drawDrum.js'
 import { drawBreakingObstacles, drawFloorObstacles, drawObstacle } from './drawObstacles.js'
-import { drawDove, drawFlashes, drawFloorFlashes, drawHaloOrb, drawPlayerAuras, drawProjectiles, drawPuddles, drawShards } from './drawItemEffects.js'
+import { drawDove, drawFlashes, drawFloorFlashes, drawHaloOrb, drawMirrorRays, drawPlayerAuras, drawProjectiles, drawPuddles, drawShards } from './drawItemEffects.js'
 import { drawHeldItem, drawPedestal } from './drawPedestals.js'
 import { drawPlayer, getLiftedFeet } from './drawPlayer.js'
 import { drawRoom } from './drawRoom.js'
@@ -67,12 +68,14 @@ export function drawRunScene(ctx, run, sheets, reduceMotion, screen, partnerShee
     visibleItems: getVisibleItems(run.items, run.catalog, run.characterId), // itens que aparecem no Tung (1 por slot)
     characterId: run.characterId, // as asas do God e o chifre de cada personagem
     flying: canFly(run.characterId, run.items, run.catalog), // voa pela ficha (God) ou por item (Asas)
+    size: getBodySize(run.items, run.catalog), // Seringa de Trembolona: o Tung é desenhado maior
     // Co-op: os outros jogadores da run (no solo, run.partners não existe e nada muda)
     partners: (run.partners ?? []).map((other) => ({
       slot: other.slot,
       player: other.player,
       characterId: other.characterId,
       flying: canFly(other.characterId, other.items, run.catalog),
+      size: getBodySize(other.items, run.catalog),
       visibleItems: getVisibleItems(other.items, run.catalog, other.characterId),
       effects: other.effects,
       pickup: other.pickup,
@@ -158,7 +161,7 @@ export function getFloorFade(run) {
 // pedestals = getRoomPedestals da sala; player = null desenha a sala sem o jogador.
 function drawRoomScene(ctx, floor, room, obstacles, pedestals, player, showSecretMark, options) {
   const { sheets, reduceMotion, extraX, timeMs, unlocking, death, finMs, drumDrop, pickup, vanishing } = options
-  const { puddles, shards, projectiles, flashes, effects, visibleItems, characterId, flying } = options // efeitos e aparência dos itens
+  const { puddles, shards, projectiles, flashes, effects, visibleItems, characterId, flying, size } = options // efeitos e aparência dos itens
   const { collecting, notice, arcadeSpin } = options // grãos, garfos e corações; aviso; tambor do Fliperama
   const { targets, enemyFloor, enemyShots, stage, fullHealth } = options // os inimigos, os rastros deles no chão, os projéteis e o Palco
   const partners = options.partners ?? [] // co-op: os outros jogadores
@@ -212,12 +215,12 @@ function drawRoomScene(ctx, floor, room, obstacles, pedestals, player, showSecre
       else if (fellInPuddle) drawPuddleFall(ctx, sheets, player, death.fin, reduceMotion)
       else {
         // Efeitos dos itens que acompanham o Tung, na frente dele: a bolha do escudo, o vapor e o cacau
-        drawPlayer(ctx, sheets, player, reduceMotion, visibleItems, characterId, timeMs, flying)
+        drawPlayer(ctx, sheets, player, reduceMotion, visibleItems, characterId, timeMs, flying, size)
         // Quem voa (o God, ou quem tem as Asas) está acima do chão: a bolha e o vapor acompanham o corpo
         if (effects && !player.dead) drawPlayerAuras(ctx, getLiftedFeet(player, characterId, reduceMotion, timeMs, flying), effects, timeMs)
       }
       // Item que ele acabou de pegar, sobre a cabeça (não aparece na morte)
-      if (pickup && !player.dead) drawHeldItem(ctx, getLiftedFeet(player, characterId, reduceMotion, timeMs, flying), pickup)
+      if (pickup && !player.dead) drawHeldItem(ctx, getLiftedFeet(player, characterId, reduceMotion, timeMs, flying), pickup, size)
     }
     // Quem voa fica por cima do obstáculo que está sobrevoando
     const feetY = flying ? getFlyingSortY(player, obstacles) : player.y
@@ -244,6 +247,8 @@ function drawRoomScene(ctx, floor, room, obstacles, pedestals, player, showSecre
   // Lascas do Parmesão voando e efeitos dos itens que tocam uma vez (estalo, notas, mordida, faísca...), por cima de tudo
   drawShards(ctx, shards)
   drawProjectiles(ctx, projectiles)
+  drawMirrorRays(ctx, effects) // Globo de Espelho: os raios de cada jogador
+  for (const other of partners) drawMirrorRays(ctx, other.effects)
   drawFlashes(ctx, flashes)
   drawCollecting(ctx, partners.length > 0 ? [...collecting, ...partners.flatMap((other) => other.collecting)] : collecting)
   if (player && notice && !player.dead) drawNotice(ctx, player, notice)
@@ -260,12 +265,12 @@ function pushItemFollowers(sprites, effects, ctx, timeMs) {
 
 // Um jogador que não é o da tela (co-op): o personagem, os efeitos dos itens dele e a seta que o marca
 function drawPartner(ctx, other, reduceMotion, timeMs) {
-  const { player, characterId, flying, visibleItems, effects, pickup, sheets } = other
-  drawPlayer(ctx, sheets, player, reduceMotion, visibleItems, characterId, timeMs, flying)
+  const { player, characterId, flying, size, visibleItems, effects, pickup, sheets } = other
+  drawPlayer(ctx, sheets, player, reduceMotion, visibleItems, characterId, timeMs, flying, size)
   if (player.dead) return
   const feet = getLiftedFeet(player, characterId, reduceMotion, timeMs, flying)
   if (effects) drawPlayerAuras(ctx, feet, effects, timeMs)
-  if (pickup) drawHeldItem(ctx, feet, pickup)
+  if (pickup) drawHeldItem(ctx, feet, pickup, size)
   drawPartnerMarker(ctx, feet, reduceMotion ? 0 : Math.sin(timeMs / 260) * 4)
 }
 

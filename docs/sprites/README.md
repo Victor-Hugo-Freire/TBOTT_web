@@ -12,7 +12,7 @@ A **aparência do Tung com itens** é uma proposta: camadas por cima do personag
 | aparência do Tung com itens (5 itens, proposta) | `characters/tung-tung-sahur/aparencia/` | `appearanceSprites.js` | `aparencia/` (`aparencia.md`, `ancoras.md`) |
 | inimigos (10) | `enemies/<id>/` | `enemySprites.js` | `enemies/<id>.md` |
 | chefes (8, com o final) | `bosses/<id>/` | `bossSprites.js` | `bosses/<id>.md` |
-| itens (12) | `items/<id>/` | `itemSprites.js` (`ITEM_SPRITES`) | `items/<id>/` (`item.md`, `efeitos.md`, `status.md`) |
+| itens (49) | `items/<id>/` | `itemSprites.js` (`ITEM_SPRITES`) | `items/<id>/` (`item.md`, `efeitos.md`, `status.md`) |
 | consumíveis (garfo, grão de café) | `items/consumables/<id>/` | `itemSprites.js` (`CONSUMABLE_SPRITES`) | `items/consumables/<id>/<id>.md` |
 | efeitos de inimigos e chefes (29) | `effects/<id>.png` (+ `efeitos.json`) | `effectSprites.js` | (não tem) |
 | pedestais dos itens (4) | `rooms/pedestals/` | `roomSprites.js` | (não tem) |

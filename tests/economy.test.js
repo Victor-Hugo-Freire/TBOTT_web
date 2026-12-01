@@ -153,13 +153,19 @@ describe('Loja: comprar com grãos', () => {
     assert.deepEqual([run.grains, run.forks], [9 - SHOP_PRICES.garfo, 1], 'cada pedestal vende uma vez')
   })
 
+  // O item que esta Loja vende é o primeiro da lista da seed (a Loja tem 7 itens): o teste lê o preço dele no catálogo
+  const shopItemOf = (run) => shopPedestals(run)[1].itemId
+
   test('sem grãos suficientes, não compra e mostra "Faltam grãos"', () => {
-    let run = runIn('loja', { grains: TEST_CATALOG.achocolatado.price - 1 })
-    const achocolatado = shopPedestals(run)[1]
-    run = touch(run, achocolatado.x, achocolatado.y + 21)
+    let run = runIn('loja', { grains: 0 })
+    const itemId = shopItemOf(run)
+    const price = TEST_CATALOG[itemId].price
+    run = runIn('loja', { grains: price - 1 })
+    const shopItem = shopPedestals(run)[1]
+    run = touch(run, shopItem.x, shopItem.y + 21)
     assert.equal(run.notice.text, 'Faltam grãos')
-    assert.deepEqual([run.grains, run.items], [TEST_CATALOG.achocolatado.price - 1, []])
-    assert.equal(shopPedestals(run)[1].itemId, 'achocolatado')
+    assert.deepEqual([run.grains, run.items], [price - 1, []])
+    assert.equal(shopPedestals(run)[1].itemId, itemId)
   })
 
   test('coração com a vida cheia: não compra e mostra "Vida cheia"; ferido, cura 1 coração', () => {
@@ -174,12 +180,12 @@ describe('Loja: comprar com grãos', () => {
     assert.deepEqual([run.health, run.grains], [5, 9 - SHOP_PRICES.coracao])
   })
 
-  test('o Achocolatado custa o preço do catálogo, entra nos itens com o banner, e a compra fica no save', () => {
+  test('o item da Loja custa o preço do catálogo, entra nos itens com o banner, e a compra fica no save', () => {
     let run = runIn('loja', { grains: 20 })
-    const achocolatado = shopPedestals(run)[1]
-    run = touch(run, achocolatado.x, achocolatado.y + 21)
-    assert.deepEqual(run.items, ['achocolatado'])
-    assert.equal(run.grains, 20 - TEST_CATALOG.achocolatado.price)
+    const shopItem = shopPedestals(run)[1]
+    run = touch(run, shopItem.x, shopItem.y + 21)
+    assert.deepEqual(run.items, [shopItem.itemId])
+    assert.equal(run.grains, 20 - TEST_CATALOG[shopItem.itemId].price)
     assert.ok(run.banner.subtitle)
     const back = saveAndContinue(run)
     const ids = getRoomPedestals(back, getCurrentRoom(back)).map((pedestal) => pedestal.id)

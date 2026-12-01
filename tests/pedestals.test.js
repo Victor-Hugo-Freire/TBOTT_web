@@ -232,11 +232,16 @@ describe('itens das salas, sorteados quando o jogador as vê (offerRoomItems)', 
   test('Loja: vende um item só por Loja, tirado da lista do tipo; sem item na lista, o pedestal vende coração', () => {
     const run = { seed: 7, catalog: TEST_CATALOG, itemPools: buildItemPools(7, TEST_CATALOG), seenItems: [], items: [] }
     const shop = { id: '4-4', type: 'loja', layoutId: 'loja', offered: null }
-    assert.deepEqual(offerRoomItems(run, 1, shop), ['achocolatado'], 'a lista de vistos ganha o item da Loja')
-    assert.deepEqual(shop.offered, ['achocolatado'])
+    const [first, second] = run.itemPools.loja
+    assert.equal(run.itemPools.loja.length, 7, 'a Loja tem 7 itens')
+    assert.deepEqual(offerRoomItems(run, 1, shop), [first], 'a lista de vistos ganha o item da Loja')
+    assert.deepEqual(shop.offered, [first])
     const nextShop = { id: '2-2', type: 'loja', layoutId: 'loja', offered: null }
-    offerRoomItems({ ...run, seenItems: ['achocolatado'] }, 2, nextShop)
-    assert.deepEqual(nextShop.offered, [], 'o Achocolatado já foi visto')
+    offerRoomItems({ ...run, seenItems: [first] }, 2, nextShop)
+    assert.deepEqual(nextShop.offered, [second], 'a próxima Loja vende o próximo da lista')
+    const lastShop = { id: '3-3', type: 'loja', layoutId: 'loja', offered: null }
+    offerRoomItems({ ...run, seenItems: run.itemPools.loja }, 3, lastShop)
+    assert.deepEqual(lastShop.offered, [], 'sem item na lista, a Loja não oferece nenhum (o pedestal vende coração)')
   })
 })
 
@@ -404,20 +409,26 @@ describe('Fliperama: o pedestal à frente do tambor', () => {
 // o Chefe e o Palco ficaram iguais). Antes da troca, '1:6-4' tinha Café Duplo e Muçarela e '2:2-3' tinha os Palitos de Pão.
 // Na leva A (2026-11-28) o Tesouro passou de 5 para 12 itens: as salas dos andares 4 e 5, que ficavam vazias, ganharam item.
 // Na leva B (2026-11-28) o Chefe passou de 1 para 7 itens: os chefes dos andares 2 a 5 também ganharam recompensa.
+// Na Adega e no Palco (2026-12-01) cada tipo passou de 1 para 6 ou 7 itens: os Palcos que ficavam vazios (andares 3, 4 e 5) ganharam item,
+// e a Adega entrou na fotografia. O Tesouro e o Chefe não mudaram (a lista deles é sorteada antes das da Adega e do Palco).
 // Se o sorteio dos itens mudar de novo, esta lista muda e o teste avisa.
 const SEED_12345_ITEM_ROOMS = {
+  '1:6-1': ['espumante'],
+  '2:1-2': ['saca-rolhas'],
+  '3:4-1': [],
+  '4:6-6': ['gorgonzola'],
   '1:4-0': ['rolo-de-bronze'],
   '1:6-4': ['marmita', 'mucarela'],
   '2:3-4': ['batuta-do-maestro'],
   '2:2-1': ['colher-de-pau'],
   '2:2-3': ['estilingue'],
-  '3:6-3': [],
+  '3:6-3': ['pandeiro'],
   '3:6-0': ['retrovisor'],
   '3:7-1': ['concha-longa', 'dicionario'],
   '4:5-4': ['bambole'],
-  '4:3-5': [],
+  '4:3-5': ['guitarra'],
   '4:5-7': ['coco-do-patapim'],
-  '5:5-3': [],
+  '5:5-3': ['megafone'],
   '5:2-4': ['capuz-do-assassino'],
   '5:3-1': ['lupa', 'cafe-duplo'],
 }
@@ -489,16 +500,8 @@ describe('Elixir Elétrico em 5% das runs (desbloqueia o Tung Tung Sabor)', () =
 })
 
 describe('Adega: cada uma tem 25% de chance de levar um item comum', () => {
-  // O catálogo de teste só tem o Elixir na Adega: acrescenta itens comuns da Adega
-  const CATALOG = {
-    ...TEST_CATALOG,
-    'adega-a': { id: 'adega-a', name: 'A', rarity: 'comum', roomTypes: ['adega'], effect: {} },
-    'adega-b': { id: 'adega-b', name: 'B', rarity: 'comum', roomTypes: ['adega'], effect: {} },
-    'adega-c': { id: 'adega-c', name: 'C', rarity: 'comum', roomTypes: ['adega'], effect: {} },
-    'adega-d': { id: 'adega-d', name: 'D', rarity: 'comum', roomTypes: ['adega'], effect: {} },
-    'adega-e': { id: 'adega-e', name: 'E', rarity: 'comum', roomTypes: ['adega'], effect: {} },
-    'adega-f': { id: 'adega-f', name: 'F', rarity: 'comum', roomTypes: ['adega'], effect: {} },
-  }
+  // O catálogo de teste tem o Elixir e os 6 itens comuns da Adega (Saca-Rolhas, Espumante, Barril, Gorgonzola, Ampulheta e Lanterna)
+  const CATALOG = TEST_CATALOG
 
   // As Adegas dos andares 1 a 4 de várias runs: { floorNumber, seed, items } (sem as do andar do Elixir)
   function collectCellars(seeds) {
@@ -522,7 +525,7 @@ describe('Adega: cada uma tem 25% de chance de levar um item comum', () => {
       assert.ok(items.length <= 1)
       if (items.length === 1) {
         withItem += 1
-        assert.ok(items[0].startsWith('adega-'), items[0])
+        assert.ok(CATALOG[items[0]].roomTypes.includes('adega') && items[0] !== 'elixir-eletrico', items[0])
       }
     }
     const share = withItem / cellars.length

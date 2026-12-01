@@ -10,6 +10,7 @@ import { useCoop } from '../../context/useCoop.js'
 import { useSoundEffects } from '../../context/useSoundEffects.js'
 import { ELIXIR_ITEM_ID, SABOR_ID } from '../../data/characterUnlocks.js'
 import { ITEM_SPRITES } from '../../data/itemSprites.js'
+import { getPlaceholderIcon } from '../SalaInicial/scene/drawItemPlaceholder.js'
 import { FLOOR_KEYFRAME_MS, MAX_STEP_MS, SIMULATION_CLOCK_INTERVAL_MS } from '../../data/coop.js'
 import { COOP_TEST_TOOLS } from '../../data/coopFlags.js'
 import { ROUTES } from '../../routes/paths.js'
@@ -523,7 +524,7 @@ export default function JogoOnline() {
       const items = []
       for (const itemId of mine?.items ?? []) {
         const item = mine.catalog?.[itemId]
-        const icon = item?.icon || ITEM_SPRITES[itemId]?.icon
+        const icon = item?.icon || ITEM_SPRITES[itemId]?.icon || getPlaceholderIcon(itemId)
         if (icon) items.push({ id: itemId, name: item?.name || itemId, icon })
       }
       return items

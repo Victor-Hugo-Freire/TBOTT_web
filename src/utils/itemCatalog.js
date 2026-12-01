@@ -1,5 +1,6 @@
 import { BOSS_SPRITES } from '../data/bossSprites.js'
 import { ENEMY_SPRITES } from '../data/enemySprites.js'
+import { ITEM_PLACEHOLDERS } from '../data/itemPlaceholders.js'
 import { ITEM_SPRITES } from '../data/itemSprites.js'
 
 // Catálogo de itens que vem da API (GET /api/catalog): nome, raridade, salas (roomTypes), preço e os números
@@ -7,6 +8,8 @@ import { ITEM_SPRITES } from '../data/itemSprites.js'
 // Item do catálogo sem sprite no jogo não tem como aparecer, e sprite sem item no catálogo não tem números:
 // os dois ficam de fora e voltam nas listas missingSprite e missingInCatalog, para a tela avisar no console.
 // O garfo e o grão de café não estão no catálogo (ficam fora do banco): os sprites deles são CONSUMABLE_SPRITES.
+// O item que ainda não tem arte mas tem marcador por código (ITEM_PLACEHOLDERS) também entra no catálogo. Ele não conta
+// em missingInCatalog: sem a linha no banco (db:seed ainda não rodou), ele só não aparece.
 
 // items = a lista `items` da resposta da API. Devolve { items: { id: item }, missingSprite, missingInCatalog }.
 export function buildItemCatalog(items) {
@@ -17,7 +20,7 @@ export function buildItemCatalog(items) {
 
   for (const item of list) {
     if (!item || typeof item.id !== 'string') continue
-    if (!ITEM_SPRITES[item.id]) {
+    if (!ITEM_SPRITES[item.id] && !ITEM_PLACEHOLDERS[item.id]) {
       missingSprite.push(item.id)
       continue
     }

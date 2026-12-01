@@ -3,7 +3,7 @@ import { CONTACT_DEPTH, CONTACT_WIDTH_SHARE, ENEMY_BODIES, FLYING_ENEMIES, STAGE
 import { BOSS_BEHAVIORS, updateClone } from './bossBehaviors.js'
 import { overlaps } from './collision.js'
 import { nearestPlayer, tagHits } from './coopTargets.js'
-import { createEnemyFlash, ENEMY_BEHAVIORS, explodeIfLit, getEnemySprite, getIdleAnimation, setAnimation, settleOnFloor } from './enemyBehaviors.js'
+import { createEnemyFlash, ENEMY_BEHAVIORS, explodeIfLit, flee, getEnemySprite, getIdleAnimation, setAnimation, settleOnFloor } from './enemyBehaviors.js'
 import { createChaseMap, getHazardBoxes } from './enemyPath.js'
 import { createRandom, mixSeed, pick } from './random.js'
 import { getCellPoint, getLayoutPoints } from './roomLayout.js'
@@ -128,9 +128,10 @@ export function getEnemyContactBox(enemy) {
   return { x: enemy.x - width / 2, y: enemy.y - depth, width, height: depth }
 }
 
-// O primeiro inimigo vivo que os pés do Tung (feet = { x, y }) estão tocando, ou null
-export function findTouchingEnemy(targets, feet) {
-  const box = getFeetBox(feet)
+// O primeiro inimigo vivo que os pés do Tung (feet = { x, y }) estão tocando, ou null.
+// margin = quanto a caixa que leva dano cresce para cada lado (Seringa de Trembolona: o Tung maior é mais fácil de acertar).
+export function findTouchingEnemy(targets, feet, margin = 0) {
+  const box = getFeetBox(feet, margin)
   return targets.find((target) => target.enemyId && !target.dead && !target.hidden && overlaps(box, getEnemyContactBox(target))) ?? null
 }
 
@@ -173,6 +174,8 @@ export function updateEnemies(targets, world) {
     }
     if (target.stunMs > 0 || target.push) return target
     const enemy = { ...target, animationMs: target.animationMs + stepMs }
+    // Assustado (Lanterna): foge do Tung em vez de agir
+    if (target.fearMs > 0) return settleOnFloor(flee(enemy, world), world)
     // O Cappuccino conta o tempo sem clones aqui (e não no comportamento, que nem roda durante o descanso pelo waitMs)
     if (target.cloneCooldownMs > 0) enemy.cloneCooldownMs = Math.max(0, target.cloneCooldownMs - stepMs)
     // O piso (esteira, líquido, grudento) vale depois de agir, também para quem está esperando

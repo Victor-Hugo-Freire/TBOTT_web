@@ -4,7 +4,7 @@ import { mixSeed, createRandom } from './random.js'
 import { FLY_HOVER, getAttackBoxToward, OPPOSITE_DIRECTION } from './player.js'
 import { ROOM_FLOOR } from './roomMovement.js'
 import { getBaseStats } from './stats.js'
-import { damageTarget, findSwingHits, findTargetsNear, getTargetBox, isTargetable, pushTarget, slowTarget, stunTarget } from './targets.js'
+import { damageTarget, findSwingHits, findTargetsNear, getTargetBox, isTargetable, poisonTarget, pushTarget, scareTarget, slowTarget, stunTarget } from './targets.js'
 
 // Efeitos dos itens. Funções puras (sem React, sem canvas), para testar com node:test.
 // Os números de cada efeito vêm do campo effect do catálogo da API (getEffect): nada do seed é copiado para cá.
@@ -37,6 +37,7 @@ const BANANA_RADIUS = 24 // Bumerangue: a caixa da banana (acerta quem ela toca)
 const BANANA_CATCH_DISTANCE = 40 // Bumerangue: o Tung pega a banana de volta quando ela chega a esta distância dele
 const BANANA_CATCH_LIFT = 40 // Bumerangue: a banana volta para o meio do corpo do Tung, e não para os pés
 const BANANA_SPIN = 18 // Bumerangue: giros da banana, em radianos por segundo (só desenho)
+const PULL_STOP_DISTANCE = 80 // Ímã: o puxão para a esta distância do Tung (centro a centro), para o alvo não ficar em cima dele
 
 export const DIRECTION_VECTORS = { up: { x: 0, y: -1 }, down: { x: 0, y: 1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } }
 
@@ -167,6 +168,7 @@ export function updateEffectTimers(effects, stepMs) {
     frenzyMs: Math.max(0, effects.frenzyMs - stepMs),
     shieldBreakMs: Math.max(0, effects.shieldBreakMs - stepMs),
     springMs: Math.max(0, effects.springMs - stepMs),
+    ...(effects.hourglassMs > 0 ? { hourglassMs: Math.max(0, effects.hourglassMs - stepMs) } : {}), // Ampulheta (só existe depois do 1º dano)
     sinceSwingEndMs: effects.sinceSwingEndMs + stepMs,
   }
   if (next.frenzyMs === 0) next.frenzyStacks = 0
@@ -187,7 +189,7 @@ export function createFlash(itemId, variant, x, y, scale = 1, angle = 0) {
 
 // Efeito visual desenhado por código, sem folha de imagem (o desenho está em drawItemEffects.js):
 // drawn = 'luz' (o anel do cetro do God) ou 'respingo' (as gotas do taco do Sabor); range = até onde ele vai, em u
-function createDrawnFlash(drawn, x, y, range, durationMs) {
+export function createDrawnFlash(drawn, x, y, range, durationMs) {
   return { drawn, x, y, range, scale: 1, angle: 0, elapsedMs: 0, durationMs }
 }
 
@@ -530,6 +532,12 @@ function getSwingDamage(run, target, stats, withElixir) {
   if (hood?.firstHitMultiplier && run.swing.ambush) damage *= hood.firstHitMultiplier
   const tooth = getEffect(run, 'dente-de-tubarao')
   if (tooth?.lowHealthDamageMultiplier && target.health <= target.maxHealth / 2) damage *= tooth.lowHealthDamageMultiplier
+  // Garrafa Térmica: enquanto o Tung está invencível (depois de levar dano, ou na pirueta da Sapatilha), o golpe dá o dano a mais
+  const flask = getEffect(run, 'garrafa-termica')
+  if (flask?.invincibleSwingDamage && run.player.invincibleMs > 0) damage += flask.invincibleSwingDamage
+  // Saca-Rolhas: cada golpe anterior no mesmo alvo (target.corkHits) dá corkBonusPerHit a mais, até corkMaxBonus
+  const corkscrew = getEffect(run, 'saca-rolhas')
+  if (corkscrew?.corkBonusPerHit && target.corkHits > 0) damage += Math.min(corkscrew.corkMaxBonus ?? Infinity, corkscrew.corkBonusPerHit * target.corkHits)
   return damage
 }
 
@@ -557,7 +565,7 @@ export function hitWithSwing(run, hitbox, direction, stats, solids = []) {
   // ninguém (o arremesso do Bumerangue acerta voando) ou quem a caixa do golpe toca
   let indexes = []
   if (spin) indexes = findSpinHits(run, spin.spinRange * stats.attackArea, getSpinCenter(run.player, stats), solids)
-  else if (!run.swing.boomerang) indexes = findSwingHits(run.targets, hitbox, run.swing.hitIds, run.player, solids)
+  else if (!run.swing.boomerang && !run.swing.roll) indexes = findSwingHits(run.targets, hitbox, run.swing.hitIds, run.player, solids)
   const hits = indexes.map((index) => ({ index, direction, damageMultiplier: 1, rear: false }))
   // Retrovisor: o golpe também acerta quem está atrás, com parte do dano (quem já levou o golpe pela frente, ou o giro, não conta
   // de novo). Vale em qualquer golpe: normal, giro do Bambolê ou arremesso da banana.
@@ -618,6 +626,33 @@ function applyHits(run, hits, stats) {
     if (roller?.pushDistance) target = pushTarget(target, vector.x, vector.y, roller.pushDistance, roller.wallExtraDamage ?? 0)
     // Dicionário: um empurrão curto (se o Rolo também empurra, vale o do Rolo: ele é o mais forte e vem antes)
     if (book?.pushDistance && !roller?.pushDistance) target = pushTarget(target, vector.x, vector.y, book.pushDistance)
+    // Saca-Rolhas: este golpe conta no alvo (o próximo nele dá o dano a mais, veja getSwingDamage)
+    if (getEffect(run, 'saca-rolhas')?.corkBonusPerHit) {
+      if (target.corkHits > 0) flashes.push(createTargetFlash('saca-rolhas', 'aperto', target)) // o parafuso aperta mais a cada golpe
+      target = { ...target, corkHits: (target.corkHits ?? 0) + 1 }
+    }
+    // Gorgonzola: o golpe envenena o alvo (o veneno e o que ele passa ao morrer estão em targets.js e itensEspeciais.js)
+    const blue = getEffect(run, 'gorgonzola')
+    if (blue?.poisonMs) {
+      target = poisonTarget(target, blue.poisonMs, blue.poisonDamage, blue.spreadRange)
+      if (target.poisonMs > 0) flashes.push(createTargetFlash('gorgonzola', 'veneno', target))
+    }
+    // Lanterna: o golpe assusta o alvo (foge por fearMs; de novo só depois de fearImmuneMs; o chefe não foge)
+    const lantern = getEffect(run, 'lanterna')
+    if (lantern?.fearMs) {
+      const scared = scareTarget(target, lantern.fearMs, lantern.fearImmuneMs)
+      if (scared !== target) flashes.push(createTargetFlash('lanterna', 'susto', scared))
+      target = scared
+    }
+    // Ímã de Geladeira: o golpe que acerta puxa o alvo para o Tung (o empurrão do Rolo ou do Dicionário, se houver, vale no lugar)
+    const magnet = getEffect(run, 'ima-de-geladeira')
+    if (magnet?.pullDistance && !roller?.pushDistance && !book?.pushDistance) {
+      const pulled = pullTarget(target, run.player, magnet.pullDistance)
+      if (pulled !== target) flashes.push(createTargetFlash('ima-de-geladeira', 'puxao', pulled))
+      target = pulled
+    }
+    // Garrafa Térmica: o golpe de quem está invencível solta vapor no alvo (o dano a mais está em getSwingDamage)
+    if (getEffect(run, 'garrafa-termica')?.invincibleSwingDamage && run.player.invincibleMs > 0) flashes.push(createTargetFlash('garrafa-termica', 'vapor', target))
     // Efeitos visuais do acerto: a estrela do crítico (Lupa), a espuma (Macarrão) e as folhas (Dicionário)
     if (run.swing.crit) flashes.push(createTargetFlash('lupa', 'critico', target))
     if (noodle) flashes.push(createTargetFlash('macarrao-de-piscina', 'espuma', target))
@@ -691,6 +726,23 @@ function applyHits(run, hits, stats) {
   for (const { itemId, cue } of itemAudioCues) next = appendItemAudioEvent(next, itemId, cue)
   if (sugarActivated) next = appendItemAudioEvent(next, 'achocolatado', 'ativacao')
   return next
+}
+
+// Os acertos de um golpe que não é o da caixa do golpe (a rolada do Barril, o acorde da Guitarra): o mesmo caminho do golpe normal,
+// então o God solta a luz e o Sabor, o respingo. indexes = posições dos alvos em run.targets; multiplier = quanto do dano levam.
+export function hitTargets(run, indexes, direction, stats, multiplier = 1) {
+  if (indexes.length === 0) return run
+  return applyHits(run, indexes.map((index) => ({ index, direction, damageMultiplier: multiplier, rear: false })), stats)
+}
+
+// Puxa o alvo `distance` u para o Tung (player), mas para antes de encostar nele: ele pararia em cima do Tung e o machucaria
+function pullTarget(target, player, distance) {
+  const dx = player.x - target.x
+  const dy = player.y - target.y
+  const gap = Math.hypot(dx, dy)
+  const pull = Math.min(distance, gap - PULL_STOP_DISTANCE)
+  if (pull <= 0) return target
+  return pushTarget(target, dx / gap, dy / gap, pull)
 }
 
 // Luz do cetro do God em um alvo: dá `damage` de dano e, se ele sobreviveu, o atordoa por `stunMs`
