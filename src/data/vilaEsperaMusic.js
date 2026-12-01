@@ -1,3 +1,4 @@
+import { isGameRoute } from '../routes/paths.js'
 import { VILA_ESPERA_INTRO_SONG, VILA_ESPERA_META, VILA_ESPERA_SONG } from '../audio/music/vila-espera.js'
 import { prepararFaixa } from '../audio/masterizacao.js'
 import { CACHE_DAS_FAIXAS } from '../audio/music/cacheDeFaixas.js'
@@ -28,9 +29,9 @@ export function createVilaEsperaAudioSource(context) {
     return criarFonteComIntro(context, corpo, intro)
 }
 
-// Em /jogo a Vila cede a vez à música do jogo (useMusicaDoJogo)
+// Na tela do jogo (/jogo e /online/jogo, veja isGameRoute) a Vila cede a vez à música do jogo (useMusicaDoJogo)
 export function shouldPlayVilaEsperaForPathname(pathname) {
-    return pathname !== '/jogo'
+    return !isGameRoute(pathname)
 }
 
 // Fade de entrada do AudioManager por cima da introdução (que já começa suave): só evita qualquer

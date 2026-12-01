@@ -25,7 +25,7 @@
 
 import { CADEIA_DO_MASTER, criarRespostaDeSala } from '../masterizacao.js'
 import { FAIXAS, FAIXAS_COMPOSTAS, ganhoDoNivel } from './faixas.js'
-import { ROUTES } from '../../routes/paths.js'
+import { isGameRoute } from '../../routes/paths.js'
 import { FAIXA_DO_MENU, FASES_DO_CHEFE, getBossTrack, getFloorTrack, getTrackForContext, VITORIA_DO_CHEFE } from './trackSelection.js'
 import { LAST_FLOOR } from '../../utils/floorGenerator.js'
 import { ROOM_TRANSITION_MS } from '../../utils/run.js'
@@ -61,7 +61,7 @@ const ANTECEDENCIA = 0.05
 // primeiro gesto e a música entra sozinha. Nunca pede o destravamento sem gesto (no Chrome, o resume
 // sem gesto fica pendente e travaria o destravamento seguinte).
 export function shouldStartGameMusic({ pathname, audioState, activeMusicName }) {
-  return pathname === ROUTES.novaPartida && audioState === 'ready' && activeMusicName !== MUSICA_DO_JOGO
+  return isGameRoute(pathname) && audioState === 'ready' && activeMusicName !== MUSICA_DO_JOGO
 }
 
 // O que a música deve fazer quando o contexto muda (função pura)

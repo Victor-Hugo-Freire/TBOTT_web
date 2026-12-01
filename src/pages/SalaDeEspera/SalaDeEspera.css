@@ -1,0 +1,203 @@
+/* Mesmo painel e mesmos tons do menu principal e da seleção: o Figma não tem a sala online */
+.sala-espera {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  background:
+    radial-gradient(circle at 50% 65%, rgba(198, 177, 140, 0.09), transparent 32%),
+    var(--color-background);
+  color: var(--color-text-light);
+  animation: sala-espera-surgir 350ms ease-out both;
+}
+
+.sala-espera__stage {
+  position: relative;
+  display: grid;
+  width: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
+  place-items: center;
+  padding: 4.5rem 1rem 2rem;
+  box-sizing: border-box;
+}
+
+.sala-espera__usuario {
+  position: absolute;
+  top: clamp(0.5rem, 0.85vw, 0.75rem);
+  right: clamp(0.75rem, 2vw, 1.5rem);
+}
+
+.sala-espera__painel {
+  display: grid;
+  width: min(92vw, 44rem);
+  gap: 1.1rem;
+  padding: clamp(1.1rem, 3vw, 1.8rem) clamp(1.1rem, 3vw, 2.2rem);
+  border: 2px solid var(--color-border-strong);
+  outline: 1px solid rgba(36, 21, 15, 0.9);
+  border-radius: var(--radius-md);
+  background: rgba(29, 23, 19, 0.94);
+  box-shadow: var(--shadow-soft);
+}
+
+.sala-espera__rotulo {
+  color: var(--color-text-muted);
+  font-size: 1rem;
+}
+
+.sala-espera__chave-bloco {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.sala-espera__chave-linha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+}
+
+/* A chave é grande, em letras separadas, e se seleciona com um clique */
+.sala-espera__chave {
+  margin: 0;
+  color: #fff;
+  font-size: clamp(2rem, 7vw, 3.2rem);
+  letter-spacing: 0.2em;
+  user-select: all;
+}
+
+.sala-espera__botao,
+.sala-espera__comecar,
+.sala-espera__personagem {
+  border: 2px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.sala-espera__botao {
+  padding: 0.35rem 0.9rem;
+  font-size: 1.15rem;
+}
+
+.sala-espera__aviso {
+  margin: 0;
+  color: var(--color-text);
+  font-size: 1rem;
+  line-height: 1.4;
+}
+
+.sala-espera__jogadores {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sala-espera__jogador {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem 1rem;
+  padding: 0.5rem 0.8rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-background-panel-strong);
+}
+
+.sala-espera__jogador--vazio {
+  color: var(--color-text-muted);
+}
+
+.sala-espera__nome {
+  font-size: clamp(1.1rem, 2.6vw, 1.4rem);
+}
+
+.sala-espera__escolha {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--color-text);
+}
+
+.sala-espera__foto {
+  width: 2.2rem;
+  height: 2.2rem;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  image-rendering: pixelated;
+}
+
+.sala-espera__escolher {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.sala-espera__personagens {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.sala-espera__personagem {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0.8rem 0.4rem 0.4rem;
+  font-size: 1.1rem;
+}
+
+.sala-espera__personagem--escolhido {
+  border-color: #fff;
+  background: var(--color-surface-alt);
+}
+
+.sala-espera__personagem:disabled,
+.sala-espera__comecar:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.sala-espera__rodape {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.25rem;
+}
+
+.sala-espera__comecar {
+  padding: 0.45rem 1.6rem;
+  font-size: clamp(1.3rem, 3vw, 1.8rem);
+  font-weight: 700;
+}
+
+.sala-espera__botao:focus-visible,
+.sala-espera__comecar:focus-visible,
+.sala-espera__personagem:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}
+
+.sala-espera__botao:hover,
+.sala-espera__comecar:not(:disabled):hover,
+.sala-espera__personagem:not(:disabled):hover {
+  background: var(--color-surface-alt);
+}
+
+.sala-espera__erro {
+  margin: 0;
+  color: #ffe0a6;
+  line-height: 1.5;
+}
+
+@keyframes sala-espera-surgir {
+  from {
+    opacity: 0;
+  }
+}

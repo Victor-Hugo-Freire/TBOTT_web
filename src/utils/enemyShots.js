@@ -2,6 +2,7 @@ import { BALLERINA, BOMBARDIRO, CHIMPANZINI, PATAPIM, TRALALERO } from '../data/
 import { EFFECT_SPRITES } from '../data/effectSprites.js'
 import { FENICOTTERO, MOKA, PISTACCHIO } from '../data/enemyBehavior.js'
 import { overlaps } from './collision.js'
+import { nearestPlayer, tagHits } from './coopTargets.js'
 import { getFeetBox, ROOM_FLOOR } from './roomMovement.js'
 import { getTotalDuration } from './spriteAnimation.js'
 
@@ -296,9 +297,15 @@ function updateRing(ring, world) {
 export function updateEnemyShots(shots, world) {
   world.mobEvents ??= []
   world.bossEvents ??= []
-  const feet = getFeetBox(world.player)
   const next = []
+  // Co-op (world.players, veja coopTargets.js): cada projétil colide com o jogador mais perto dele
+  const players = world.players ?? null
+  const leadPlayer = world.player
   for (const shot of shots) {
+    const near = players ? nearestPlayer(players, shot) : null
+    if (near) world.player = near
+    const hitsBefore = world.hits.length
+    const feet = getFeetBox(world.player)
     let moved = null
     if (shot.kind === 'caroco') moved = updateSeed(shot, world, feet)
     if (shot.kind === 'pizza') moved = updatePizza(shot, world, feet)
@@ -308,7 +315,9 @@ export function updateEnemyShots(shots, world) {
     if (shot.kind === 'raizes') moved = updateRoots(shot, world, feet)
     if (shot.kind === 'gota') moved = updateDrop(shot, world, feet)
     if (shot.kind === 'bomba') moved = updateBomb(shot, world)
+    if (near) tagHits(world.hits, hitsBefore, near.slot)
     if (moved) next.push(moved)
   }
+  world.player = leadPlayer
   return next
 }

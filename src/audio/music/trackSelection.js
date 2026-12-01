@@ -11,7 +11,7 @@
 // - Faixa ainda não composta: a sala especial usa a faixa do andar; o andar usa a Cantina.
 
 import { LAST_FLOOR } from '../../utils/floorGenerator.js'
-import { ROUTES } from '../../routes/paths.js'
+import { isGameRoute, ROUTES } from '../../routes/paths.js'
 import { FAIXAS, FAIXAS_COMPOSTAS } from './faixas.js'
 
 export const FAIXA_DO_MENU = 'a-vila-espera'
@@ -64,7 +64,7 @@ export function getFloorTrack(floorNumber, compostas = FAIXAS_COMPOSTAS) {
 
 // Faixa que toca de fato (só faixas compostas)
 export function getTrackForContext({ pathname = ROUTES.novaPartida, floorNumber, roomType, bossPhase, bossState, palco }, compostas = FAIXAS_COMPOSTAS) {
-  if (pathname !== ROUTES.novaPartida) return FAIXA_DO_MENU
+  if (!isGameRoute(pathname)) return FAIXA_DO_MENU
   const planejada = getPlannedTrack({ floorNumber, roomType, bossPhase, bossState, palco })
   if (!planejada) return null
   if (compostas.includes(planejada)) return planejada
