@@ -14,9 +14,7 @@ const NUMBER_MARK = '$num'
 const NUMBER_VALUES = { Infinity, '-Infinity': -Infinity, NaN, '-0': -0 }
 
 // Campos de run que saem da seed e dos catálogos (createRun) e a simulação não altera
-// (Os itens dos pedestais não estão aqui: as salas os sorteiam quando o jogador as vê, offerRoomItems em pedestals.js,
-// e o que já foi oferecido fica no state, como seenItems.)
-export const FIXED_RUN_KEYS = ['seed', 'catalog', 'enemyCatalog', 'bossCatalog', 'bosses']
+export const FIXED_RUN_KEYS = ['seed', 'catalog', 'enemyCatalog', 'bossCatalog', 'bosses', 'itemPools']
 
 function isPlainObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value)

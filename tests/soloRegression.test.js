@@ -10,6 +10,10 @@ import { hashSoloScenario, SOLO_CHECKPOINTS, SOLO_SCENARIOS } from './helpers/so
 // - sem ter mexido no jogo de propósito: o solo mudou, e é um erro a corrigir;
 // - de propósito (uma regra nova do solo): confira o que mudou, depois regrave os valores com
 //   `node -e "..."` usando hashSoloScenario. Nunca regrave só para o teste passar.
+// Regravados em 30/11/2026 na mescla da feat/novos-itens com o co-op: os valores vieram da feat/novos-itens SOZINHA (sem o co-op) e
+// a mescla deu os mesmos hashes nos 14 cenários, ou seja, o co-op não muda o solo.
+// Regravados de novo em 01/12/2026 com a leva C (Sala do God): sem os 7 itens dela no catálogo de teste (e sem as chaves novas
+// de effects: bossHealsUsed, halo e dove), o código mesclado deu os mesmos 14 hashes de antes; a diferença vem só do catálogo.
 // Os números são arredondados na 6ª casa. Se só trocar a versão do Node e os hashes mudarem sem nenhuma mudança
 // no código, a conta de ponto flutuante do motor mudou: confira com o git stash antes de regravar.
 const EXPECTED_HASHES = [
@@ -26,7 +30,7 @@ const EXPECTED_HASHES = [
   // andar 1, seed 5, sala do chefe
   ['f27f1e1d189e585f', '6e23ebbe9e27f57d', 'c9e7a189fc8e618f', '44e523c36823c9ef'],
   // andar 2, seed 3, todos os itens
-  ['1937ffd9a8ebc3af', '5e3200823af8e71c', 'eaf6c079dd1930be', '7f1438045711f87f'],
+  ['854106d7d718556d', '586a4a480b3338b7', '479c514cd4ac08d7', 'dabebce1ad5f3408'],
   // andar 1, seed 11, sem proteção (morre)
   ['afa75f4907f58fcf', 'f563c00ac3335b89', 'f563c00ac3335b89', 'f563c00ac3335b89'],
   // andar 2, seed 7, começa na sala do tesouro (pega o item)
@@ -37,8 +41,10 @@ const EXPECTED_HASHES = [
   ['1e89645b29796397', '2a2723cc0309f11e', '97519520238520f2', '631744376f7ffcf8'],
   // andar 4, seed 1, Bombardiro Crocodilo
   ['af76e8823a91cab6', '62f008e6fba8920b', '39e0b32fd70e3624', 'e9b01dfa28bae8a0'],
-  // andar 3, seed 1, Cappuccino Assassino
-  ['4d42812950115ace', '7103534cbc441812', '830505de85ca6eae', 'dae182e9c7884b9b'],
+  // andar 3, seed 42, Cappuccino Assassino
+  ['433ea69aaa1640eb', '8e1775631d03433d', '7711056bb5e44e58', 'c6dece273c590280'],
+  // andar 2, seed 3, itens das levas A e B
+  ['5e788a5911c20dfb', 'd1cbb5d5071d4c69', 'fd052300248550bb', 'cf3098c4964361fa'],
 ]
 
 describe('solo igual antes e depois do co-op', () => {

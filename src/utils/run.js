@@ -1142,7 +1142,8 @@ function updateRoom(run, input, deltaSeconds, pass = null) {
     bossEventSequence: partner ? previousBossEventSequence : previousBossEventSequence + bossEvents.length,
     itemAudioEvents: partner ? run.itemAudioEvents : [],
     itemAudioEventSequence: run.itemAudioEventSequence ?? 0,
-    flashes: partner ? run.flashes : [...updateFlashes(run.flashes, stepMs, targets, player), ...world.flashes], // o efeito em cima de um alvo vai junto com ele
+    // o efeito em cima de um alvo vai junto com ele; o aro do Bambolê, com o dono (run.slot). A passada do parceiro não passa tempo (0), só segue
+    flashes: [...updateFlashes(run.flashes, partner ? 0 : stepMs, targets, player, run.slot), ...(partner ? [] : world.flashes)],
     enemyFloor: partner ? run.enemyFloor : [...updateEnemyFloor(run.enemyFloor, stepMs), ...world.floor], // o gelo do Pinguino e o queijo quente
     enemyShots, // caroços, pizzas e anéis de vapor voando
     // A seta está segurada agora? (a Batuta só conta o golpe de uma seta apertada de novo, e não segurada)
@@ -1161,18 +1162,18 @@ function updateRoom(run, input, deltaSeconds, pass = null) {
   if (newSwing && next.swing.rear && next.player.attack) next.player = { ...next.player, attack: { ...next.player.attack, rear: true } }
   // O golpe não acerta quem está atrás de obstáculo (cada obstáculo conta com o tamanho da casa, veja getSwingBlockers)
   if (hitbox) next = hitWithSwing(next, hitbox, swingDirection, stats, getSwingBlockers(run.obstacles, pedestalBoxes))
-  // Co-op: estilhaços, projéteis e poças são do mundo (alvos, efeitos), então só a passada principal os anda
   if (!partner) {
     next = updateShards(next, deltaSeconds, solids)
-    next = updateProjectiles(next, deltaSeconds, solids, stats)
     next = updatePuddles(next, stepMs)
   }
-  // Projéteis com dono (a pena das Asas de Querubim e a estrela da Estrela-Guia): cada jogador anda os dele, na passada dele
-  // (veja updateOwnedProjectiles)
+  // Pedras, bananas e cocos têm dono (shot.slot): cada passada anda só com os do jogador da visão (no solo, slot é undefined)
+  next = updateProjectiles(next, deltaSeconds, solids, stats)
+  // Projéteis com dono da leva C (a pena das Asas de Querubim e a estrela da Estrela-Guia): cada jogador anda os dele, na
+  // passada dele (veja updateOwnedProjectiles)
   next = updateOwnedProjectiles(next, deltaSeconds, !partner)
   // A Auréola e a Pomba da Paz do jogador desta passada (o estado delas é dele, em effects: veja itemAuras.js)
   next = updateAuras(next, stepMs)
-  // Tênis de Mola: pisou num piso que o afetaria? Mostra o "boing" nos pés (é do jogador desta passada, nas duas)
+  // Tênis de Mola: pisou num piso que o afetaria? Mostra o "boing" nos pés (cada jogador, nos pés dele)
   if (hasFloorImmunity(run) && !stats.flying) next = showSpringBoing(next, getFloorEffect(floorObstacles, run.player), player.x, player.y)
   const killed = findNewKills(run.targets, next.targets)
   next = dropLuckyGrains(next, room, killed)

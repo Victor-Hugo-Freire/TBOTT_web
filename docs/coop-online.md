@@ -38,7 +38,7 @@ Cada quadro (30 por segundo) o host manda a run em três partes de texto JSON:
 
 | Parte | Conteúdo | Quando vai |
 |---|---|---|
-| `fixed` | seed, catálogos, `bosses` (saem da seed e dos catálogos e a simulação nunca altera) | uma vez, no começo |
+| `fixed` | seed, catálogos, `bosses`, `pedestalItems`, `branchPools` (saem da seed e dos catálogos e a simulação nunca altera) | uma vez, no começo |
 | `floor` | o andar: salas visitadas, limpas, drops, pedestais vazios. A simulação altera isto **no lugar** | só quando o texto muda (o host compara com o anterior) |
 | `state` | todo o resto da run: jogadores, vida, itens, efeitos, inimigos, tiros, transição, faixa | todo quadro |
 
