@@ -5,9 +5,10 @@ import { ITEM_PLACEHOLDERS } from '../src/data/itemPlaceholders.js'
 import { ITEM_SPRITES } from '../src/data/itemSprites.js'
 import { removePlayer, updateCoopRun, viewAs } from '../src/utils/coopRun.js'
 import { createEnemy } from '../src/utils/enemies.js'
+import { DOOR_POINTS } from '../src/utils/doors.js'
 import { generateFloor } from '../src/utils/floorGenerator.js'
 import { createSwing, startSwing } from '../src/utils/itemEffects.js'
-import { chargeGuitar, getWorldTimeScale, onSpecialItemsHurt, spreadPoison, stunOnFightStart } from '../src/utils/itensEspeciais.js'
+import { chargeGuitar, fireChord, getWorldTimeScale, onSpecialItemsHurt, spreadPoison, stunOnFightStart } from '../src/utils/itensEspeciais.js'
 import { APPEARANCE_SPRITES } from '../src/data/appearanceSprites.js'
 import { getVisibleItems } from '../src/utils/appearance.js'
 import { createPlayer } from '../src/utils/player.js'
@@ -365,6 +366,65 @@ describe('Guitarra', () => {
     assert.equal(lost(run, 'fora'), 0, 'quem está fora do cone não leva')
     assert.ok(run.flashes.some((flash) => flash.drawn === 'acorde'))
     assert.ok(run.effects.charge === null || run.effects.charge.ms <= 100, 'a carga recomeça do zero (a seta continua apertada)')
+  })
+
+  test('o acorde SOMA com os outros itens: o dano de ×3 multiplica os bônus, e cada acerto leva o veneno, o medo, a marca e o eco', () => {
+    // Um acorde já pronto (effects.chord), disparado direto, para medir o efeito de cada item
+    const chordAt = (items, fields = {}) => {
+      let run = fightRun(['guitarra', ...items], { gap: 120, ...fields })
+      run = { ...run, effects: { ...run.effects, chord: { direction: 'up', multiplier: 3 } } }
+      return fireChord(run, getRunStats(run), [])
+    }
+    closeTo(lost(chordAt(['dicionario'])), (3 + 1.5) * 3, 'Dicionário: +1,5 de dano e depois ×3')
+    assert.ok(chordAt(['gorgonzola']).targets[0].poisonMs > 0, 'envenena')
+    assert.ok(chordAt(['lanterna']).targets[0].fearImmuneMs > 0, 'assusta')
+    assert.ok(chordAt(['colher-de-pau']).targets[0].markMs > 0, 'marca')
+    assert.equal(chordAt(['saca-rolhas']).targets[0].corkHits, 1, 'o contador do Saca-Rolhas')
+    assert.equal(chordAt(['pandeiro']).projectiles.filter((shot) => shot.kind === 'eco').length, 1, 'o eco do Pandeiro')
+    assert.equal(chordAt(['capuz-do-assassino']).effects.hoodRoomKey, `${chordAt([]).floor.number}:${chordAt([]).roomId}`, 'a emboscada do Capuz')
+  })
+
+  test('o acorde conta como golpe: sai a pedra do Estilingue no 3º, e o God solta a luz do cetro', () => {
+    let run = fightRun(['guitarra', 'estilingue'], { gap: 120 })
+    for (let i = 0; i < 3; i++) {
+      run = { ...run, effects: { ...run.effects, chord: { direction: 'up', multiplier: 3 } } }
+      run = fireChord(run, getRunStats(run), [])
+    }
+    assert.equal(run.effects.swingCount, 3)
+    assert.ok(run.projectiles.some((shot) => shot.kind === 'pedra'), 'a pedra do 3º golpe')
+
+    let god = fightRun(['guitarra'], { gap: 120, fields: { characterId: 'tung-tung-god' } })
+    god = { ...god, effects: { ...god.effects, chord: { direction: 'up', multiplier: 3 } } }
+    god = fireChord(god, getRunStats(god), [])
+    assert.ok(god.targets[0].stunMs > 0 || god.targets[0].stunImmuneMs > 0, 'a luz do God atordoa')
+  })
+
+  test('o acorde abre a parede da Adega (3 batidas) e quebra obstáculos, como um golpe normal', () => {
+    const floor = generateFloor(1, 1)
+    const origin = floor.rooms.find((room) => room.secret)
+    const side = origin.secret.side
+    let run = createRun({ seed: 1, roomId: origin.id, characterId: 'x', catalog: TEST_CATALOG, items: ['guitarra'] })
+    const room = getCurrentRoom(run)
+    room.cleared = true
+    room.hits = 0
+    run.targets = []
+    run.player = createPlayer(DOOR_POINTS[side])
+    // Segura a seta para a parede: cada vez que a barra enche, sai um acorde (1 s de carga cada)
+    for (let frame = 0; frame < 20 * 3.3 && room.hits < 3; frame++) run = updateRun(run, { movement: { x: 0, y: 0 }, attackDirection: side }, STEP)
+    assert.equal(room.hits, 3, 'três acordes abrem a parede')
+  })
+
+  test('com o Arpão o acorde vira um raio: chega mais longe e fecha o cone', () => {
+    const chordHits = (items, x, y) => {
+      let run = fightRun(['guitarra', ...items], { gap: 100 })
+      run.targets = [enemyAt('alvo', x, y)]
+      run = { ...run, effects: { ...run.effects, chord: { direction: 'up', multiplier: 3 } } }
+      return lost(fireChord(run, getRunStats(run), []))
+    }
+    assert.equal(chordHits([], TUNG.x, TUNG.y - 400), 0, 'sem o Arpão, 400 u é longe demais')
+    assert.ok(chordHits(['arpao'], TUNG.x, TUNG.y - 400) > 0, 'com o Arpão chega')
+    assert.ok(chordHits([], TUNG.x + 200, TUNG.y - 200) > 0, 'sem o Arpão o cone aberto pega o do lado')
+    assert.equal(chordHits(['arpao'], TUNG.x + 200, TUNG.y - 200), 0, 'com o Arpão o cone fecha e esse não leva')
   })
 
   test('soltar a seta antes de a barra encher cancela: nenhum golpe sai', () => {

@@ -61,6 +61,7 @@ import {
   fireChord,
   fireSpecialShots,
   getBodySize,
+  getChordGeometry,
   getHurtMargin,
   getShopItemBonuses,
   getWorldTimeScale,
@@ -1105,6 +1106,12 @@ function updateRoom(run, input, deltaSeconds, pass = null) {
       swingCounted = true
     }
   }
+  // Guitarra: o acorde também quebra e rola os obstáculos, conta no tambor e na parede secreta da Adega (uma batida por acorde)
+  const chordArea = getChordGeometry(run)
+  if (chordArea) {
+    obstacles = hitObstacles(obstacles, chordArea.box, chordArea.chord.direction, player, pedestalBoxes)
+    if (hitsTarget(room, obstacles, chordArea.box, player, Boolean(run.drumDrop))) room.hits += 1
+  }
   if (!partner) {
     obstacles = updateRollingObstacles(obstacles, deltaSeconds, pedestalBoxes) // o que rola quebra também no pedestal
     obstacles = updateBreakingObstacles(obstacles, deltaSeconds)
@@ -1245,7 +1252,7 @@ function updateRoom(run, input, deltaSeconds, pass = null) {
     next = fireSpecialShots(next, hitbox, swingDirection, stats) // Espumante: a rolha; Pandeiro: o eco
   }
   next = hitWithRoll(next, stats, getSwingBlockers(run.obstacles, pedestalBoxes)) // Barril: a rolada acerta quem ela encosta
-  next = fireChord(next, stats) // Guitarra: o acorde solto neste quadro
+  next = fireChord(next, stats, getSwingBlockers(run.obstacles, pedestalBoxes)) // Guitarra: o acorde solto neste quadro (um golpe completo, soma com os outros itens)
   if (!partner) {
     next = updateShards(next, deltaSeconds, solids)
     next = updatePuddles(next, stepMs)

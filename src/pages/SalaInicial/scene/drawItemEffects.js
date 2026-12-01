@@ -312,7 +312,8 @@ function drawChord(ctx, flash) {
   ctx.fillStyle = '#ffd84a'
   ctx.beginPath()
   ctx.moveTo(0, 0)
-  ctx.arc(0, 0, flash.range * Math.min(1, progress * 3), -Math.PI / 4, Math.PI / 4)
+  const half = flash.cone ?? Math.PI / 4 // o cone fecha com o Arpão
+  ctx.arc(0, 0, flash.range * Math.min(1, progress * 3), -half, half)
   ctx.closePath()
   ctx.fill()
   ctx.restore()

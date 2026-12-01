@@ -538,6 +538,8 @@ function getSwingDamage(run, target, stats, withElixir) {
   // Saca-Rolhas: cada golpe anterior no mesmo alvo (target.corkHits) dá corkBonusPerHit a mais, até corkMaxBonus
   const corkscrew = getEffect(run, 'saca-rolhas')
   if (corkscrew?.corkBonusPerHit && target.corkHits > 0) damage += Math.min(corkscrew.corkMaxBonus ?? Infinity, corkscrew.corkBonusPerHit * target.corkHits)
+  // Guitarra: o acorde multiplica a soma de todos os bônus de dano deste golpe
+  if (run.swing.chordMultiplier) damage *= run.swing.chordMultiplier
   return damage
 }
 
