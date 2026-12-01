@@ -1,0 +1,38 @@
+{
+  "id": "cura",
+  "arquivo": "cura_sheet.png",
+  "frameWidth": 144,
+  "frameHeight": 168,
+  "quadros": 5,
+  "ms": [
+    80,
+    80,
+    80,
+    80,
+    80
+  ],
+  "framesPerRow": 5,
+  "escalaGrade": 3,
+  "pivo": "centro da celula (efeito: o jogo posiciona no ponto do disparo)",
+  "camadas": {
+    "efeito": "cura_sheet.png"
+  },
+  "camadas1x": {
+    "efeito": "cura_sheet@1x.png"
+  },
+  "animacoes": {
+    "cura": {
+      "linha": 0,
+      "quadros": 5,
+      "ms": [
+        80,
+        80,
+        80,
+        80,
+        80
+      ],
+      "acertos": [],
+      "emite": null
+    }
+  }
+}

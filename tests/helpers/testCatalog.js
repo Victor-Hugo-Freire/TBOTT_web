@@ -12,6 +12,20 @@ const ITEMS = [
     effect: { trigger: 'golpe-acerta', attackSpeedBonus: 0.25, moveSpeedMultiplier: 1.2, bonusDurationMs: 2000 },
   },
   {
+    id: 'asas-de-querubim',
+    name: 'Asas de Querubim',
+    rarity: 'especial',
+    roomTypes: ['god'],
+    effect: { trigger: 'golpe', flying: true, everySwings: 4, featherDamage: 3 },
+  },
+  {
+    id: 'aureola',
+    name: 'Auréola',
+    rarity: 'incomum',
+    roomTypes: ['god'],
+    effect: { trigger: 'passivo', haloRadius: 70, haloOrbs: 2, haloDamage: 1, haloTickMs: 500 },
+  },
+  {
     id: 'bambole',
     name: 'Bambolê',
     rarity: 'incomum',
@@ -127,6 +141,13 @@ const ITEMS = [
     effect: { trigger: 'terceiro-golpe', everySwings: 3, stoneDamage: 2, stoneBounces: 2 },
   },
   {
+    id: 'estrela-guia',
+    name: 'Estrela-Guia',
+    rarity: 'incomum',
+    roomTypes: ['god'],
+    effect: { trigger: 'terceiro-golpe', everySwings: 3, starDamage: 2.5 },
+  },
+  {
     id: 'lupa',
     name: 'Lupa',
     rarity: 'comum',
@@ -155,11 +176,25 @@ const ITEMS = [
     effect: { trigger: 'golpe-acerta', stunDurationMs: 800, restunDelayMs: 2000, maxHealthBonus: 2 },
   },
   {
+    id: 'pao-bento',
+    name: 'Pão Bento',
+    rarity: 'incomum',
+    roomTypes: ['god'],
+    effect: { trigger: 'pegar', maxHealthBonus: 2, healFull: true, bossRoomHeal: 2 },
+  },
+  {
     id: 'parmesao-curado',
     name: 'Parmesão Curado',
     rarity: 'comum',
     roomTypes: ['tesouro'],
     effect: { trigger: 'golpe', shards: 3, shardDamage: 1 },
+  },
+  {
+    id: 'pomba-da-paz',
+    name: 'Pomba da Paz',
+    rarity: 'incomum',
+    roomTypes: ['god'],
+    effect: { trigger: 'passivo', doveRange: 250, doveDamage: 2, doveEveryMs: 1600 },
   },
   {
     id: 'retrovisor',
@@ -183,11 +218,25 @@ const ITEMS = [
     effect: { trigger: 'golpe', spinInvincibleMs: 150, speedMultiplier: 1.1 },
   },
   {
+    id: 'sino',
+    name: 'Sino',
+    rarity: 'comum',
+    roomTypes: ['god'],
+    effect: { trigger: 'levar-dano', stunMs: 1500, restunDelayMs: 3000 },
+  },
+  {
     id: 'tenis-de-mola',
     name: 'Tênis de Mola',
     rarity: 'comum',
     roomTypes: ['tesouro'],
     effect: { trigger: 'passivo', speedMultiplier: 1.2, ignoresFloor: true },
+  },
+  {
+    id: 'vitral',
+    name: 'Vitral',
+    rarity: 'comum',
+    roomTypes: ['god'],
+    effect: { trigger: 'passivo', speedMultiplier: 1.1, enemyShotSpeedMultiplier: 0.6 },
   },
 ]
 

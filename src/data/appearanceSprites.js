@@ -35,6 +35,17 @@ import { getCharacterFolder } from './characterSprites.js'
 // Ordem de desenho das posições (pernas e tronco são do personagem)
 export const APPEARANCE_DRAW_ORDER = ['aura', 'atras', 'pernas', 'sapatos', 'tronco', 'frente']
 
+// Bater de asas das Asas de Querubim: uma camada com `frames` troca de imagem pelo relógio do voo (player.flyMs), em ciclos de 0,6 s como o
+// God (veja getAppearanceLayers). `path` é o primeiro quadro (a asa parada). Os arquivos são o normal e -f1 a -f5.
+const FLAP_FRAMES = 6
+
+function flapFrames(direction) {
+  const base = `/sprites/characters/tung-tung-sahur/aparencia/asas-de-querubim-${direction}`
+  const frames = [`${base}.png`]
+  for (let k = 1; k < FLAP_FRAMES; k++) frames.push(`${base}-f${k}.png`)
+  return frames
+}
+
 // Chave = id do item (o mesmo de itemSprites.js). layers.<direção> = null: a camada não aparece nessa direção.
 export const APPEARANCE_SPRITES = {
   'chifre-da-sorte': {
@@ -213,6 +224,39 @@ export const APPEARANCE_SPRITES = {
       left: { path: '/sprites/characters/tung-tung-sahur/aparencia/colher-de-pau-esquerda.png', position: 'frente' },
       right: { path: '/sprites/characters/tung-tung-sahur/aparencia/colher-de-pau-direita.png', position: 'frente' },
       up: { path: '/sprites/characters/tung-tung-sahur/aparencia/colher-de-pau-cima.png', position: 'frente' },
+    },
+  },
+  // Leva C (2026-12-01), itens da Sala do God. As Asas de Querubim ficam nas costas (de frente e de lado, atras do corpo; de costas,
+  // na frente) e GANHAM o slot das costas de qualquer outro item (quem voa tem de mostrar as asas, veja getVisibleItems). O God ja tem
+  // as dele: hiddenFor o esconde. A Auréola flutua em cima da cabeca e, como o chifre, tem imagem por personagem (perCharacter). O Sino
+  // fica pendurado no cinto (slot cintura, o mesmo do Bambole). Pao Bento, Pomba, Estrela-Guia e Vitral ficam sem camada.
+  'asas-de-querubim': {
+    slot: 'costas',
+    hiddenFor: ['tung-tung-god'],
+    layers: {
+      down: { path: '/sprites/characters/tung-tung-sahur/aparencia/asas-de-querubim-baixo.png', frames: flapFrames('baixo'), position: 'atras' },
+      left: { path: '/sprites/characters/tung-tung-sahur/aparencia/asas-de-querubim-esquerda.png', frames: flapFrames('esquerda'), position: 'atras' },
+      right: { path: '/sprites/characters/tung-tung-sahur/aparencia/asas-de-querubim-direita.png', frames: flapFrames('direita'), position: 'atras' },
+      up: { path: '/sprites/characters/tung-tung-sahur/aparencia/asas-de-querubim-cima.png', frames: flapFrames('cima'), position: 'frente' },
+    },
+  },
+  aureola: {
+    slot: 'cabeca',
+    perCharacter: true,
+    layers: {
+      down: { path: '/sprites/characters/tung-tung-sahur/aparencia/aureola-baixo.png', position: 'frente' },
+      left: { path: '/sprites/characters/tung-tung-sahur/aparencia/aureola-esquerda.png', position: 'frente' },
+      right: { path: '/sprites/characters/tung-tung-sahur/aparencia/aureola-direita.png', position: 'frente' },
+      up: { path: '/sprites/characters/tung-tung-sahur/aparencia/aureola-cima.png', position: 'frente' },
+    },
+  },
+  sino: {
+    slot: 'cintura',
+    layers: {
+      down: { path: '/sprites/characters/tung-tung-sahur/aparencia/sino-baixo.png', position: 'frente' },
+      left: { path: '/sprites/characters/tung-tung-sahur/aparencia/sino-esquerda.png', position: 'frente' },
+      right: { path: '/sprites/characters/tung-tung-sahur/aparencia/sino-direita.png', position: 'frente' },
+      up: { path: '/sprites/characters/tung-tung-sahur/aparencia/sino-cima.png', position: 'frente' },
     },
   },
   'elixir-eletrico': {

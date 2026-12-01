@@ -28,4 +28,11 @@ export const ITEM_BANNERS = {
   'sapatilha-de-ponta': 'Gira antes de levar',
   'coco-do-patapim': 'Cai do céu, não da árvore',
   'capuz-do-assassino': 'O primeiro golpe não avisa',
+  'asas-de-querubim': 'Voa como um anjinho',
+  aureola: 'Luz que protege e queima',
+  'pao-bento': 'Abençoado e quentinho',
+  sino: 'Badala e assusta',
+  'pomba-da-paz': 'A paz também bica',
+  'estrela-guia': 'Siga a estrela',
+  vitral: 'Colorido e lento',
 }
