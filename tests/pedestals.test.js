@@ -388,7 +388,8 @@ describe('Fliperama: o pedestal à frente do tambor', () => {
     assert.equal(getArcadeItem(run(['b'])), 'a', 'com o primeiro, sai o outro')
     assert.equal(getArcadeItem(run(['a', 'b'])), null, 'com os dois, os grãos')
     assert.equal(getArcadeItem({ itemPools: {}, items: [] }), null)
-    assert.equal(getArcadeItem({ itemPools: buildItemPools(9, TEST_CATALOG), items: [] }), 'chifre-da-sorte')
+    const pools = buildItemPools(9, TEST_CATALOG)
+    assert.equal(getArcadeItem({ itemPools: pools, items: [] }), pools.fliperama[0], 'o primeiro da lista da seed (o Chifre da Sorte ou o Dado)')
   })
 
   test('os dois itens do Fliperama saem na ordem da seed: a lista tem os dois, sem repetir', () => {

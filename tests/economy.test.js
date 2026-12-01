@@ -5,7 +5,7 @@ import { getArcadeMachineBox, rollArcadePrize } from '../src/utils/arcade.js'
 import { getRoomDoors, SIDE_VECTORS } from '../src/utils/doors.js'
 import { DROP_APPEAR_MS } from '../src/utils/drops.js'
 import { generateFloor } from '../src/utils/floorGenerator.js'
-import { getRoomPedestals } from '../src/utils/pedestals.js'
+import { getArcadeItem, getRoomPedestals } from '../src/utils/pedestals.js'
 import { createPlayer } from '../src/utils/player.js'
 import { normalizeProgressPayload } from '../src/utils/progress.js'
 import { getCellRect } from '../src/utils/roomLayout.js'
@@ -264,14 +264,15 @@ describe('Fliperama: o tambor', () => {
     assert.equal(getCurrentRoom(run).plays, 0)
   })
 
-  test('o prêmio só aparece quando o tambor para; "nada" avisa; o Chifre sai uma vez e cai no pedestal', () => {
+  test('o prêmio só aparece quando o tambor para; "nada" avisa; o item do Fliperama sai uma vez e cai no pedestal', () => {
     let run = runIn('fliperama', { grains: 99 })
     const room = getCurrentRoom(run)
     const { seed } = run
+    const prizeId = getArcadeItem(run) // o 1º item da lista do Fliperama nesta seed (o Chifre da Sorte ou o Dado)
     let sawNothing = false
     let sawDrop = false
     for (let turn = 0; turn < 20 && !(room.prize && sawNothing && sawDrop); turn++) {
-      const expected = rollArcadePrize(seed, 1, room, room.plays, room.prize ? null : 'chifre-da-sorte')
+      const expected = rollArcadePrize(seed, 1, room, room.plays, room.prize ? null : prizeId)
       const dropsBefore = room.drops.length
       run = play(run)
       if (expected.kind === 'graos' || expected.kind === 'garfo') {
@@ -284,15 +285,15 @@ describe('Fliperama: o tambor', () => {
         assert.equal(room.drops.length, dropsBefore)
         sawNothing = true
       }
-      if (expected.kind === 'item') assert.equal(getRoomPedestals(run, room)[0].itemId, 'chifre-da-sorte')
+      if (expected.kind === 'item') assert.equal(getRoomPedestals(run, room)[0].itemId, prizeId)
     }
-    assert.equal(room.prize, 'chifre-da-sorte', 'em 20 jogadas, o Chifre saiu')
+    assert.equal(room.prize, prizeId, 'em 20 jogadas, o item saiu')
     assert.ok(sawNothing && sawDrop)
 
-    // pegar o Chifre: entra nos itens; depois disso, o prêmio do item vira grãos
+    // pegar o item: entra nos itens; depois disso, o prêmio do item vira grãos
     const pedestal = getRoomPedestals(run, room)[0]
     run = touch(run, pedestal.x, pedestal.y + 21)
-    assert.ok(run.items.includes('chifre-da-sorte'))
+    assert.ok(run.items.includes(prizeId))
     for (let play = room.plays; play < room.plays + 30; play++) {
       assert.notEqual(rollArcadePrize(seed, 1, room, play, null).kind, 'item')
     }

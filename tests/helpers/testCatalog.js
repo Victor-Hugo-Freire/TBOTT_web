@@ -147,6 +147,13 @@ const ITEMS = [
     effect: { trigger: 'levar-dano', spikes: 8, spikeDamage: 3, maxHealthCost: 2 },
   },
   {
+    id: 'dado',
+    name: 'Dado',
+    rarity: 'incomum',
+    roomTypes: ['fliperama'],
+    effect: { trigger: 'entrar-em-sala', damageBonus: 1, attackSpeedBonus: 0.3, speedMultiplier: 1.25, damageRolls: [3, 6], attackSpeedRolls: [4, 6], speedRolls: [5, 6] },
+  },
+  {
     id: 'dente-de-tubarao',
     name: 'Dente de Tubarão',
     rarity: 'especial',

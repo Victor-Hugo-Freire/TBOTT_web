@@ -1589,6 +1589,22 @@ export const ITEM_SPRITES = {
     icon: '/sprites/items/arpao/arpao-icone.png',
     variants: {},
   },
+  dado: {
+    id: 'dado',
+    path: '/sprites/items/dado/dado.png',
+    scale: 3,
+    frameWidth: 100,
+    frameHeight: 128,
+    feetX: 50,
+    feetPadding: 10,
+    framesPerRow: 6,
+    animations: {
+      pedestal: { row: 0, frames: 6, durations: [120, 120, 120, 120, 120, 120] },
+      coleta: { row: 1, frames: 6, durations: [90, 90, 90, 160, 160, 120] },
+    },
+    icon: '/sprites/items/dado/dado-icone.png',
+    variants: {}, // o aviso com o número que saiu é desenhado por código (sem folha)
+  },
 }
 
 // Garfo (abre porta trancada) e grão de café (moeda). No preço, o quadro N-1 é o preço N.

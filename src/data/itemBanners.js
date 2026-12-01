@@ -62,4 +62,5 @@ export const ITEM_BANNERS = {
   'meia-fedida': 'Cheira mal de longe',
   'gato-preto': 'Sete vidas, uma por vez',
   arpao: 'Longe e fino',
+  dado: 'Role e veja',
 }

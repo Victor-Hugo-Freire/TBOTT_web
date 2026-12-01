@@ -79,6 +79,7 @@ import {
   updateMirrorBall,
   updateSpecialShots,
 } from './itensEspeciais.js'
+import { armRoomDice, getDiceBonuses } from './itensFliperama.js'
 import {
   dropEntryBombs,
   getEmptyHeartDamage,
@@ -231,7 +232,7 @@ export function getCurrentRoom(run) {
 // O voo vem da ficha (God) ou de um item de voo (canFly, em itensGod.js): quem pega as Asas passa a sobrevoar na hora.
 export function getRunStats(run) {
   const base = { ...getBaseStats(run.characterId), flying: canFly(run.characterId, run.items, run.catalog) }
-  const bonuses = [...getItemBonuses(run), ...getGodItemBonuses(run), ...getShopItemBonuses(run), ...getPactItemBonuses(run)]
+  const bonuses = [...getItemBonuses(run), ...getGodItemBonuses(run), ...getShopItemBonuses(run), ...getPactItemBonuses(run), ...getDiceBonuses(run)]
   const stats = getPlayerStats(base, bonuses)
   // Olho do Tralalero: o dano a mais depende da vida máxima (a conta acima), então só entra numa segunda conta
   const eyeDamage = getEmptyHeartDamage(run, stats.maxHealth)
@@ -631,7 +632,7 @@ function enterRoom(run, floor, room, position, direction = 'down') {
     drumDrop = { elapsedMs: 0 }
   }
   // Com inimigos vivos na sala, o escudo do Caldo arma
-  const entered = dropEntryBombs(armRoomShield({
+  const entered = dropEntryBombs(armRoomDice(armRoomShield({
     ...run,
     entry: { x: position.x, y: position.y }, // por onde ele entrou: o Gato Preto o traz de volta aqui depois da poça do Tralalero
     drumDrop, // { elapsedMs } enquanto o tambor cai do céu (veja getDrumFall), senão null
@@ -664,7 +665,7 @@ function enterRoom(run, floor, room, position, direction = 'down') {
     touchingPedestal: null, // id do pedestal que ele estava tocando no quadro anterior (o aviso sai só no começo)
     touchingMachine: false, // Fliperama: ele estava encostado no tambor no quadro anterior (uma jogada por encostada)
     arcadeSpin: null, // Fliperama: o tambor girando, { roomId, elapsedMs, prize }
-  })) // as bombas das Asas do Bombardiro caem nos inimigos da sala nova
+  }))) // o Dado rola e as bombas das Asas do Bombardiro caem nos inimigos da sala nova
   return placePartners(entered, position, direction)
 }
 
@@ -687,13 +688,15 @@ function placePartners(run, position, direction) {
     const spot = { x: position.x + sideways.x * (index + 1), y: position.y + sideways.y * (index + 1) }
     const player = other.death ? { ...other.player, ...spot } : { ...createPlayer(spot), direction }
     // O escudo do Caldo é de cada sala: arma de novo, com os itens dele, se houver inimigo vivo
-    const armed = armRoomShield({ ...run, items: other.items, effects: { ...other.effects, shieldHits: 0 } })
+    // O Dado dele rola na sala nova; o aviso do número que saiu é só dele (sem Dado, o aviso que fica é o dele mesmo)
+    const armed = armRoomDice(armRoomShield({ ...run, items: other.items, effects: { ...other.effects, shieldHits: 0 } }))
     // As bombas das Asas do Bombardiro de cada jogador vivo caem na sala nova (cada bomba guarda o dono, slot)
     if (!other.death) projectiles = dropEntryBombs({ ...run, items: other.items, slot: other.slot, projectiles }).projectiles
     return {
       ...other,
       player,
       effects: armed.effects,
+      notice: armed.notice === run.notice ? other.notice : armed.notice,
       slip: null,
       swingCounted: false,
       swing: createSwing(),
@@ -1008,10 +1011,13 @@ function updateRoom(run, input, deltaSeconds, pass = null) {
   // o giro, que continua batendo: só a banana não sai de novo enquanto a outra voa (veja throwBanana)
   const bananaBlocks = hasBananaInFlight(run) && !getEffect(run, 'bambole')?.spinRange
   // Guitarra: segurar a seta carrega o acorde em vez de bater (veja chargeGuitar)
-  const guitar = chargeGuitar(run, input.attackDirection, deltaSeconds * 1000)
+  // A carga anda na velocidade do golpe: itens que fazem atacar mais rápido (e o bônus do Dado) enchem a barra mais depressa
+  const guitar = chargeGuitar(run, input.attackDirection, deltaSeconds * 1000 * stats.attackSpeed)
   run = guitar.run
   const attackDirection = bananaBlocks ? null : guitar.attackDirection
-  let player = updatePlayer(run.player, { movement, attackDirection }, deltaSeconds, {
+  // Barril: durante a rolada o Tung só vai para onde ela manda (andar para o outro lado não a enfraquece)
+  const rolling = Boolean(run.effects.roll)
+  let player = updatePlayer(run.player, { movement: rolling ? { x: 0, y: 0 } : movement, attackDirection }, deltaSeconds, {
     solids: playerSolids,
     speedMultiplier: effect.speedMultiplier,
     stats,
@@ -1239,7 +1245,8 @@ function updateRoom(run, input, deltaSeconds, pass = null) {
     next = startSwing(next, !run.attackHeld, stats)
     next = startGodSwing(next) // Asas de Querubim: este é o golpe da pena? (depois de startSwing, que conta o golpe)
     next = startSpecialSwing(next) // Barril (rolada), Espumante (rolha) e Pandeiro (eco)
-    next = startPactSwing(next) // Arpão: o golpe vira estocada
+    // Barril: no quadro em que a rolada começa o Tung não anda para o lado em que vinha (ele vira para o golpe e rola dali)
+    if (!run.effects.roll && next.effects.roll) next.player = { ...next.player, x: run.player.x, y: run.player.y }
     next = startPactSwing(next) // Arpão: o golpe vira estocada
   }
   // Retrovisor: o golpe que bate para trás mostra também o arco de trás (veja getRearAttackArc)
@@ -1509,7 +1516,7 @@ export function toggleTrainingTarget(run) {
   const rect = getCellRect(cell.col, cell.row)
   const target = createTrainingTarget({ x: rect.x + rect.width / 2, y: rect.y + rect.height * 0.75 })
   // Com o alvo na sala, o escudo do Caldo arma, como ao entrar numa sala com inimigos
-  return armRoomShield({ ...run, targets: [...run.targets, target] })
+  return armRoomDice(armRoomShield({ ...run, targets: [...run.targets, target] }))
 }
 
 // Recompensa da sala limpa na sala atual (drops.js).

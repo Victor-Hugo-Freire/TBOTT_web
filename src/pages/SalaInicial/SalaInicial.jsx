@@ -7,6 +7,7 @@ import { getDeathCauseLabel } from '../../utils/health.js'
 import { CONSUMABLE_INFO } from '../../data/economy.js'
 import { CONSUMABLE_SPRITES } from '../../data/itemSprites.js'
 import { buildBossCatalog, buildEnemyCatalog, buildItemCatalog } from '../../utils/itemCatalog.js'
+import { getDiceRoll } from '../../utils/itensFliperama.js'
 import { getExtraLives } from '../../utils/itensPacto.js'
 import { findNearbyPedestal, getRoomPedestals } from '../../utils/pedestals.js'
 import { applyEndedRun, ENDED_RUN_STORAGE_KEY, normalizeProgressPayload } from '../../utils/progress.js'
@@ -770,6 +771,7 @@ export default function SalaInicial() {
         health: run.health,
         maxHealth: getRunStats(run).maxHealth,
         extraLives: getExtraLives(run),
+        diceRoll: getDiceRoll(run),
         grains: run.grains,
         forks: run.forks,
         left: toScreenX(screen.left + 20),
@@ -789,7 +791,7 @@ export default function SalaInicial() {
         drawItemInfo(ctx, {
           item: getPedestalInfo(run, nearby),
           left: toScreenX(screen.left + 20),
-          top: getHudBottom(hudTop, pixelSize) + pixelSize * 4,
+          top: getHudBottom(hudTop, pixelSize, getDiceRoll(run) !== null) + pixelSize * 4,
           maxWidth: Math.round(Math.min(canvas.width * 0.34, 460 * pixelRatio)),
           fontSize: Math.round(Math.max(13, 17 * view.scale) * pixelRatio),
         })

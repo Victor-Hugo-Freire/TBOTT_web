@@ -180,6 +180,17 @@ describe('Barril', () => {
     closeTo(lost(run), 3.6)
   })
 
+  test('andando para um lado e batendo para o outro, o Tung vira para o golpe e rola 220 u para esse lado (o andar não enfraquece a rolada)', () => {
+    let run = fightRun(['barril'], { gap: 400 })
+    run.player = createPlayer({ x: 1000, y: 560 }) // longe da parede da esquerda
+    const x0 = run.player.x
+    run = updateRun(run, { movement: { x: 1, y: 0 }, attackDirection: 'left' }, STEP) // anda para a direita e bate para a esquerda
+    assert.equal(run.player.direction, 'left', 'virou para o lado do golpe')
+    assert.equal(run.player.x, x0, 'no quadro em que a rolada começa ele não anda para o lado em que vinha')
+    for (let i = 0; i < 6; i++) run = updateRun(run, { movement: { x: 1, y: 0 }, attackDirection: null }, STEP) // a rolada dura 300 ms; ele continua apertando a direita
+    assert.ok(Math.abs(x0 - run.player.x - 220) < 6, `rolou ${Math.round(x0 - run.player.x)} u para a esquerda`)
+  })
+
   test('fica invencível enquanto rola, e a caixa do golpe normal não acerta (quem acerta é a rolada)', () => {
     let run = fightRun(['barril'], { gap: 400 })
     run = updateRun(run, PRESS_UP, STEP)
@@ -366,6 +377,21 @@ describe('Guitarra', () => {
     assert.equal(lost(run, 'fora'), 0, 'quem está fora do cone não leva')
     assert.ok(run.flashes.some((flash) => flash.drawn === 'acorde'))
     assert.ok(run.effects.charge === null || run.effects.charge.ms <= 100, 'a carga recomeça do zero (a seta continua apertada)')
+  })
+
+  test('a barra enche mais depressa com itens que fazem atacar mais rápido', () => {
+    const framesToChord = (items) => {
+      let run = fightRun(['guitarra', ...items], { gap: 150 })
+      for (let frames = 1; frames <= 60; frames++) {
+        run = updateRun(run, PRESS_UP, STEP)
+        if (run.flashes.some((flash) => flash.drawn === 'acorde')) return frames
+      }
+      return Infinity
+    }
+    const normal = framesToChord([])
+    const fast = framesToChord(['macarrao-de-piscina']) // golpe muito mais rápido
+    assert.ok(normal >= 20 && normal <= 22, `sem item: ${normal} quadros (1 s)`)
+    assert.ok(fast < normal * 0.8, `com o Macarrão de Piscina: ${fast} quadros`)
   })
 
   test('o acorde SOMA com os outros itens: o dano de ×3 multiplica os bônus, e cada acerto leva o veneno, o medo, a marca e o eco', () => {

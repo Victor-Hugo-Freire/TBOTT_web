@@ -29,37 +29,39 @@ import { hashSoloScenario, SOLO_CHECKPOINTS, SOLO_SCENARIOS } from './helpers/so
 // de Espelho a cada 0,75 s e Sapato de Sapateado a cada 0,6 s): o catálogo faz parte do estado, então só os números do catálogo mudaram.
 // Regravados de novo em 01/12/2026: a Guitarra perdeu a chave chordMinMs do catálogo (o acorde só sai com a barra cheia).
 // Regravados no merge da leva D (Pacto) com a Loja, a Adega e o Palco (01/12/2026): o catálogo tem os 59 itens e o sorteio das listas mudou.
+// Regravados com o Dado (Fliperama) no catálogo, que tem 60 itens (01/12/2026): com o catálogo sem o Dado os 14 hashes de antes deram iguais,
+// ou seja, o código novo não muda o solo; mudou só o sorteio da lista do Fliperama (run.itemPools), que está no estado.
 // Os números são arredondados na 6ª casa. Se só trocar a versão do Node e os hashes mudarem sem nenhuma mudança
 // no código, a conta de ponto flutuante do motor mudou: confira com o git stash antes de regravar.
 const EXPECTED_HASHES = [
   // andar 1, seed 1
-  ['de1363c84f296f6f', 'c2af4c06aa23348f', '10f7a8ccac3d3ed3', 'cf2c9d9641f12f4c'],
+  ['b2d8a4921f322a7b', 'c87a1f3a594e8c45', 'b5a9c7fa136ff390', '4f3e32b50b458040'],
   // andar 2, seed 7
-  ['c5c794fe054e4d38', '3a3d5f5d421f2bd5', 'db505facf8900640', '1dd38127ab6c0d5a'],
+  ['1dce24f48305280e', '15bdd044b6369ffe', '47b71c02e6da2522', '01bf789cf310b326'],
   // andar 3, seed 42, com itens e grãos
-  ['2fbb34ab6770a77d', '8b26fd72ede0146f', 'd4b780fdb6492a9f', '3c025565dea2f179'],
+  ['102c34e1aaa49744', '85d680186288ddf8', 'b58eb4ac31d6e161', '32300ecff2201a7d'],
   // andar 4, seed 99
-  ['1824f25eba1dde16', '1832298a49ee3284', '94d2457ca317f881', '6280a64acbbae547'],
+  ['de876ce2fdeb5dd3', '145f854fc9a64565', '655a306e3c71a974', 'fa9ead54231d722b'],
   // andar 5, seed 1234, sala do chefe final
-  ['8e9bffe227da59cb', '2c9789ed8f209fc8', 'caf9c6110721055f', 'caf9c6110721055f'],
+  ['e04aa552f9ed67c3', '4558c011004f82bb', 'd355bd4be03adc76', 'd355bd4be03adc76'],
   // andar 1, seed 5, sala do chefe
-  ['8e35f70b14b28b71', '2e5f8b8e46eee8b6', '68f65ad32251cb50', '1da3837a24fbb815'],
+  ['75cf8b226dcfd6b1', '70c38e069f74774b', '027cec9a8b715a0b', '9fb4d907b91f79b8'],
   // andar 2, seed 3, todos os itens
-  ['9934c5e9e6572bcd', 'd2336ba5a7f51843', 'd20f2ec29d30bd7a', '2494c8550ea97b6b'],
+  ['b7c25fb0efef0521', '7524fb44370f9135', 'c0c89f8b2ce18bbe', '40499fcd771e4ac9'],
   // andar 1, seed 11, sem proteção (morre)
-  ['ca267be9216969bc', '721be1437096218a', '721be1437096218a', '721be1437096218a'],
+  ['2b7954bdc64aaa20', '5c78b41ee0c50ac7', '5c78b41ee0c50ac7', '5c78b41ee0c50ac7'],
   // andar 2, seed 7, começa na sala do tesouro (pega o item)
-  ['c958e15fa5518d97', '1328429f081ebaf1', '64d0b503f365bf5b', 'd0fe1ad37bdfc64e'],
+  ['92f66ca6ab204977', 'b4b04f2c868ee36a', '279a650c11a1c163', '696819377d6918ff'],
   // andar 3, seed 21, começa na Loja (compra)
-  ['6cecccf0235bdc2d', '5d54de6a235d3224', 'd14b1a1f64de0a2e', '4eb50f122014c505'],
+  ['215f9d6cea24c65d', '1209d685c3e8c71b', 'b93bf4ed6f9b224d', 'e3f664cc4a868825'],
   // andar 1, seed 2, Cinquecento Turbo
-  ['92d91ac9ff5a7e41', '15fad42e6f94a04e', 'bc5697a0611f97e0', '9a959d104ff76c2b'],
+  ['e64ea16dd34ec19c', 'fea8b2fb278c6a91', '1290d41c941be578', '6f4ed06933a80ad0'],
   // andar 4, seed 1, Bombardiro Crocodilo
-  ['32b56f34594fdebf', '647d1000d54515f7', '0c24b0fcefc5281f', 'e98d7ab1603cbe18'],
+  ['b8021494de3667a2', '125637e583285535', 'b600e1ce1ff83907', 'adcaefd6a8193769'],
   // andar 3, seed 42, Cappuccino Assassino
-  ['408f614f7d5cc1b4', '5ca8953fbca9c074', '0f87269d4986b41e', '2239548984091933'],
+  ['89edaa5620be3054', '16a0bfb152ff8d14', '1304b8dbe97b518e', '6cac271231452b88'],
   // andar 2, seed 3, itens das levas A e B
-  ['3fc3b7459a2c74a4', '24bd13a333d85893', 'b3475ae372a47f72', '16ae23d987641291'],
+  ['f332564f832962bb', 'a5cba03c49859485', 'd4fa5081bd3d062d', 'c11891a647e890cc'],
 ]
 
 describe('solo igual antes e depois do co-op', () => {
