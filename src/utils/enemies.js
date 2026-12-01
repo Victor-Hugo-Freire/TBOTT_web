@@ -2,6 +2,7 @@ import { BOSS_BASE_HEIGHT, BOSS_BASE_WIDTH_SHARE, BOSS_BODIES, BOSS_CONTACT_DEPT
 import { CONTACT_DEPTH, CONTACT_WIDTH_SHARE, ENEMY_BODIES, FLYING_ENEMIES, STAGE, START_WAIT_MS } from '../data/enemyBehavior.js'
 import { BOSS_BEHAVIORS, updateClone } from './bossBehaviors.js'
 import { overlaps } from './collision.js'
+import { nearestPlayer, tagHits } from './coopTargets.js'
 import { createEnemyFlash, ENEMY_BEHAVIORS, explodeIfLit, getEnemySprite, getIdleAnimation, setAnimation, settleOnFloor } from './enemyBehaviors.js'
 import { createChaseMap, getHazardBoxes } from './enemyPath.js'
 import { createRandom, mixSeed, pick } from './random.js'
@@ -152,12 +153,17 @@ export function updateEnemies(targets, world) {
   world.hazardBoxes = getHazardBoxes(world.floorObstacles ?? [])
   world.pathSolids = [...world.solids, ...world.hazardBoxes]
   world.chaseMap = createChaseMap(world.pathSolids, world.player)
+  // Co-op (world.players, veja coopTargets.js): um mapa de caminho por jogador, e cada inimigo age com o jogador mais perto
+  const players = world.players ?? null
+  const leadPlayer = world.player
+  const leadChaseMap = world.chaseMap
+  const chaseMaps = players ? new Map(players.map((player) => [player.slot, createChaseMap(world.pathSolids, player)])) : null
   world.enemies = targets
   world.shields = []
   // inimigos que um chefe chamou neste quadro: { enemyId, id, x, y } (as almôndegas da Nonna, do catálogo de inimigos)
   // ou { cloneOf: chefe, id, x, y } (os clones do Cappuccino)
   world.spawns = []
-  const next = targets.map((target) => {
+  const updateTarget = (target) => {
     if (!target.enemyId) return target
     if (target.dead) {
       // O clone que caiu some numa fumaça (no lugar da morte)
@@ -173,7 +179,19 @@ export function updateEnemies(targets, world) {
     if (enemy.waitMs > 0) return settleOnFloor(setAnimation({ ...enemy, waitMs: Math.max(0, enemy.waitMs - stepMs) }, getIdleAnimation(enemy)), world)
     const behavior = enemy.clone ? updateClone : (ENEMY_BEHAVIORS[enemy.enemyId] ?? BOSS_BEHAVIORS[enemy.enemyId])
     return settleOnFloor(behavior ? behavior(enemy, world) : enemy, world)
+  }
+  const next = targets.map((target) => {
+    if (!players || !target.enemyId) return updateTarget(target)
+    const near = nearestPlayer(players, target)
+    world.player = near
+    world.chaseMap = chaseMaps.get(near.slot)
+    const hitsBefore = world.hits.length
+    const updated = updateTarget(target)
+    tagHits(world.hits, hitsBefore, near.slot)
+    return updated
   })
+  world.player = leadPlayer
+  world.chaseMap = leadChaseMap
   const shielded = next.map((target) => (world.shields.includes(target.id) && isTargetable(target) ? { ...target, shielded: true } : target))
   // O chefe morreu: quem ele chamou (minion) morre junto, até escondido (e o clone some na fumaça)
   const bossDead = shielded.some((target) => target.boss && target.dead)
