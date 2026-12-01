@@ -1,5 +1,6 @@
 import { overlaps } from './collision.js'
-import { createDrawnFlash, createFlash, createSwing, DIRECTION_VECTORS, getEffect, hitTargets } from './itemEffects.js'
+import { createDrawnFlash, createFlash, DIRECTION_VECTORS, endSwing, getEffect, hitTargets, hitWithSwing, startSwing } from './itemEffects.js'
+import { fireGodShots, startGodSwing } from './itensGod.js'
 import { moveRoomPlayer, PLAYER_FEET_BOX, ROOM_FLOOR, ROOM_PLAYER_SPEED } from './roomMovement.js'
 import { damageTarget, findSwingHits, getTargetBox, isTargetable, poisonTarget, pushTarget, stunTarget } from './targets.js'
 
@@ -212,11 +213,11 @@ const ECHO_BOX_PAD = 10 // Pandeiro: o quanto a caixa do eco passa da caixa do g
 
 // Um golpe novo começou (depois de startSwing, que já contou o golpe): este golpe é uma rolada (Barril)? Solta a rolha (Espumante)?
 // Vem o eco (Pandeiro)?
-export function startSpecialSwing(run) {
+export function startSpecialSwing(run, forcedDirection = null) {
   const swing = { ...run.swing }
   const effects = { ...run.effects }
   const flashes = [...run.flashes]
-  const direction = run.player.attack?.direction ?? run.player.direction
+  const direction = forcedDirection ?? run.player.attack?.direction ?? run.player.direction
   const barrel = getEffect(run, 'barril')
   if (barrel?.rollDistance) {
     swing.roll = true // a caixa do golpe não acerta: quem acerta é a rolada (hitWithRoll)
@@ -337,27 +338,69 @@ export function chargeGuitar(run, attackDirection, stepMs) {
 }
 
 // O acorde saiu neste quadro (effects.chord): acerta quem está no cone de chordRange u na direção dele, por um golpe novo
-export function fireChord(run, stats) {
+// Onde o acorde acerta (effects.chord, ou null sem acorde): o alcance, a caixa comprida na direção dele e o quanto o cone abre (coseno do
+// ângulo). Com o Arpão, o acorde vira um raio: alcança mais longe (a metade do aumento da estocada) e o cone fecha na mesma proporção da
+// largura da estocada. Serve ao acorde (fireChord) e também ao que ele quebra e abre (obstáculos, tambor e a parede da Adega, no run.js).
+export function getChordGeometry(run) {
   const chord = run.effects.chord
-  if (!chord) return run
+  if (!chord) return null
   const guitar = getEffect(run, 'guitarra')
+  const harpoon = getEffect(run, 'arpao')
   const vector = DIRECTION_VECTORS[chord.direction]
   const { x, y } = run.player
+  let range = guitar?.chordRange ?? 0
+  let cone = CHORD_CONE
+  if (harpoon?.thrustReach) {
+    range *= 1 + (harpoon.thrustReach - 1) / 2
+    cone = Math.cos((Math.PI / 4) * (harpoon.thrustWidth ?? 1))
+  }
+  const thickness = range / 1.25 * (harpoon?.thrustWidth ?? 1)
+  const horizontal = chord.direction === 'left' || chord.direction === 'right'
+  const box = {
+    x: horizontal ? (vector.x > 0 ? x : x - range) : x - thickness / 2,
+    y: horizontal ? y - thickness / 2 - 30 : (vector.y > 0 ? y - 60 : y - range),
+    width: horizontal ? range : thickness,
+    height: horizontal ? thickness : range + 60,
+  }
+  return { chord, vector, range, cone, box }
+}
+
+export function fireChord(run, stats, solids = []) {
+  const chord = run.effects.chord
+  if (!chord) return run
+  const { vector, range, cone, box } = getChordGeometry(run)
+  const { x, y } = run.player
+  // O acorde é um golpe de verdade para os outros itens e SOMA com todos os efeitos deles: conta no ritmo (Estalinhos, Estilingue, Coco),
+  // sorteia o crítico (Lupa), a emboscada (Capuz), o raio (Elixir), o golpe de trás (Retrovisor), o giro (Bambolê), a banana (Bumerangue), a
+  // rolada (Barril), a rolha (Espumante) e o eco (Pandeiro); cada acerto leva o veneno, o medo, o puxão, a marca, a luz do God e o respingo do
+  // Sabor. O dano de ×3 (chordMultiplier) multiplica a soma de todos os bônus de dano do golpe.
+  let next = { ...run, effects: { ...run.effects, chord: null } }
+  next = startSwing(next, true, stats)
+  next = startGodSwing(next)
+  next = startSpecialSwing(next, chord.direction)
+  next = { ...next, swing: { ...next.swing, chordMultiplier: chord.multiplier } }
+  // A caixa do acorde (comprida, na direção dele): ela acerta pelo caminho do golpe normal e solta os tiros dos itens
+  next = hitWithSwing(next, box, chord.direction, stats, solids)
+  next = fireGodShots(next, box, chord.direction)
+  next = reflectEnemyShots(next, box)
+  next = fireSpecialShots(next, box, chord.direction, stats)
+  // O resto do cone (quem a caixa não pegou) leva o acorde também, pelo mesmo caminho de acerto
   const indexes = []
-  for (let index = 0; index < run.targets.length; index++) {
-    const target = run.targets[index]
-    if (!isTargetable(target)) continue
+  for (let index = 0; index < next.targets.length; index++) {
+    const target = next.targets[index]
+    if (!isTargetable(target) || next.swing.hitIds.includes(target.id)) continue
     const dx = target.x - x
     const dy = target.y - target.height / 2 - (y - 50)
     const distance = Math.hypot(dx, dy)
-    if (distance > (guitar?.chordRange ?? 0) + target.width / 2) continue
-    if (distance > 0 && (dx * vector.x + dy * vector.y) / distance < CHORD_CONE) continue
+    if (distance > range + target.width / 2) continue
+    if (distance > 0 && (dx * vector.x + dy * vector.y) / distance < cone) continue
     indexes.push(index)
   }
-  const flash = { ...createDrawnFlash('acorde', x, y - 50, guitar?.chordRange ?? 0, CHORD_FLASH_MS), angle: Math.atan2(vector.y, vector.x) }
+  const flash = { ...createDrawnFlash('acorde', x, y - 50, range, CHORD_FLASH_MS), angle: Math.atan2(vector.y, vector.x), cone: Math.acos(cone) }
   const notes = createFlash('guitarra', 'notas', x, y - 70)
-  const fresh = { ...run, swing: createSwing(), effects: { ...run.effects, chord: null }, flashes: [...run.flashes, flash, notes] }
-  return hitTargets(fresh, indexes, chord.direction, stats, chord.multiplier)
+  next = { ...next, flashes: [...next.flashes, flash, notes] }
+  next = hitTargets(next, indexes, chord.direction, stats, 1)
+  return endSwing(next)
 }
 
 // ---------- tiros e ecos dos itens ----------
