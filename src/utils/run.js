@@ -97,6 +97,7 @@ import { getBaseStats, getPlayerStats, STAT_LIMITS } from './stats.js'
 import {
   addBumpFlashes,
   appendItemAudioEvent,
+  applyBossRoomHeal,
   applyMotherHeal,
   armRoomShield,
   createFlash,
@@ -105,21 +106,26 @@ import {
   createSwing,
   endSwing,
   getEffect,
+  getEnemyShotTimeScale,
   getItemBonuses,
   hasBananaInFlight,
   hasFloorImmunity,
+  hasFlyingItem,
   hitWithSwing,
   onKills,
   onPlayerHurt,
+  ringBell,
   showSpringBoing,
   startSwing,
   updateEffectTimers,
   updateFlashes,
+  updateOwnedProjectiles,
   updateProjectiles,
   updatePuddles,
   updateShards,
   spendShield,
 } from './itemEffects.js'
+import { resetAurasForNewRoom, updateAuras } from './itemAuras.js'
 import { createTrainingTarget, damageTarget, findNewKills, isTargetable, updateTargets } from './targets.js'
 
 // Estado da run: o andar, a sala atual, o jogador, as transições, a faixa e os contadores.
@@ -179,7 +185,11 @@ export function getCurrentRoom(run) {
 // Atributos do jogador agora (dano, velocidades, vida máxima e invencibilidade): a ficha do personagem com os
 // bônus dos itens (getItemBonuses, em itemEffects.js; os limites ficam em stats.js)
 export function getRunStats(run) {
-  return getPlayerStats(getBaseStats(run.characterId), getItemBonuses(run))
+  const stats = getPlayerStats(getBaseStats(run.characterId), getItemBonuses(run))
+  // Voo por item (Asas de Querubim): quem tem um item com effect.flying voa como o God (o piso, os perigos do chão e a
+  // poça do Pacto não o pegam). Quem já voa continua voando.
+  if (hasFlyingItem(run)) stats.flying = true
+  return stats
 }
 
 // Dano no jogador (a chapa quente, os cacos, os inimigos e os chefes). Devolve { player, health, death, effects, lostHealth }.
@@ -589,7 +599,7 @@ function enterRoom(run, floor, room, position, direction = 'down') {
     enemyFloor: [], // rastros dos inimigos no chão (gelo do Pinguino, queijo quente): obstáculos de piso que somem com o tempo
     enemyShots: [], // projéteis dos inimigos voando (enemyShots.js)
     flashes: [], // efeitos visuais que tocam uma vez (estalo, notas, mordida, faísca...)
-    effects: { ...run.effects, shieldHits: 0 }, // o escudo do Caldo é de cada sala
+    effects: resetAurasForNewRoom({ ...run.effects, shieldHits: 0 }), // o escudo do Caldo é de cada sala; a pomba volta ao ombro
     itemAudioEvents: [],
     collecting: [], // o que acabou de ser pego, tocando a animação "coleta" (veja advanceCollecting)
     emptiedHere: [], // pedestais esvaziados nesta visita: só eles aparecem vazios (os outros vazios somem)
@@ -597,7 +607,31 @@ function enterRoom(run, floor, room, position, direction = 'down') {
     touchingMachine: false, // Fliperama: ele estava encostado no tambor no quadro anterior (uma jogada por encostada)
     arcadeSpin: null, // Fliperama: o tambor girando, { roomId, elapsedMs, prize }
   })
-  return placePartners(entered, position, direction)
+  const placed = placePartners(entered, position, direction)
+  return room.type === 'chefe' ? healOnBossRoom(placed) : placed
+}
+
+// Pão Bento: entrar na Sala do Chefe cura cada jogador que tem o item (veja applyBossRoomHeal), com os corações subindo
+function healOnBossRoom(run) {
+  const next = { ...run }
+  const flashes = [...run.flashes]
+  const heal = applyBossRoomHeal(run, getRunStats(run).maxHealth)
+  if (heal) {
+    next.health = heal.health
+    next.effects = heal.effects
+    flashes.push(createFlash('pao-bento', 'cura', run.player.x, run.player.y - 60))
+  }
+  if (run.partners?.length) {
+    next.partners = run.partners.map((other) => {
+      const view = { ...run, ...other } // os atributos do parceiro: os itens e a vida dele
+      const partnerHeal = applyBossRoomHeal(view, getRunStats(view).maxHealth)
+      if (!partnerHeal) return other
+      flashes.push(createFlash('pao-bento', 'cura', other.player.x, other.player.y - 60))
+      return { ...other, ...partnerHeal }
+    })
+  }
+  next.flashes = flashes
+  return next
 }
 
 // Co-op: onde cada jogador está, por vaga (slot). `player` troca o do jogador da visão (a troca de sala guarda o dele no começo do quadro).
@@ -618,7 +652,7 @@ function placePartners(run, position, direction) {
     const spot = { x: position.x + sideways.x * (index + 1), y: position.y + sideways.y * (index + 1) }
     const player = other.death ? { ...other.player, ...spot } : { ...createPlayer(spot), direction }
     // O escudo do Caldo é de cada sala: arma de novo, com os itens dele, se houver inimigo vivo
-    const armed = armRoomShield({ ...run, items: other.items, effects: { ...other.effects, shieldHits: 0 } })
+    const armed = armRoomShield({ ...run, items: other.items, effects: resetAurasForNewRoom({ ...other.effects, shieldHits: 0 }) })
     return {
       ...other,
       player,
@@ -771,6 +805,7 @@ export function createRun({
   seenItems = [],
   items = [],
   floorHealsUsed = 0,
+  bossHealsUsed = 0,
 }) {
   const floor = generateFloor(seed, floorNumber)
   prepareCellarDrops(floor)
@@ -824,7 +859,7 @@ export function createRun({
     seenItems: seen, // os itens que ele já viu: saem das listas e não voltam (vai no save)
     pickup: null, // item pego agora, sobre a cabeça do Tung: { itemId, elapsedMs } (some depois de PICKUP_MS)
     vanishing: [], // itens sumindo da sala de escolha: { roomId, pedestalId, itemId, elapsedMs } (VANISH_MS)
-    effects: createItemEffects(floorHealsUsed), // tempos e contagens dos efeitos dos itens (itemEffects.js)
+    effects: createItemEffects(floorHealsUsed, bossHealsUsed), // tempos e contagens dos efeitos dos itens (itemEffects.js)
     itemAudioEvents: [],
     itemAudioEventSequence: 0,
     swing: createSwing(), // o golpe atual (o enterRoom zera de novo a cada sala)
@@ -865,6 +900,7 @@ export function createRunSnapshot(run, elapsedMs) {
     deathCause: run.death?.cause ?? null,
     items: run.items,
     floorHealsUsed: run.effects.floorHealsUsed,
+    bossHealsUsed: run.effects.bossHealsUsed,
     pactRoomType: getSavedPactRoomType(run.floor),
     seenItems: run.seenItems,
   })
@@ -953,6 +989,7 @@ function updateRoom(run, input, deltaSeconds, pass = null) {
     hazard = touchedEnemy.enemyId
     hazardDamage = touchedEnemy.damage
   }
+  let hurtNow = false // perdeu vida neste quadro (o Sino toca)
   if (hazard) {
     const hit = damagePlayer(run, player, health, effects, hazardDamage, hazard, stats)
     player = hit.player
@@ -961,6 +998,7 @@ function updateRoom(run, input, deltaSeconds, pass = null) {
     itemAudioCues.push(...hit.itemAudioCues)
     if (hit.death) death = hit.death
     if (hit.lostHealth) hurtInRoom = true
+    if (hit.lostHealth) hurtNow = true
   }
 
   // Poça do Tralalero (Sala do Pacto): a barbatana dá voltas na poça. Ele morre na hora, com qualquer vida:
@@ -1039,6 +1077,7 @@ function updateRoom(run, input, deltaSeconds, pass = null) {
   const world = { player: { x: player.x, y: player.y }, solids: targetSolids, deltaSeconds, hits: [], flashes: [], floor: [], shots: [], mobEvents: [], bossEvents: [] }
   world.floorObstacles = [...obstacles, ...run.enemyFloor] // o piso vale para os inimigos também
   world.enemyCatalog = run.enemyCatalog // a Nonna chama almôndegas (Polpettas) do catálogo
+  world.shotTimeScale = getEnemyShotTimeScale(run) // Vitral: os projéteis dos inimigos mais lentos (veja updateEnemyShots)
   // Co-op: os inimigos e os tiros miram o jogador vivo mais perto (coopTargets.js)
   if (run.partners?.length) {
     world.players = [
@@ -1072,6 +1111,7 @@ function updateRoom(run, input, deltaSeconds, pass = null) {
     itemAudioCues.push(...result.itemAudioCues)
     if (result.death) death = result.death
     if (result.lostHealth) hurtInRoom = true
+    if (result.lostHealth) hurtNow = true
   }
   const previousMobEventSequence = run.mobEventSequence ?? 0
   const mobEvents = partner ? run.mobEvents : world.mobEvents.map((event, index) => ({
@@ -1112,6 +1152,8 @@ function updateRoom(run, input, deltaSeconds, pass = null) {
   if (world.players) next.pendingHits = hitsForOthers
   else if (partner && run.pendingHits) next.pendingHits = run.pendingHits.filter((hit) => hit.slot !== run.slot)
   for (const { itemId, cue } of itemAudioCues) next = appendItemAudioEvent(next, itemId, cue)
+  // Sino: perdeu vida neste quadro? Os inimigos da sala ficam atordoados (o escudo do Caldo, que anula o dano, não toca o sino)
+  if (hurtNow) next = ringBell(next)
   next = addBumpFlashes(next)
   if (swingEnded) next = endSwing(next)
   if (newSwing) next = startSwing(next, !run.attackHeld, stats)
@@ -1125,6 +1167,11 @@ function updateRoom(run, input, deltaSeconds, pass = null) {
     next = updateProjectiles(next, deltaSeconds, solids, stats)
     next = updatePuddles(next, stepMs)
   }
+  // Projéteis com dono (a pena das Asas de Querubim e a estrela da Estrela-Guia): cada jogador anda os dele, na passada dele
+  // (veja updateOwnedProjectiles)
+  next = updateOwnedProjectiles(next, deltaSeconds, !partner)
+  // A Auréola e a Pomba da Paz do jogador desta passada (o estado delas é dele, em effects: veja itemAuras.js)
+  next = updateAuras(next, stepMs)
   // Tênis de Mola: pisou num piso que o afetaria? Mostra o "boing" nos pés (é do jogador desta passada, nas duas)
   if (hasFloorImmunity(run) && !stats.flying) next = showSpringBoing(next, getFloorEffect(floorObstacles, run.player), player.x, player.y)
   const killed = findNewKills(run.targets, next.targets)
@@ -1249,8 +1296,9 @@ function updateFloorTransition(run, stepMs) {
     prepareCellarDrops(floor)
     next = enterRoom(next, floor, findRoom(floor, floor.startRoomId), { ...ROOM_PLAYER_START })
     next.banner = createBanner(floor)
-    // Andar novo: as curas do Caldo da Mamãe ("por andar") voltam
-    next.effects = { ...next.effects, floorHealsUsed: 0 }
+    // Andar novo: as curas do Caldo da Mamãe ("por andar") voltam, e a do Pão Bento também (a dele, de cada jogador)
+    next.effects = { ...next.effects, floorHealsUsed: 0, bossHealsUsed: 0 }
+    if (next.partners?.length) next.partners = next.partners.map((other) => ({ ...other, effects: { ...other.effects, bossHealsUsed: 0 } }))
     next = revivePartners(next)
   }
 

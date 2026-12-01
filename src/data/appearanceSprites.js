@@ -4,6 +4,8 @@
 // Os três personagens (Sahur, Sabor e God) usam as mesmas camadas, porque as folhas novas foram derivadas das do Sahur.
 // A exceção é o chifre (perCharacter: true): a cabeça do Sabor e a do God ficam mais baixas, então cada um tem o seu
 // arquivo em public/sprites/characters/<id>/aparencia/ (getAppearancePath).
+// hiddenFor (opcional): personagens em que o item não aparece, porque ele já tem aquilo no desenho (o God já tem asas e
+// auréola). O efeito do item continua valendo; o item escondido nem disputa o slot (veja getVisibleItems).
 // - Cada camada é uma imagem do tamanho da célula do tronco (296x259, a mesma de tungTungSahurAndar) e já vem
 //   desenhada no lugar certo do QUADRO 0 do andar. Só existe esse quadro: nos outros, o jogo soma o deslocamento de APPEARANCE_ANCHORS.
 // - Slots: cabeca, rosto, costas, cintura, bastao, pes e aura. No máximo 1 item por slot; se 2 itens disputam o
@@ -227,6 +229,30 @@ export const APPEARANCE_SPRITES = {
       up: { path: '/sprites/characters/tung-tung-sahur/aparencia/elixir-eletrico-cima.png', position: 'frente' },
     },
   },
+  // Leva C (Sala do God). Arte: arte-leva-c/build.py (fora dos repositórios).
+  // Asas de Querubim: nas costas, iguais para o Sahur e o Sabor (de costas, na frente do corpo, como a concha)
+  'asas-de-querubim': {
+    slot: 'costas',
+    hiddenFor: ['tung-tung-god'],
+    layers: {
+      down: { path: '/sprites/characters/tung-tung-sahur/aparencia/asas-de-querubim-baixo.png', position: 'atras' },
+      left: { path: '/sprites/characters/tung-tung-sahur/aparencia/asas-de-querubim-esquerda.png', position: 'atras' },
+      right: { path: '/sprites/characters/tung-tung-sahur/aparencia/asas-de-querubim-direita.png', position: 'atras' },
+      up: { path: '/sprites/characters/tung-tung-sahur/aparencia/asas-de-querubim-cima.png', position: 'frente' },
+    },
+  },
+  // Auréola: o anel em cima da cabeça, um arquivo por personagem (no Sabor ele abraça a rolha da garrafa)
+  aureola: {
+    slot: 'cabeca',
+    perCharacter: true,
+    hiddenFor: ['tung-tung-god'],
+    layers: {
+      down: { path: '/sprites/characters/tung-tung-sahur/aparencia/aureola-baixo.png', position: 'frente' },
+      left: { path: '/sprites/characters/tung-tung-sahur/aparencia/aureola-esquerda.png', position: 'frente' },
+      right: { path: '/sprites/characters/tung-tung-sahur/aparencia/aureola-direita.png', position: 'frente' },
+      up: { path: '/sprites/characters/tung-tung-sahur/aparencia/aureola-cima.png', position: 'frente' },
+    },
+  },
 }
 
 // As camadas de um item numa direção, sempre como lista: [] se ele não aparece nessa direção (null), uma só camada, ou
@@ -238,6 +264,11 @@ export function getLayerList(item, direction) {
 }
 
 // Caminho da imagem de uma camada: o do Sahur, ou o da pasta do personagem nos itens perCharacter
+// O item aparece neste personagem? (hiddenFor: o God já tem asas e auréola no desenho dele)
+export function isShownOn(item, characterId) {
+  return !item.hiddenFor?.includes(characterId)
+}
+
 export function getAppearancePath(layer, item, characterId) {
   if (!item.perCharacter) return layer.path
   return layer.path.replace('/sprites/characters/tung-tung-sahur', getCharacterFolder(characterId))

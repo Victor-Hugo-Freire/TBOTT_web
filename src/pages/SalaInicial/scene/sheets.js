@@ -1,4 +1,4 @@
-import { APPEARANCE_SPRITES, getAppearancePath, getLayerList } from '../../../data/appearanceSprites.js'
+import { APPEARANCE_SPRITES, getAppearancePath, getLayerList, isShownOn } from '../../../data/appearanceSprites.js'
 import { BOSS_SPRITES } from '../../../data/bossSprites.js'
 import { getCharacterSheets } from '../../../data/characterSprites.js'
 import { ENEMY_SPRITES } from '../../../data/enemySprites.js'
@@ -15,6 +15,7 @@ export function loadSheets(characterId) {
   }
   // Camadas dos itens no personagem (drawPlayer.js): pedidas já agora, para não sumirem na primeira vez que ele vira
   for (const item of Object.values(APPEARANCE_SPRITES)) {
+    if (!isShownOn(item, characterId)) continue // não aparece neste personagem (as asas e a auréola no God)
     for (const direction of Object.keys(item.layers)) {
       for (const layer of getLayerList(item, direction)) getImage(getAppearancePath(layer, item, characterId))
     }

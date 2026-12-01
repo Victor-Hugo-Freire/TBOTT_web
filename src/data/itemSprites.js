@@ -721,6 +721,193 @@ export const ITEM_SPRITES = {
       },
     },
   },
+  // Leva C: Sala do God. As folhas (pedestal, coleta e efeitos) e os ícones saem de arte-leva-c/build.py (fora dos
+  // repositórios), no mesmo formato das outras. As ondas grandes do Sino continuam desenhadas por código, como a luz do God.
+  'asas-de-querubim': {
+    id: 'asas-de-querubim',
+    path: '/sprites/items/asas-de-querubim/asas-de-querubim.png',
+    scale: 3,
+    frameWidth: 100,
+    frameHeight: 128,
+    feetX: 50,
+    feetPadding: 10,
+    framesPerRow: 6,
+    animations: {
+      pedestal: { row: 0, frames: 6, durations: [120, 120, 120, 120, 120, 120] },
+      coleta: { row: 1, frames: 6, durations: [90, 90, 90, 160, 160, 120] },
+    },
+    icon: '/sprites/items/asas-de-querubim/asas-de-querubim-icone.png',
+    variants: {
+      pena: {
+        id: 'asas-de-querubim-pena',
+        path: '/sprites/items/asas-de-querubim/asas-de-querubim-pena.png',
+        scale: 3,
+        frameWidth: 28,
+        frameHeight: 16,
+        framesPerRow: 1,
+        animations: {
+          pena: { row: 0, frames: 1, durations: [1000] },
+        },
+      },
+    },
+  },
+  'pao-bento': {
+    id: 'pao-bento',
+    path: '/sprites/items/pao-bento/pao-bento.png',
+    scale: 3,
+    frameWidth: 100,
+    frameHeight: 128,
+    feetX: 50,
+    feetPadding: 10,
+    framesPerRow: 6,
+    animations: {
+      pedestal: { row: 0, frames: 6, durations: [120, 120, 120, 120, 120, 120] },
+      coleta: { row: 1, frames: 6, durations: [90, 90, 90, 160, 160, 120] },
+    },
+    icon: '/sprites/items/pao-bento/pao-bento-icone.png',
+    variants: {
+      // os corações dourados subindo ao curar
+      cura: {
+        id: 'pao-bento-cura',
+        path: '/sprites/items/pao-bento/pao-bento-cura.png',
+        scale: 3,
+        frameWidth: 48,
+        frameHeight: 56,
+        framesPerRow: 5,
+        animations: {
+          cura: { row: 0, frames: 5, durations: [80, 80, 80, 80, 80] },
+        },
+      },
+    },
+  },
+  'sino': {
+    id: 'sino',
+    path: '/sprites/items/sino/sino.png',
+    scale: 3,
+    frameWidth: 100,
+    frameHeight: 128,
+    feetX: 50,
+    feetPadding: 10,
+    framesPerRow: 6,
+    animations: {
+      pedestal: { row: 0, frames: 6, durations: [120, 120, 120, 120, 120, 120] },
+      coleta: { row: 1, frames: 6, durations: [90, 90, 90, 160, 160, 120] },
+    },
+    icon: '/sprites/items/sino/sino-icone.png',
+    variants: {
+      toque: {
+        id: 'sino-toque',
+        path: '/sprites/items/sino/sino-toque.png',
+        scale: 3,
+        frameWidth: 26,
+        frameHeight: 26,
+        framesPerRow: 6,
+        animations: {
+          toque: { row: 0, frames: 6, durations: [70, 70, 70, 70, 80, 90] },
+        },
+      },
+    },
+  },
+  'estrela-guia': {
+    id: 'estrela-guia',
+    path: '/sprites/items/estrela-guia/estrela-guia.png',
+    scale: 3,
+    frameWidth: 100,
+    frameHeight: 128,
+    feetX: 50,
+    feetPadding: 10,
+    framesPerRow: 6,
+    animations: {
+      pedestal: { row: 0, frames: 6, durations: [120, 120, 120, 120, 120, 120] },
+      coleta: { row: 1, frames: 6, durations: [90, 90, 90, 160, 160, 120] },
+    },
+    icon: '/sprites/items/estrela-guia/estrela-guia-icone.png',
+    variants: {
+      estrela: {
+        id: 'estrela-guia-estrela',
+        path: '/sprites/items/estrela-guia/estrela-guia-estrela.png',
+        scale: 3,
+        frameWidth: 26,
+        frameHeight: 26,
+        framesPerRow: 1,
+        animations: {
+          estrela: { row: 0, frames: 1, durations: [1000] },
+        },
+      },
+    },
+  },
+  'vitral': {
+    id: 'vitral',
+    path: '/sprites/items/vitral/vitral.png',
+    scale: 3,
+    frameWidth: 100,
+    frameHeight: 128,
+    feetX: 50,
+    feetPadding: 10,
+    framesPerRow: 6,
+    animations: {
+      pedestal: { row: 0, frames: 6, durations: [120, 120, 120, 120, 120, 120] },
+      coleta: { row: 1, frames: 6, durations: [90, 90, 90, 160, 160, 120] },
+    },
+    icon: '/sprites/items/vitral/vitral-icone.png',
+    variants: {},
+  },
+  'aureola': {
+    id: 'aureola',
+    path: '/sprites/items/aureola/aureola.png',
+    scale: 3,
+    frameWidth: 100,
+    frameHeight: 128,
+    feetX: 50,
+    feetPadding: 10,
+    framesPerRow: 6,
+    animations: {
+      pedestal: { row: 0, frames: 6, durations: [120, 120, 120, 120, 120, 120] },
+      coleta: { row: 1, frames: 6, durations: [90, 90, 90, 160, 160, 120] },
+    },
+    icon: '/sprites/items/aureola/aureola-icone.png',
+    variants: {
+      orbe: {
+        id: 'aureola-orbe',
+        path: '/sprites/items/aureola/aureola-orbe.png',
+        scale: 3,
+        frameWidth: 22,
+        frameHeight: 22,
+        framesPerRow: 4,
+        animations: {
+          orbe: { row: 0, frames: 4, durations: [90, 90, 90, 90] },
+        },
+      },
+    },
+  },
+  'pomba-da-paz': {
+    id: 'pomba-da-paz',
+    path: '/sprites/items/pomba-da-paz/pomba-da-paz.png',
+    scale: 3,
+    frameWidth: 100,
+    frameHeight: 128,
+    feetX: 50,
+    feetPadding: 10,
+    framesPerRow: 6,
+    animations: {
+      pedestal: { row: 0, frames: 6, durations: [120, 120, 120, 120, 120, 120] },
+      coleta: { row: 1, frames: 6, durations: [90, 90, 90, 160, 160, 120] },
+    },
+    icon: '/sprites/items/pomba-da-paz/pomba-da-paz-icone.png',
+    variants: {
+      pomba: {
+        id: 'pomba-da-paz-pomba',
+        path: '/sprites/items/pomba-da-paz/pomba-da-paz-pomba.png',
+        scale: 3,
+        frameWidth: 32,
+        frameHeight: 26,
+        framesPerRow: 4,
+        animations: {
+          pomba: { row: 0, frames: 4, durations: [80, 80, 80, 80] },
+        },
+      },
+    },
+  },
 }
 
 // Garfo (abre porta trancada) e grão de café (moeda). No preço, o quadro N-1 é o preço N.

@@ -96,6 +96,15 @@ export function stunTarget(target, ms, immuneMs = 0) {
   return { ...target, stunMs: Math.max(target.stunMs, stunMs), stunImmuneMs: immuneMs }
 }
 
+// Atordoa todos os alvos da sala por `ms` (Sino). Cada um passa por stunTarget: vale a espera de quem não pode ser preso
+// de novo (stunImmuneMs), o chefe fica no máximo BOSS_STUN_MS e quem já estava preso fica com o tempo maior (não soma com a
+// luz do God). Para o Megafone (atordoar ao entrar na sala) é só chamar com os números dele: stunAllEnemiesInRoom(run.targets, ms).
+export function stunAllEnemiesInRoom(targets, ms, immuneMs = 0) {
+  const next = []
+  for (const target of targets) next.push(stunTarget(target, ms, immuneMs))
+  return next
+}
+
 // Empurrão: desliza `distance` na direção (directionX, directionY) em PUSH_MS, parando no que bloqueia.
 // A direção tem tamanho 1: { x: 1, y: 0 } empurra para a direita.
 // wallDamage = dano a mais se ele bater numa parede ou obstáculo no caminho (Rolo de Bronze); 0 = nenhum.

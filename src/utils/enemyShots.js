@@ -301,6 +301,11 @@ export function updateEnemyShots(shots, world) {
   // Co-op (world.players, veja coopTargets.js): cada projétil colide com o jogador mais perto dele
   const players = world.players ?? null
   const leadPlayer = world.player
+  // Tempo dos projéteis: world.shotTimeScale (1 = normal) multiplica o tempo do quadro só aqui. Menor que 1, todos andam mais
+  // devagar, e o tempo de vida deles também (o mesmo caminho, em mais tempo). Vitral: 0,6 (veja getEnemyShotTimeScale).
+  // Outro item que deixe os tiros lentos (Ampulheta) só precisa mudar esse número no world, em run.js.
+  const frameSeconds = world.deltaSeconds
+  world.deltaSeconds = frameSeconds * (world.shotTimeScale ?? 1)
   for (const shot of shots) {
     const near = players ? nearestPlayer(players, shot) : null
     if (near) world.player = near
@@ -319,5 +324,6 @@ export function updateEnemyShots(shots, world) {
     if (moved) next.push(moved)
   }
   world.player = leadPlayer
+  world.deltaSeconds = frameSeconds
   return next
 }

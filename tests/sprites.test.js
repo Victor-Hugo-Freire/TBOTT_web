@@ -32,11 +32,11 @@ const sheets = [
 const stills = [...Object.values(PEDESTAL_SPRITES), ...Object.values(UI_SPRITES)]
 
 describe('sprites de inimigos, chefes, itens, efeitos, salas e HUD', () => {
-  test('o elenco tem 10 inimigos, 8 chefes (com o final), 25 itens e 2 consumíveis', () => {
+  test('o elenco tem 10 inimigos, 8 chefes (com o final), 32 itens e 2 consumíveis', () => {
     assert.equal(Object.keys(ENEMY_SPRITES).length, 10)
     assert.equal(Object.keys(BOSS_SPRITES).length, 8)
     assert.ok(BOSS_SPRITES['tralalero-tralala'])
-    assert.equal(Object.keys(ITEM_SPRITES).length, 25)
+    assert.equal(Object.keys(ITEM_SPRITES).length, 32)
     assert.deepEqual(Object.keys(CONSUMABLE_SPRITES), ['garfo', 'grao-de-cafe'])
   })
 

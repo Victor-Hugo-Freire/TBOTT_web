@@ -4,7 +4,7 @@ import { mixSeed, createRandom } from './random.js'
 import { FLY_HOVER, getAttackBoxToward, OPPOSITE_DIRECTION } from './player.js'
 import { ROOM_FLOOR } from './roomMovement.js'
 import { getBaseStats } from './stats.js'
-import { damageTarget, findSwingHits, findTargetsNear, getTargetBox, isTargetable, pushTarget, slowTarget, stunTarget } from './targets.js'
+import { damageTarget, findSwingHits, findTargetsNear, getTargetBox, isTargetable, pushTarget, slowTarget, stunAllEnemiesInRoom, stunTarget } from './targets.js'
 
 // Efeitos dos itens. Funções puras (sem React, sem canvas), para testar com node:test.
 // Os números de cada efeito vêm do campo effect do catálogo da API (getEffect): nada do seed é copiado para cá.
@@ -37,11 +37,20 @@ const BANANA_RADIUS = 24 // Bumerangue: a caixa da banana (acerta quem ela toca)
 const BANANA_CATCH_DISTANCE = 40 // Bumerangue: o Tung pega a banana de volta quando ela chega a esta distância dele
 const BANANA_CATCH_LIFT = 40 // Bumerangue: a banana volta para o meio do corpo do Tung, e não para os pés
 const BANANA_SPIN = 18 // Bumerangue: giros da banana, em radianos por segundo (só desenho)
+const FEATHER_RADIUS = 14 // Asas de Querubim: a caixa da pena (acerta quem ela toca)
+const FEATHER_LIFT = 40 // Asas de Querubim: a pena sai do meio do corpo, e não dos pés
+const STAR_RADIUS = 12 // Estrela-Guia: a caixa da estrela (acerta o primeiro alvo que ela toca)
+const STAR_LIFT = 40 // Estrela-Guia: a estrela sai do meio do corpo
+const OWNED_KINDS = ['pena', 'estrela'] // os projéteis com dono, que cada jogador anda na passada dele (updateOwnedProjectiles)
+const BELL_FLASH_MS = 600 // Sino: duração das ondas do toque (só desenho)
+const BELL_FLASH_RANGE = 260 // Sino: até onde as ondas do toque abrem (só desenho: o atordoamento pega a sala toda)
+const BELL_FLASH_LIFT = 50 // Sino: as ondas saem do meio do corpo
+const BELL_DING_LIFT = 150 // Sino: o sininho aparece acima da cabeça
 
 const DIRECTION_VECTORS = { up: { x: 0, y: -1 }, down: { x: 0, y: 1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } }
 
-// Estado dos efeitos que dura a run (não vai para o save, menos os usos por andar do Caldo)
-export function createItemEffects(floorHealsUsed = 0) {
+// Estado dos efeitos que dura a run (não vai para o save, menos os usos por andar do Caldo e do Pão Bento)
+export function createItemEffects(floorHealsUsed = 0, bossHealsUsed = 0) {
   return {
     coffeeBoostMs: 0, // Café Duplo: corrida depois do dano
     sugarMs: 0, // Achocolatado: golpe rápido depois de um golpe que acertou
@@ -56,6 +65,9 @@ export function createItemEffects(floorHealsUsed = 0) {
     springMs: 0, // Tênis de Mola: tempo até poder mostrar o "boing" de novo
     hoodRoomKey: null, // Capuz do Assassino: a sala ('andar:sala') em que o 1º golpe já acertou (o bônus vale uma vez por sala)
     floorHealsUsed, // Caldo da Mamãe: curas já usadas neste andar
+    bossHealsUsed, // Pão Bento: curas da entrada da Sala do Chefe já usadas neste andar
+    halo: null, // Auréola: o orbe em órbita ({ angle, dx, dy, hits }, veja itemAuras.js)
+    dove: null, // Pomba da Paz: a pomba ({ x, y, targetId, cooldownMs, facing }, veja itemAuras.js)
   }
 }
 
@@ -88,6 +100,15 @@ export function createSwing() {
 export function getEffect(run, itemId) {
   if (!run.items.includes(itemId)) return null
   return run.catalog[itemId]?.effect ?? null
+}
+
+// Voo por item: o jogador tem algum item com effect.flying? (Asas de Querubim; as Asas do Bombardiro da leva do Pacto
+// só precisam de "flying": true no seed.) getRunStats (run.js) usa isto para ligar stats.flying.
+export function hasFlyingItem(run) {
+  for (const id of run.items) {
+    if (run.catalog[id]?.effect?.flying) return true
+  }
+  return false
 }
 
 export function appendItemAudioEvent(run, itemId, cue) {
@@ -133,6 +154,9 @@ export function getItemBonuses(run) {
   if (mirror?.speedMultiplier) bonuses.push({ stat: 'moveSpeed', multiply: mirror.speedMultiplier })
   const pointe = getEffect(run, 'sapatilha-de-ponta')
   if (pointe?.speedMultiplier) bonuses.push({ stat: 'moveSpeed', multiply: pointe.speedMultiplier })
+  // Atributos dos itens da leva do God: o passo do Vitral
+  const glass = getEffect(run, 'vitral')
+  if (glass?.speedMultiplier) bonuses.push({ stat: 'moveSpeed', multiply: glass.speedMultiplier })
   // Café Duplo: sempre um pouco mais rápido; depois de levar dano, bem mais rápido por um tempo
   const coffee = getEffect(run, 'cafe-duplo')
   if (coffee?.speedMultiplier) bonuses.push({ stat: 'moveSpeed', multiply: coffee.speedMultiplier })
@@ -187,7 +211,7 @@ export function createFlash(itemId, variant, x, y, scale = 1, angle = 0) {
 
 // Efeito visual desenhado por código, sem folha de imagem (o desenho está em drawItemEffects.js):
 // drawn = 'luz' (o anel do cetro do God) ou 'respingo' (as gotas do taco do Sabor); range = até onde ele vai, em u
-function createDrawnFlash(drawn, x, y, range, durationMs) {
+export function createDrawnFlash(drawn, x, y, range, durationMs) {
   return { drawn, x, y, range, scale: 1, angle: 0, elapsedMs: 0, durationMs }
 }
 
@@ -213,7 +237,7 @@ export function updateFlashes(flashes, stepMs, targets = [], player = null) {
 }
 
 // Meio do alvo (para os efeitos visuais em cima dele)
-function getTargetCenter(target) {
+export function getTargetCenter(target) {
   return { x: target.x, y: target.y - target.height / 2 }
 }
 
@@ -268,6 +292,44 @@ export function armRoomShield(run) {
   }
   if (!broth?.blockedHitsPerRoom || !anyAlive) return run
   return { ...run, effects: { ...run.effects, shieldHits: broth.blockedHitsPerRoom } }
+}
+
+// Pão Bento: entrar na Sala do Chefe cura bossRoomHeal, bossHealsPerFloor vezes por andar. Só cura se faltar vida (com a
+// vida cheia a vez não é gasta) e se ele estiver vivo. maxHealth = a vida máxima dele. Devolve { health, effects } ou null.
+export function applyBossRoomHeal(run, maxHealth) {
+  const bread = getEffect(run, 'pao-bento')
+  if (!bread?.bossRoomHeal || run.health <= 0 || run.health >= maxHealth) return null
+  if (run.effects.bossHealsUsed >= (bread.bossHealsPerFloor ?? 0)) return null
+  return {
+    health: Math.min(maxHealth, run.health + bread.bossRoomHeal),
+    effects: { ...run.effects, bossHealsUsed: run.effects.bossHealsUsed + 1 },
+  }
+}
+
+// Sino: o jogador desta passada acabou de perder vida. Atordoa todos os inimigos da sala por stunMs (veja
+// stunAllEnemiesInRoom) e mostra as ondas do toque. No co-op os inimigos são do grupo: o sino vale para os dois.
+export function ringBell(run) {
+  const bell = getEffect(run, 'sino')
+  if (!bell?.stunMs) return run
+  const { player } = run
+  const waves = createDrawnFlash('sino', player.x, player.y - BELL_FLASH_LIFT, BELL_FLASH_RANGE, BELL_FLASH_MS)
+  const ding = createFlash('sino', 'toque', player.x, player.y - BELL_DING_LIFT) // o sininho tocando em cima da cabeça
+  return { ...run, targets: stunAllEnemiesInRoom(run.targets, bell.stunMs), flashes: [...run.flashes, waves, ding] }
+}
+
+// Vitral: a escala do tempo dos projéteis dos inimigos (1 = normal; 0,6 = 40% mais lentos). No co-op vale para o grupo:
+// basta um jogador vivo com o Vitral, e com dois vale o mais forte (não se somam). run.js passa o número em world.
+export function getEnemyShotTimeScale(run) {
+  const players = [run]
+  for (const other of run.partners ?? []) {
+    if (!other.death) players.push({ items: other.items, catalog: run.catalog })
+  }
+  let scale = 1
+  for (const player of players) {
+    const glass = getEffect(player, 'vitral')
+    if (glass?.enemyShotSpeedMultiplier) scale = Math.min(scale, glass.enemyShotSpeedMultiplier)
+  }
+  return scale
 }
 
 // ---------- golpe ----------
@@ -355,6 +417,16 @@ export function startSwing(run, freshPress, stats) {
     const index = findNearestTarget(targets, player)
     if (index !== -1) projectiles = [...projectiles, createCoconut(targets[index], coconut)]
   }
+  // Asas de Querubim: o 4º golpe (8º, 12º...) solta uma pena de luz na direção do golpe (veja updateOwnedProjectiles)
+  const wings = getEffect(run, 'asas-de-querubim')
+  if (wings?.everySwings && effects.swingCount % wings.everySwings === 0) projectiles = [...projectiles, createFeather(run, wings)]
+  // Estrela-Guia: o 3º golpe (6º, 9º...) solta uma estrela que persegue o inimigo mais perto (veja moveStar); sem
+  // inimigo vivo, não sai
+  const guide = getEffect(run, 'estrela-guia')
+  if (guide?.everySwings && effects.swingCount % guide.everySwings === 0) {
+    const index = findNearestTarget(targets, player)
+    if (index !== -1) projectiles = [...projectiles, createStar(run, guide, targets[index])]
+  }
 
   return { ...run, player: nextPlayer, effects, swing, targets, flashes, projectiles }
 }
@@ -365,7 +437,7 @@ function getRoomKey(run) {
 }
 
 // O alvo vivo mais perto do ponto (dos pés do Tung), ou -1 se não há nenhum
-function findNearestTarget(targets, point) {
+export function findNearestTarget(targets, point) {
   let best = -1
   let bestDistance = Infinity
   for (let index = 0; index < targets.length; index++) {
@@ -465,6 +537,40 @@ function createCoconut(target, coconut) {
     delayMs: coconut.coconutDelayMs,
     damage: coconut.coconutDamage,
     range: coconut.coconutRange,
+  }
+}
+
+// Asas de Querubim: a pena sai do meio do corpo, na direção do golpe. slot = o dono (co-op): só ele anda a pena.
+function createFeather(run, wings) {
+  const { player } = run
+  const vector = DIRECTION_VECTORS[player.attack?.direction ?? player.direction]
+  return {
+    kind: 'pena',
+    slot: run.slot,
+    x: player.x,
+    y: player.y - FEATHER_LIFT,
+    vx: vector.x * wings.featherSpeed,
+    vy: vector.y * wings.featherSpeed,
+    damage: wings.featherDamage,
+    hitIds: [], // quem a pena já acertou (cada um leva uma vez)
+  }
+}
+
+// Estrela-Guia: a estrela sai do meio do corpo atrás do alvo `target`. slot = o dono (co-op), como a pena.
+function createStar(run, guide, target) {
+  const { player } = run
+  return {
+    kind: 'estrela',
+    slot: run.slot,
+    x: player.x,
+    y: player.y - STAR_LIFT,
+    vx: 0,
+    vy: 0,
+    targetId: target.id,
+    speed: guide.starSpeed,
+    damage: guide.starDamage,
+    ageMs: 0,
+    lifeMs: guide.starLifeMs,
   }
 }
 
@@ -731,7 +837,7 @@ function createShards(origin, direction, count, damageMultiplier = 1) {
   return shards
 }
 
-// A lasca chegou na parede? (saiu do piso da sala)
+// A lasca (ou a pena, ou a estrela) chegou na parede? (saiu do piso da sala)
 function isOutOfRoom(shard) {
   return shard.x < ROOM_FLOOR.left || shard.x > ROOM_FLOOR.right || shard.y < ROOM_FLOOR.top || shard.y > ROOM_FLOOR.bottom
 }
@@ -922,6 +1028,80 @@ function updateCoconuts(run, deltaSeconds) {
     flashes.push(createFlash('coco-do-patapim', 'impacto', x, y - 10))
   }
   return { ...run, targets, flashes, projectiles: kept }
+}
+
+// ---------- projéteis com dono (leva C) ----------
+
+// Co-op: o projétil guarda o slot de quem o soltou e anda só na passada desse jogador (com os itens e a posição dele).
+// No solo, slot é undefined dos dois lados e tudo anda. Na passada de quem lidera (mainPass), andam também os de quem
+// morreu ou saiu da partida, senão ficariam parados no ar.
+function movesInThisPass(run, shot, mainPass) {
+  if (shot.slot === run.slot) return true
+  if (!mainPass) return false
+  for (const other of run.partners ?? []) {
+    if (other.slot === shot.slot && !other.death) return false
+  }
+  return true
+}
+
+// Os projéteis com dono (a pena das Asas de Querubim e a estrela da Estrela-Guia) andam um quadro. run.js chama nas duas
+// passadas do co-op.
+export function updateOwnedProjectiles(run, deltaSeconds, mainPass) {
+  if (!run.projectiles.some((shot) => OWNED_KINDS.includes(shot.kind))) return run
+  const targets = [...run.targets]
+  const projectiles = []
+  for (const shot of run.projectiles) {
+    if (!OWNED_KINDS.includes(shot.kind) || !movesInThisPass(run, shot, mainPass)) {
+      projectiles.push(shot)
+      continue
+    }
+    const moved = shot.kind === 'pena' ? moveFeather(shot, targets, deltaSeconds) : moveStar(shot, targets, deltaSeconds)
+    if (moved) projectiles.push(moved)
+  }
+  return { ...run, targets, projectiles }
+}
+
+// A pena voa reto, por cima dos obstáculos, até a parede (some), e acerta cada alvo uma vez com o dano dela.
+// É só dano: não solta a luz do God nem o respingo do Sabor (como a pedra e as lascas). targets muda no lugar.
+// A parede vale pelo ponto do chão embaixo dela (FEATHER_LIFT abaixo): colado na parede de cima, a pena nasce acima do piso.
+function moveFeather(shot, targets, deltaSeconds) {
+  const moved = { ...shot, x: shot.x + shot.vx * deltaSeconds, y: shot.y + shot.vy * deltaSeconds, hitIds: [...shot.hitIds] }
+  if (isOutOfRoom({ x: moved.x, y: moved.y + FEATHER_LIFT })) return null
+  const box = { x: moved.x - FEATHER_RADIUS, y: moved.y - FEATHER_RADIUS, width: 2 * FEATHER_RADIUS, height: 2 * FEATHER_RADIUS }
+  for (let index = 0; index < targets.length; index++) {
+    const target = targets[index]
+    if (!isTargetable(target) || moved.hitIds.includes(target.id) || !overlaps(box, getTargetBox(target))) continue
+    targets[index] = damageTarget(target, shot.damage)
+    moved.hitIds.push(target.id)
+  }
+  return moved
+}
+
+// A estrela voa até o meio da caixa que o golpe acerta no alvo dela (getTargetBox: num alvo alto, como o Tralalero, o meio
+// do desenho fica fora dessa caixa); se ele morreu (ou se escondeu), vai atrás do alvo vivo mais perto. Acerta o primeiro
+// alvo que tocar (starDamage, só dano, como a pena) e some. Atrás de um alvo, só lifeMs a limita (perto da parede de cima o
+// meio do alvo fica acima do piso); sem nenhum alvo, ela segue reto e some também na parede. targets muda no lugar.
+function moveStar(shot, targets, deltaSeconds) {
+  const ageMs = shot.ageMs + deltaSeconds * 1000
+  if (ageMs >= shot.lifeMs) return null
+  let index = targets.findIndex((target) => target.id === shot.targetId && isTargetable(target))
+  if (index === -1) index = findNearestTarget(targets, shot)
+  let { vx, vy, targetId } = shot
+  if (index !== -1) {
+    const hitBox = getTargetBox(targets[index])
+    const aim = { x: hitBox.x + hitBox.width / 2, y: hitBox.y + hitBox.height / 2 }
+    const distance = Math.hypot(aim.x - shot.x, aim.y - shot.y) || 1
+    vx = ((aim.x - shot.x) / distance) * shot.speed
+    vy = ((aim.y - shot.y) / distance) * shot.speed
+    targetId = targets[index].id
+  }
+  const moved = { ...shot, x: shot.x + vx * deltaSeconds, y: shot.y + vy * deltaSeconds, vx, vy, targetId, ageMs }
+  if (index === -1 && isOutOfRoom({ x: moved.x, y: moved.y + STAR_LIFT })) return null
+  const box = { x: moved.x - STAR_RADIUS, y: moved.y - STAR_RADIUS, width: 2 * STAR_RADIUS, height: 2 * STAR_RADIUS }
+  const hitIndex = targets.findIndex((target) => isTargetable(target) && overlaps(box, getTargetBox(target)))
+  if (hitIndex === -1) return moved
+  targets[hitIndex] = damageTarget(targets[hitIndex], shot.damage)
+  return null
 }
 
 // ---------- poças da Concha ----------

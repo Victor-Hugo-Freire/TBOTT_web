@@ -28,4 +28,12 @@ export const ITEM_BANNERS = {
   'sapatilha-de-ponta': 'Gira antes de levar',
   'coco-do-patapim': 'Cai do céu, não da árvore',
   'capuz-do-assassino': 'O primeiro golpe não avisa',
+  // Leva C: Sala do God
+  'asas-de-querubim': 'Leve como uma pena',
+  'pao-bento': 'Abençoado e quentinho',
+  sino: 'Quem bate leva o susto',
+  'estrela-guia': 'Sempre acha o caminho',
+  vitral: 'Tudo passa mais devagar',
+  aureola: 'Uma luz que não sai de perto',
+  'pomba-da-paz': 'Paz, mas com bicada',
 }

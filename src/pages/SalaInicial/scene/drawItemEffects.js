@@ -1,5 +1,6 @@
 import { EFFECT_SPRITES } from '../../../data/effectSprites.js'
 import { ITEM_SPRITES } from '../../../data/itemSprites.js'
+import { HALO_LIFT } from '../../../utils/itemAuras.js'
 import { SHIELD_BREAK_MS } from '../../../utils/itemEffects.js'
 import { getTimedFrame, getTotalDuration } from '../../../utils/spriteAnimation.js'
 import { PLAYER_SPRITE_SCALE } from './drawSprite.js'
@@ -80,6 +81,10 @@ export function drawFlashes(ctx, flashes) {
       drawSplash(ctx, flash)
       continue
     }
+    if (flash.drawn === 'sino') {
+      drawBellWaves(ctx, flash)
+      continue
+    }
     if (flash.drawn === 'mancha') continue // a mancha é do chão: drawFloorFlashes a desenha antes de todos
     const sprite = getFlashSprite(flash)
     let frame = getEffectSpriteFrame(sprite, flash.elapsedMs, Boolean(flash.loop))
@@ -122,6 +127,26 @@ function drawLightRing(ctx, flash) {
   ctx.beginPath()
   ctx.arc(flash.x, flash.y, radius * 0.82, 0, Math.PI * 2)
   ctx.stroke()
+  ctx.restore()
+}
+
+// Toque do Sino (desenhado por código até a arte da leva C): três ondas douradas que saem do Tung, uma atrás da outra,
+// abrem até flash.range e apagam. progress = 0 (começo) a 1 (fim).
+const BELL_WAVES = 3
+
+function drawBellWaves(ctx, flash) {
+  const progress = flash.elapsedMs / flash.durationMs
+  ctx.save()
+  for (let i = 0; i < BELL_WAVES; i++) {
+    const wave = progress * 1.5 - i * 0.25 // cada onda começa um pouco depois da anterior
+    if (wave <= 0 || wave >= 1) continue
+    ctx.globalAlpha = 1 - wave
+    ctx.strokeStyle = 'rgba(255, 214, 102, 0.95)'
+    ctx.lineWidth = 5 * (1 - wave) + 1
+    ctx.beginPath()
+    ctx.ellipse(flash.x, flash.y, flash.range * wave, flash.range * wave * 0.6, 0, 0, Math.PI * 2) // 0,6: o chão visto de cima
+    ctx.stroke()
+  }
   ctx.restore()
 }
 
@@ -239,7 +264,19 @@ export function drawProjectiles(ctx, projectiles) {
     if (shot.kind === 'pedra') drawStone(ctx, shot)
     else if (shot.kind === 'banana') drawBanana(ctx, shot)
     else if (shot.kind === 'coco') drawCoconut(ctx, shot)
+    else if (shot.kind === 'pena') drawFeather(ctx, shot)
+    else if (shot.kind === 'estrela') drawGuideStar(ctx, shot)
   }
+}
+
+// Pena de luz das Asas de Querubim: a folha aponta para a direita e gira na direção do voo
+function drawFeather(ctx, shot) {
+  drawEffectFrame(ctx, 'asas-de-querubim', 'pena', 0, shot.x, shot.y, 1, Math.atan2(shot.vy, shot.vx))
+}
+
+// Estrela da Estrela-Guia: gira enquanto voa
+function drawGuideStar(ctx, shot) {
+  drawEffectFrame(ctx, 'estrela-guia', 'estrela', 0, shot.x, shot.y, 1, shot.ageMs / 150)
 }
 
 function drawStone(ctx, shot) {
@@ -341,6 +378,27 @@ export function drawPlayerAuras(ctx, player, effects, timeMs) {
   if (effects.sugarMs > 0) {
     drawEffectFrame(ctx, 'achocolatado', 'po-de-cacau', getEffectFrame('achocolatado', 'po-de-cacau', timeMs, true), player.x, player.y - 25)
   }
+  // Auréola: o orbe de luz em órbita (a posição dele vem da simulação, em volta dos pés de quem a tem)
+  if (effects.halo) drawHaloOrb(ctx, player.x + effects.halo.dx, player.y + effects.halo.dy - HALO_LIFT, timeMs)
+  // Pomba da Paz: a pomba fica onde a simulação a pôs (ela voa até o inimigo e volta)
+  if (effects.dove) drawDove(ctx, effects.dove, timeMs)
+}
+
+// Orbe da Auréola: o núcleo e dois brilhos girando em volta (folha em laço)
+function drawHaloOrb(ctx, x, y, timeMs) {
+  drawEffectFrame(ctx, 'aureola', 'orbe', getEffectFrame('aureola', 'orbe', timeMs, true), x, y)
+}
+
+// Pomba da Paz batendo as asas (folha em laço), virada para onde voa: a folha olha para a direita e é espelhada.
+// DOVE_SCALE: a folha é de efeito pequeno; no tamanho normal a pomba ficava do tamanho de uma faísca e não se via.
+const DOVE_SCALE = 1.7
+
+function drawDove(ctx, dove, timeMs) {
+  ctx.save()
+  ctx.translate(dove.x, dove.y)
+  ctx.scale(dove.facing ?? 1, 1)
+  drawEffectFrame(ctx, 'pomba-da-paz', 'pomba', getEffectFrame('pomba-da-paz', 'pomba', timeMs, true), 0, 0, DOVE_SCALE)
+  ctx.restore()
 }
 
 // Escudo do Caldo: uma bolha dourada e meio transparente em volta do Tung, desenhada por código (como o arco

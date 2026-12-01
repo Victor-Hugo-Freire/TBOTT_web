@@ -361,6 +361,7 @@ export default function SalaInicial() {
         seenItems: progress.seenItems,
         items: progress.items,
         floorHealsUsed: progress.floorHealsUsed,
+        bossHealsUsed: progress.bossHealsUsed,
       })
       elapsedMs = progress.elapsedMs
       enterMs = 0 // a sala surge do preto, com a faixa do andar (New game e Continue)

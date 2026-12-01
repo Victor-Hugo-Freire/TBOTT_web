@@ -14,31 +14,31 @@ import { hashSoloScenario, SOLO_CHECKPOINTS, SOLO_SCENARIOS } from './helpers/so
 // no código, a conta de ponto flutuante do motor mudou: confira com o git stash antes de regravar.
 const EXPECTED_HASHES = [
   // andar 1, seed 1
-  ['792013f2cf493884', 'c34443f816b74c97', '3f1a358428980a3d', '3c10825247d221ea'],
+  ['f3c9c45ba517a6dc', 'b384dae1b11d45c0', '4fa93a7dbc1d057a', 'eb9856eb48220d1c'],
   // andar 2, seed 7
-  ['dcca916381ce6ed5', 'b2d63f8bd6403ba5', '592c7c259ae34063', '673c3a3155b3851a'],
+  ['4fe917952504a276', 'ce2e551b82329841', 'cbae7d186ab3acc8', '14c58873fd9d28af'],
   // andar 3, seed 42, com itens e grãos
-  ['a6baa50258d6e632', '53754a0419985a9c', '5ba53013cf535e79', 'c6fcb137736ef253'],
+  ['d358a0e1b6bc1ecd', 'fe12118cefd519c9', 'a45f67eec804ab75', '4c08866c24b6150c'],
   // andar 4, seed 99
-  ['149a5344c0cf7c8e', 'add02d6a754527c5', 'c2c414c7c6c646fe', '45296b469dc16f47'],
+  ['1bf63a1c1988553c', '76ad4ff2a3abde61', '3f636124c0dce576', 'd0a9fc8e3624c3bb'],
   // andar 5, seed 1234, sala do chefe final
-  ['7801e98e17ffa246', 'af5970612cb53961', 'ab2552da9007ea51', 'ab2552da9007ea51'],
+  ['40fcc9f6031ce6b2', 'abe5470bbd3f813c', '08cba3b398b07a80', '08cba3b398b07a80'],
   // andar 1, seed 5, sala do chefe
-  ['dea0195dd5147c6d', 'e2166e8b33ced8cd', '7c3624d4d4b42fa4', '138efa98b1abc9d6'],
+  ['f27f1e1d189e585f', '6e23ebbe9e27f57d', 'c9e7a189fc8e618f', '44e523c36823c9ef'],
   // andar 2, seed 3, todos os itens
-  ['243dbd74511ba03a', 'cf530079cd835d2e', '7d5b1cba6aead7a3', '7e94f92f88f0c3d7'],
+  ['1937ffd9a8ebc3af', '5e3200823af8e71c', 'eaf6c079dd1930be', '7f1438045711f87f'],
   // andar 1, seed 11, sem proteção (morre)
-  ['9157c335d7889e59', '77940bcfadfa1593', '77940bcfadfa1593', '77940bcfadfa1593'],
+  ['afa75f4907f58fcf', 'f563c00ac3335b89', 'f563c00ac3335b89', 'f563c00ac3335b89'],
   // andar 2, seed 7, começa na sala do tesouro (pega o item)
-  ['869dd8a3e918f0fd', 'c6be912ce37f35f2', 'fe21d4c95ab515f6', 'b9aacf318e09ac62'],
+  ['22038c438bf77a93', 'e251177dba791725', 'f11624a34f660042', '4cf5bda6c2a2cc11'],
   // andar 3, seed 21, começa na Loja (compra)
-  ['cf3cbf85edd68748', '003bf6c0d2aa2f4f', '74d01e3874614d79', '582558289fa8b081'],
+  ['0c50a4f3be1dc448', '218b9d7c91f2644f', '1835af3231806e9b', '8db4acf36740a88c'],
   // andar 1, seed 2, Cinquecento Turbo
-  ['b6002c8fbdd24c5f', '0e820d1017a93004', '0a8ab9129333bd4b', '403fc0d847d7595a'],
+  ['1e89645b29796397', '2a2723cc0309f11e', '97519520238520f2', '631744376f7ffcf8'],
   // andar 4, seed 1, Bombardiro Crocodilo
-  ['df8ac202bccfc522', '51bcd790be84b025', '6236025dc518a285', 'e65bb6f866a20301'],
+  ['af76e8823a91cab6', '62f008e6fba8920b', '39e0b32fd70e3624', 'e9b01dfa28bae8a0'],
   // andar 3, seed 1, Cappuccino Assassino
-  ['33146c8788e541eb', '2f28c773be9a1604', '27a4f1654064b35a', 'eca5b3f99e96f8f3'],
+  ['4d42812950115ace', '7103534cbc441812', '830505de85ca6eae', 'dae182e9c7884b9b'],
 ]
 
 describe('solo igual antes e depois do co-op', () => {

@@ -189,6 +189,50 @@ const ITEMS = [
     roomTypes: ['tesouro'],
     effect: { trigger: 'passivo', speedMultiplier: 1.2, ignoresFloor: true },
   },
+  // Leva C: Sala do God (no fim, e não na ordem por nome, para o merge com as levas da Loja, Palco e Adega ficar simples)
+  {
+    id: 'asas-de-querubim',
+    name: 'Asas de Querubim',
+    rarity: 'especial',
+    roomTypes: ['god'],
+    effect: { trigger: 'quarto-golpe', flying: true, everySwings: 4, featherDamage: 2.5, featherSpeed: 700 },
+  },
+  {
+    id: 'pao-bento',
+    name: 'Pão Bento',
+    rarity: 'especial',
+    roomTypes: ['god'],
+    effect: { trigger: 'pegar', maxHealthBonus: 2, healFull: true, bossRoomHeal: 2, bossHealsPerFloor: 1 },
+  },
+  { id: 'sino', name: 'Sino', rarity: 'especial', roomTypes: ['god'], effect: { trigger: 'levar-dano', stunMs: 1500 } },
+  {
+    id: 'estrela-guia',
+    name: 'Estrela-Guia',
+    rarity: 'especial',
+    roomTypes: ['god'],
+    effect: { trigger: 'terceiro-golpe', everySwings: 3, starDamage: 2.5, starSpeed: 450, starLifeMs: 3000 },
+  },
+  {
+    id: 'vitral',
+    name: 'Vitral',
+    rarity: 'especial',
+    roomTypes: ['god'],
+    effect: { trigger: 'passivo', enemyShotSpeedMultiplier: 0.6, speedMultiplier: 1.1 },
+  },
+  {
+    id: 'aureola',
+    name: 'Auréola',
+    rarity: 'especial',
+    roomTypes: ['god'],
+    effect: { trigger: 'passivo', orbitRadius: 70, orbitMs: 1500, orbDamage: 1, orbTickMs: 500 },
+  },
+  {
+    id: 'pomba-da-paz',
+    name: 'Pomba da Paz',
+    rarity: 'especial',
+    roomTypes: ['god'],
+    effect: { trigger: 'passivo', peckRange: 250, peckEveryMs: 1500, peckDamage: 1.5, doveSpeed: 600 },
+  },
 ]
 
 export const TEST_CATALOG = buildItemCatalog(ITEMS).items

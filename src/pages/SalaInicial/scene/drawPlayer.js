@@ -1,7 +1,6 @@
 import { APPEARANCE_DRAW_ORDER } from '../../../data/appearanceSprites.js'
 import { getAppearanceLayers } from '../../../utils/appearance.js'
 import { getHoverOffset, getLegSwing, getPlayerPose } from '../../../utils/player.js'
-import { getBaseStats } from '../../../utils/stats.js'
 import { drawAttackArc } from './drawAttackArc.js'
 import { drawShadow } from './drawShadow.js'
 import { drawSprite, PLAYER_SPRITE_SCALE } from './drawSprite.js'
@@ -15,14 +14,14 @@ const LEGS_HIP_Y = 175
 // na ordem de APPEARANCE_DRAW_ORDER: aura dos itens (no chão), itens atrás, pernas, tronco (ou o corpo inteiro,
 // no dano e na morte) e itens na frente. Na morte a sombra vem da própria folha (ele cai de lado).
 // visibleItems = itens que aparecem no Tung (getVisibleItems, em appearance.js).
-// characterId e timeMs: quem voa (o God) bate as asas e balança as pernas (player.flyMs); o chifre tem imagem por personagem.
+// characterId: o chifre tem imagem por personagem. flying (dos atributos da run, getRunStats: o God ou quem tem um item de
+// voo) e timeMs: quem voa bate as asas e balança as pernas (player.flyMs).
 // Quem voa é desenhado acima do chão (getLiftedFeet) e inclinado para o lado do voo (player.lean): a sombra, a aura do
 // Caldo (no chão) e o arco do golpe ficam nos pés de verdade, e o corpo e os itens sobem e inclinam juntos.
-export function drawPlayer(ctx, sheets, player, reduceMotion, visibleItems = [], characterId, timeMs = 0) {
-  const flying = getBaseStats(characterId).flying
+export function drawPlayer(ctx, sheets, player, reduceMotion, visibleItems = [], characterId, timeMs = 0, flying = false) {
   const pose = getPlayerPose(player, reduceMotion, flying)
   const { sprite, image } = sheets[pose.sheet]
-  const body = getLiftedFeet(player, characterId, reduceMotion, timeMs)
+  const body = getLiftedFeet(player, flying, reduceMotion, timeMs)
   if (!player.dead) drawShadow(ctx, player)
   drawAttackArc(ctx, player)
 
@@ -74,8 +73,8 @@ export function drawPlayer(ctx, sheets, player, reduceMotion, visibleItems = [],
 
 // Os pés de onde o personagem é DESENHADO: os de verdade, subidos pelo voo (getHoverOffset) se ele voa.
 // Os efeitos que acompanham o corpo (bolha do escudo, item erguido) usam isto também.
-export function getLiftedFeet(player, characterId, reduceMotion, timeMs) {
-  const lift = getHoverOffset(player, getBaseStats(characterId), timeMs, reduceMotion)
+export function getLiftedFeet(player, flying, reduceMotion, timeMs) {
+  const lift = getHoverOffset(player, { flying }, timeMs, reduceMotion)
   return { ...player, y: player.y - lift }
 }
 

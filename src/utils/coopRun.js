@@ -159,6 +159,8 @@ export function removePlayer(run, slot) {
   const lead = slot === run.slot ? remaining[0].slot : run.slot
   const view = viewAs(run, lead)
   const next = { ...view, partners: view.partners.filter((other) => other.slot !== slot), pendingHits: [] }
+  // Os projéteis com dono (a pena das Asas de Querubim e a estrela da Estrela-Guia) de quem saiu somem junto com ele
+  next.projectiles = next.projectiles.filter((shot) => shot.slot !== slot)
   // A vida do chefe acompanha o número de jogadores: recalcula e mantém a porcentagem (bossScale.js)
   next.targets = rescaleBossesAfterLeave(next.targets, remaining.length + 1, remaining.length)
   if (next.transition?.type === 'room') {

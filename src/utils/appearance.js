@@ -1,4 +1,4 @@
-import { APPEARANCE_ANCHORS, APPEARANCE_SPRITES, getAppearancePath, getLayerList } from '../data/appearanceSprites.js'
+import { APPEARANCE_ANCHORS, APPEARANCE_SPRITES, getAppearancePath, getLayerList, isShownOn } from '../data/appearanceSprites.js'
 
 // Aparência dos itens no Tung Tung (as regras estão no topo de appearanceSprites.js).
 // Só decide o que aparece e onde; quem desenha é drawPlayer.js.
@@ -8,12 +8,13 @@ const RARITY_ORDER = ['comum', 'incomum', 'especial', 'raro']
 
 // Itens que aparecem no Tung, no máximo 1 por slot.
 // items = ids na ordem em que ele pegou (o último é o mais recente); catalog = itens da API, por id.
+// characterId = o personagem: o item que não aparece nele (hiddenFor, como as asas no God) fica de fora e nem disputa o slot.
 // Ganha o de maior raridade; empatando, o mais recente (por isso o >=). O efeito do item escondido continua valendo.
-export function getVisibleItems(items, catalog) {
+export function getVisibleItems(items, catalog, characterId) {
   const bySlot = {}
   for (const id of items) {
     const appearance = APPEARANCE_SPRITES[id]
-    if (!appearance) continue // item sem desenho no Tung
+    if (!appearance || !isShownOn(appearance, characterId)) continue // item sem desenho no Tung (ou não neste personagem)
     const current = bySlot[appearance.slot]
     if (!current || getRarityRank(id, catalog) >= getRarityRank(current, catalog)) {
       bySlot[appearance.slot] = id
@@ -39,6 +40,7 @@ export function getAppearanceLayers(visibleItems, pose, characterId) {
   const layers = []
   for (const id of visibleItems) {
     const item = APPEARANCE_SPRITES[id]
+    if (!isShownOn(item, characterId)) continue // o God já tem asas e auréola no desenho dele
     // Lista vazia: não aparece nessa direção (o Elixir de frente fica escondido pela cabeça). O Bambolê e o Tênis têm duas camadas.
     for (const layer of getLayerList(item, pose.direction)) {
       const move = getLayerMove(item.slot, anchors, pose, layer)

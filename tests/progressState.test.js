@@ -29,6 +29,7 @@ describe('normalizeProgressPayload', () => {
       grains: 0,
       items: [],
       floorHealsUsed: 0,
+      bossHealsUsed: 0,
       pactRoomType: null,
       seenItems: [],
     })
@@ -143,6 +144,7 @@ describe('normalizeProgressPayload com dados estranhos', () => {
         grains: 0,
         items: [],
         floorHealsUsed: 0,
+        bossHealsUsed: 0,
         pactRoomType: null,
         seenItems: [],
       })
@@ -176,6 +178,7 @@ describe('createProgressSnapshot', () => {
       grains: 0,
       items: [],
       floorHealsUsed: 0,
+      bossHealsUsed: 0,
       pactRoomType: null,
       seenItems: [],
     })

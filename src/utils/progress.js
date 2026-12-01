@@ -171,6 +171,8 @@ export function normalizeProgressPayload(value) {
     items: normalizeItems(source.items),
     // Curas do Caldo da Mamãe já usadas neste andar (o limite por andar vem do catálogo). Save antigo: nenhuma.
     floorHealsUsed: Number.isInteger(source.floorHealsUsed) ? clamp(source.floorHealsUsed, 0, MAX_FLOOR_USES) : 0,
+    // Curas do Pão Bento (ao entrar na Sala do Chefe) já usadas neste andar. Save antigo: nenhuma.
+    bossHealsUsed: Number.isInteger(source.bossHealsUsed) ? clamp(source.bossHealsUsed, 0, MAX_FLOOR_USES) : 0,
     // A sala ao lado do chefe deste andar, decidida na morte dele: 'god' (venceu sem perder vida) ou 'pacto'.
     // null = o chefe ainda não morreu, o andar não tem essa sala, ou save antigo (vale o tipo da geração do andar).
     pactRoomType: PACT_ROOM_TYPES.includes(source.pactRoomType) ? source.pactRoomType : null,
@@ -200,6 +202,7 @@ export function createProgressSnapshot({
   grains,
   items,
   floorHealsUsed,
+  bossHealsUsed,
   pactRoomType,
   seenItems,
 }) {
@@ -221,6 +224,7 @@ export function createProgressSnapshot({
     grains,
     items,
     floorHealsUsed,
+    bossHealsUsed,
     pactRoomType,
     seenItems,
   })
