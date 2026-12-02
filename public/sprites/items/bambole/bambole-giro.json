@@ -1,0 +1,38 @@
+{
+  "id": "giro",
+  "arquivo": "giro_sheet.png",
+  "frameWidth": 240,
+  "frameHeight": 240,
+  "quadros": 5,
+  "ms": [
+    50,
+    50,
+    50,
+    50,
+    50
+  ],
+  "framesPerRow": 5,
+  "escalaGrade": 3,
+  "pivo": "centro da celula (efeito: o jogo posiciona no ponto do disparo)",
+  "camadas": {
+    "efeito": "giro_sheet.png"
+  },
+  "camadas1x": {
+    "efeito": "giro_sheet@1x.png"
+  },
+  "animacoes": {
+    "giro": {
+      "linha": 0,
+      "quadros": 5,
+      "ms": [
+        50,
+        50,
+        50,
+        50,
+        50
+      ],
+      "acertos": [],
+      "emite": null
+    }
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "id": "ressurge",
+  "arquivo": "ressurge_sheet.png",
+  "frameWidth": 168,
+  "frameHeight": 168,
+  "quadros": 6,
+  "ms": [
+    80,
+    80,
+    80,
+    80,
+    80,
+    80
+  ],
+  "framesPerRow": 6,
+  "escalaGrade": 3,
+  "pivo": "centro da celula (efeito: o jogo posiciona no ponto do disparo)",
+  "camadas": {
+    "efeito": "ressurge_sheet.png"
+  },
+  "camadas1x": {
+    "efeito": "ressurge_sheet@1x.png"
+  },
+  "animacoes": {
+    "ressurge": {
+      "linha": 0,
+      "quadros": 6,
+      "ms": [
+        80,
+        80,
+        80,
+        80,
+        80,
+        80
+      ],
+      "acertos": [],
+      "emite": null
+    }
+  }
+}

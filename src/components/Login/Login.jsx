@@ -1,0 +1,250 @@
+import { useState } from 'react'
+import CardUsuario from '../../components/CardUsuario/CardUsuario.jsx'
+import { useSession } from '../../context/useSession.js'
+import { apiRequest } from '../../services/api.js'
+import {
+  PASSWORD_MAX,
+  PASSWORD_MIN,
+  buildLoginPayload,
+  buildRegisterPayload,
+  validateLoginForm,
+  validateRegisterForm,
+} from '../../utils/authForm.js'
+import './Login.css'
+
+const initialForm = {
+  username: '',
+  email: '',
+  password: '',
+  confirmPassword: '',
+}
+
+function getLoginErrorMessage(error) {
+  const status = Number(error?.status ?? 0)
+  const message = String(error?.message ?? '')
+
+  if (status === 400) return message || 'Dados inválidos.'
+  if (status === 401) return message || 'E-mail ou senha incorretos.'
+  if (status === 403) return message || 'Confirme seu e-mail antes de entrar.'
+  if (status === 429) return message || 'Muitas tentativas. Tente novamente mais tarde.'
+  if (status === 500) return message || 'Perfil ausente ou erro interno.'
+  if (status === 503) return message || 'Serviço de autenticação indisponível no momento.'
+
+  return message || 'Não foi possível entrar no momento.'
+}
+
+// Com sessão, mostra o card do usuário (as telas internas só abrem logado). Sem sessão,
+// mostra o formulário de login, que troca para o cadastro por um link (tela /entrar).
+// - ref: vai para o card do usuário, para o atalho de teclado do menu selecioná-lo
+export default function Login({ ref, className = '' }) {
+  const [screen, setScreen] = useState('login')
+  const [form, setForm] = useState(initialForm)
+  const [statusMessage, setStatusMessage] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [isUserMenuOpen, setIsUserMenuOpen] = useState(false)
+  const { profile, isAuthenticated, refreshSession, logoutSession } = useSession()
+
+  function handleChange(event) {
+    const { name, value } = event.target
+    setForm((current) => ({ ...current, [name]: value }))
+    if (statusMessage) setStatusMessage('')
+  }
+
+  // Alterna entre o login e o cadastro, começando o outro formulário limpo
+  function switchForm(nextScreen) {
+    setScreen(nextScreen)
+    setForm(initialForm)
+    setStatusMessage('')
+  }
+
+  async function handleRegisterSubmit(event) {
+    event.preventDefault()
+
+    const validation = validateRegisterForm(form)
+    if (!validation.isValid) {
+      setStatusMessage(validation.message)
+      return
+    }
+
+    const payload = buildRegisterPayload(form)
+    setIsSubmitting(true)
+    setStatusMessage('Enviando cadastro...')
+
+    try {
+      const response = await apiRequest('/api/auth/register', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      })
+
+      if (response?.requiresEmailConfirmation) {
+        setStatusMessage('Conta criada. Confirme seu e-mail para ativar a conta.')
+      } else {
+        setStatusMessage('Conta criada com sucesso. Use o e-mail e a senha informados para entrar.')
+      }
+
+      setForm(initialForm)
+    } catch (error) {
+      setStatusMessage(error?.message || 'Não foi possível concluir o cadastro.')
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  async function handleLoginSubmit(event) {
+    event.preventDefault()
+
+    const validation = validateLoginForm(form)
+    if (!validation.isValid) {
+      setStatusMessage(validation.message)
+      return
+    }
+
+    const payload = buildLoginPayload(form)
+    setIsSubmitting(true)
+    setStatusMessage('Entrando...')
+
+    try {
+      await apiRequest('/api/auth/login', {
+        method: 'POST',
+        credentials: 'include',
+        body: JSON.stringify(payload),
+      })
+
+      // O login deu certo, mas o perfil ainda precisa chegar pelo cookie. Se não chegar,
+      // o formulário fica aberto com o motivo, em vez de fechar sem ninguém logado.
+      const session = await refreshSession()
+      if (!session.isAuthenticated) {
+        setStatusMessage(session.error || 'Login feito, mas não foi possível iniciar a sessão.')
+        return
+      }
+
+      setForm(initialForm)
+      setStatusMessage('')
+    } catch (error) {
+      setStatusMessage(getLoginErrorMessage(error))
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  async function handleLogout() {
+    try {
+      await logoutSession()
+      setIsUserMenuOpen(false)
+      setStatusMessage('')
+    } catch {
+      setStatusMessage('Não foi possível sair. Tente de novo.')
+    }
+  }
+
+  function renderUserCard() {
+    return (
+      <div className={`login ${className}`} role="group" aria-label="Perfil do usuário">
+        <div className="login__user-card">
+          <CardUsuario ref={ref} nome={profile.username} onClick={() => setIsUserMenuOpen((open) => !open)} />
+          {isUserMenuOpen && (
+            <div className="login__user-menu" aria-label="Opções da conta">
+              <button type="button" className="login__user-menu-button" onClick={handleLogout}>
+                Sair da conta
+              </button>
+              {statusMessage && (
+                <span className="login__status" role="status" aria-live="polite">
+                  {statusMessage}
+                </span>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    )
+  }
+
+  function renderForm() {
+    const isRegister = screen === 'register'
+
+    return (
+      <div className={`login ${className}`} role="group" aria-label={isRegister ? 'Criar conta' : 'Entrar'}>
+        <div className="login__panel">
+          <h2 className="login__title">{isRegister ? 'Criar conta' : 'Entrar'}</h2>
+
+          <form className="login__form" onSubmit={isRegister ? handleRegisterSubmit : handleLoginSubmit}>
+            {isRegister && (
+              <label className="login__field">
+                <span>Nome de usuário</span>
+                <small>Será o nome exibido no jogo. Exemplo: jogador123</small>
+                <input
+                  type="text"
+                  name="username"
+                  value={form.username}
+                  autoFocus
+                  onChange={handleChange}
+                  placeholder="jogador123"
+                />
+              </label>
+            )}
+
+            <label className="login__field">
+              <span>E-mail</span>
+              <small>Use um endereço de e-mail válido. Exemplo: jogador@email.com</small>
+              <input
+                type="email"
+                name="email"
+                value={form.email}
+                autoFocus={!isRegister}
+                onChange={handleChange}
+                placeholder="jogador@email.com"
+              />
+            </label>
+
+            <label className="login__field">
+              <span>Senha</span>
+              {isRegister && <small>A senha deve ter entre {PASSWORD_MIN} e {PASSWORD_MAX} caracteres.</small>}
+              <input
+                type="password"
+                name="password"
+                value={form.password}
+                onChange={handleChange}
+                placeholder="Senha"
+              />
+            </label>
+
+            {isRegister && (
+              <label className="login__field">
+                <span>Confirmação de senha</span>
+                <small>Repita exatamente a mesma senha informada acima.</small>
+                <input
+                  type="password"
+                  name="confirmPassword"
+                  value={form.confirmPassword}
+                  onChange={handleChange}
+                  placeholder="Confirme a senha"
+                />
+              </label>
+            )}
+
+            {statusMessage && (
+              <span className="login__status" role="status" aria-live="polite">
+                {statusMessage}
+              </span>
+            )}
+
+            <div className="login__form-actions">
+              <button type="submit" className="login__button login__button--primary" disabled={isSubmitting}>
+                {isSubmitting ? 'Aguarde...' : isRegister ? 'Criar conta' : 'Entrar'}
+              </button>
+            </div>
+          </form>
+
+          <p className="login__troca">
+            {isRegister ? 'Já tem uma conta? ' : 'Não tem uma conta? '}
+            <button type="button" className="login__troca-botao" onClick={() => switchForm(isRegister ? 'login' : 'register')}>
+              {isRegister ? 'Entrar' : 'Criar conta'}
+            </button>
+          </p>
+        </div>
+      </div>
+    )
+  }
+
+  return isAuthenticated && profile?.username ? renderUserCard() : renderForm()
+}

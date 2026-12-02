@@ -1,0 +1,185 @@
+.login {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  z-index: 5;
+  outline: none;
+}
+
+.login:focus-visible {
+  outline: 3px solid var(--color-text-light);
+  outline-offset: 4px;
+}
+
+.login__panel {
+  display: flex;
+  flex-direction: column;
+  width: min(32rem, 76vw);
+  min-width: min(22rem, 70vw);
+  max-width: 32rem;
+  gap: 0.45rem;
+  padding: 1.1rem 1.2rem;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: var(--radius-sm);
+  background: rgba(18, 18, 18, 0.98);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.04), 0 18px 40px rgba(0, 0, 0, 0.45);
+  text-align: left;
+}
+
+.login__user-card {
+  position: relative;
+}
+
+.login__user-menu {
+  position: absolute;
+  top: calc(100% + 0.4rem);
+  right: 0;
+  display: flex;
+  padding: 0.35rem;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: var(--radius-sm);
+  background: rgba(14, 14, 14, 0.9);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.04);
+}
+
+.login__user-menu-button {
+  border: 0;
+  background: transparent;
+  color: var(--color-text-light);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.login__user-menu-button:hover,
+.login__user-menu-button:focus-visible {
+  color: #fff;
+}
+
+.login__button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: clamp(2.7rem, 6vw, 3.2rem);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--color-card-user);
+  color: var(--color-card-user-text);
+  font: inherit;
+  font-size: clamp(0.9rem, 1.5vw, 1.06rem);
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 120ms ease, transform 120ms ease;
+}
+
+.login__button:hover,
+.login__button:focus-visible {
+  background: var(--color-card-user-hover);
+}
+
+.login__button:focus-visible,
+.login__field input:focus-visible {
+  outline: 3px solid var(--color-text-light);
+  outline-offset: 3px;
+}
+
+.login__status {
+  color: var(--color-text-light);
+  font-size: 0.76rem;
+  line-height: 1.2;
+  letter-spacing: 0.03em;
+  text-align: left;
+}
+
+.login__title {
+  margin: 0;
+  color: var(--color-text-light);
+  font-size: 1.15rem;
+  font-weight: 700;
+  text-align: left;
+}
+
+.login__form {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.login__field {
+  display: grid;
+  gap: 0.35rem;
+  color: var(--color-text-light);
+  font-size: 0.8rem;
+  text-align: left;
+}
+
+.login__field small {
+  color: rgba(245, 245, 245, 0.8);
+  line-height: 1.4;
+  text-align: left;
+}
+
+.login__field input {
+  width: 100%;
+  padding: 0.78rem 0.8rem;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 0.45rem;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--color-text-light);
+  font: inherit;
+}
+
+.login__field input::placeholder {
+  color: rgba(245, 245, 245, 0.6);
+}
+
+.login__form-actions {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+}
+
+.login__button {
+  min-width: 7rem;
+  padding: 0.6rem 0.85rem;
+  margin: 0;
+}
+
+@media (max-width: 520px) {
+  .login__panel {
+    min-width: min(18rem, 78vw);
+  }
+
+  .login__button {
+    width: 100%;
+  }
+}
+
+.login__troca {
+  margin: 1rem 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.45rem;
+  text-align: left;
+  color: var(--color-text-light);
+  font-size: 1.125rem; /* a Pixelify Sans abaixo de ~18 px junta os pixels: o C de "Criar conta" vira O */
+  line-height: 1.4;
+}
+
+.login__troca-botao {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.login__troca-botao:focus-visible {
+  outline: 3px solid var(--color-text-light);
+  outline-offset: 3px;
+}

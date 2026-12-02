@@ -1,0 +1,115 @@
+/* A partida ocupa exatamente a janela, como a do solo (SalaInicial.css): o canvas desenha a sala com escala uniforme */
+.jogo-online {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--color-background);
+  color: var(--color-text);
+  outline: none;
+  cursor: none;
+}
+
+.jogo-online__canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Menu, fim da partida e erro: por cima do canvas. O jogo continua por trás; o cursor volta para clicar nos botões. */
+.jogo-online__fundo {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgba(0, 0, 0, 0.45);
+  cursor: default;
+}
+
+.jogo-online__painel {
+  display: grid;
+  justify-items: center;
+  gap: 0.75rem;
+  width: min(100%, 26rem);
+  padding: clamp(1.5rem, 4vw, 2.25rem);
+  border: 2px solid var(--color-border-strong);
+  outline: 1px solid rgba(36, 21, 15, 0.9);
+  border-radius: var(--radius-md);
+  background: rgba(29, 23, 19, 0.97);
+  box-shadow: var(--shadow-soft);
+  color: var(--color-text);
+  text-align: center;
+}
+
+.jogo-online__painel h2,
+.jogo-online__painel p {
+  margin: 0;
+}
+
+.jogo-online__painel h2 {
+  color: var(--color-text-light);
+  font-size: clamp(1.75rem, 4vw, 2.25rem);
+  font-weight: 700;
+}
+
+.jogo-online__nota {
+  color: var(--color-text-muted);
+  font-size: 1rem;
+}
+
+.jogo-online__botao {
+  width: 100%;
+  padding: 0.5rem 1rem;
+  border: 2px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: #fff;
+  font: inherit;
+  font-size: 1.4rem;
+  cursor: pointer;
+}
+
+.jogo-online__botao:hover,
+.jogo-online__botao:focus-visible {
+  background: var(--color-surface-alt);
+}
+
+.jogo-online__botao:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}
+
+/* Avisos curtos no alto da tela: "O outro jogador saiu", "Você morreu" */
+.jogo-online__aviso,
+.jogo-online__morto {
+  position: absolute;
+  left: 50%;
+  margin: 0;
+  padding: 0.4rem 1rem;
+  transform: translateX(-50%);
+  border: 2px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: rgba(29, 23, 19, 0.94);
+  color: #ffe0a6;
+  font-size: clamp(1.1rem, 2.4vw, 1.5rem);
+  text-align: center;
+  pointer-events: none;
+}
+
+.jogo-online__aviso {
+  top: 18%;
+}
+
+.jogo-online__morto {
+  bottom: 12%;
+}
+
+/* O menu da partida usa as classes do menu de pausa do solo (SalaInicial.css). Lá o foco nunca vai para o botão e o
+   :focus-visible é transparente; aqui o foco é de verdade (Enter, Tab e leitor de tela), então o botão em foco mantém o destaque. */
+.jogo-online .sala-inicial__pausa-opcao--selecionada:focus-visible {
+  border-color: rgb(232, 210, 176);
+  background: rgba(232, 210, 176, 0.16);
+  color: rgb(255, 246, 223);
+}

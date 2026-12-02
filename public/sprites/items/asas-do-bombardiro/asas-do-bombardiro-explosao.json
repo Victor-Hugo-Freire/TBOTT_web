@@ -1,0 +1,40 @@
+{
+  "id": "explosao",
+  "arquivo": "explosao_sheet.png",
+  "frameWidth": 240,
+  "frameHeight": 216,
+  "quadros": 6,
+  "ms": [
+    60,
+    60,
+    60,
+    60,
+    60,
+    60
+  ],
+  "framesPerRow": 6,
+  "escalaGrade": 3,
+  "pivo": "centro da celula (efeito: o jogo posiciona no ponto do disparo)",
+  "camadas": {
+    "efeito": "explosao_sheet.png"
+  },
+  "camadas1x": {
+    "efeito": "explosao_sheet@1x.png"
+  },
+  "animacoes": {
+    "explosao": {
+      "linha": 0,
+      "quadros": 6,
+      "ms": [
+        60,
+        60,
+        60,
+        60,
+        60,
+        60
+      ],
+      "acertos": [],
+      "emite": null
+    }
+  }
+}

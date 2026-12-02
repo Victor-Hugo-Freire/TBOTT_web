@@ -1,0 +1,38 @@
+{
+  "id": "mola",
+  "arquivo": "mola_sheet.png",
+  "frameWidth": 144,
+  "frameHeight": 108,
+  "quadros": 5,
+  "ms": [
+    60,
+    60,
+    60,
+    60,
+    60
+  ],
+  "framesPerRow": 5,
+  "escalaGrade": 3,
+  "pivo": "centro da celula (efeito: o jogo posiciona no ponto do disparo)",
+  "camadas": {
+    "efeito": "mola_sheet.png"
+  },
+  "camadas1x": {
+    "efeito": "mola_sheet@1x.png"
+  },
+  "animacoes": {
+    "mola": {
+      "linha": 0,
+      "quadros": 5,
+      "ms": [
+        60,
+        60,
+        60,
+        60,
+        60
+      ],
+      "acertos": [],
+      "emite": null
+    }
+  }
+}

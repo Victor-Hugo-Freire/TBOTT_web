@@ -1,0 +1,40 @@
+{
+  "id": "impacto",
+  "arquivo": "impacto_sheet.png",
+  "frameWidth": 192,
+  "frameHeight": 144,
+  "quadros": 6,
+  "ms": [
+    60,
+    60,
+    60,
+    60,
+    60,
+    60
+  ],
+  "framesPerRow": 6,
+  "escalaGrade": 3,
+  "pivo": "centro da celula (efeito: o jogo posiciona no ponto do disparo)",
+  "camadas": {
+    "efeito": "impacto_sheet.png"
+  },
+  "camadas1x": {
+    "efeito": "impacto_sheet@1x.png"
+  },
+  "animacoes": {
+    "impacto": {
+      "linha": 0,
+      "quadros": 6,
+      "ms": [
+        60,
+        60,
+        60,
+        60,
+        60,
+        60
+      ],
+      "acertos": [],
+      "emite": null
+    }
+  }
+}

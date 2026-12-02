@@ -1,0 +1,355 @@
+/* A sala ocupa exatamente a janela. O canvas desenha a sala com escala
+   uniforme (veja getRoomView, que corta até 30 u das paredes de cima e de baixo); a sobra fica na cor de fundo do jogo. */
+.sala-inicial {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--color-background);
+  outline: none;
+  cursor: none;
+}
+
+.sala-inicial__canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Aviso de fim da run, por cima do canvas (que fica escuro). Aqui o cursor volta, para clicar nos botões. */
+.sala-inicial__fim {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  cursor: default;
+  animation: sala-inicial-fim-surgir 300ms ease-out both;
+}
+
+.sala-inicial__fim-painel {
+  display: grid;
+  justify-items: center;
+  gap: 0.75rem;
+  width: min(100%, 26rem);
+  padding: clamp(1.5rem, 4vw, 2.25rem);
+  border: 2px solid var(--color-border-strong);
+  outline: 1px solid rgba(36, 21, 15, 0.9);
+  border-radius: var(--radius-md);
+  background: rgba(29, 23, 19, 0.97);
+  box-shadow: var(--shadow-soft);
+  color: var(--color-text);
+  text-align: center;
+}
+
+.sala-inicial__fim-titulo,
+.sala-inicial__fim-tempo,
+.sala-inicial__fim-mensagem {
+  margin: 0;
+}
+
+.sala-inicial__fim-titulo {
+  color: var(--color-text-light);
+  font-size: clamp(1.75rem, 4vw, 2.25rem);
+  font-weight: 700;
+}
+
+.sala-inicial__fim-tempo {
+  color: var(--color-text-light);
+  font-size: clamp(1.5rem, 3.5vw, 2rem);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.sala-inicial__fim-mensagem {
+  color: var(--color-text-muted);
+  line-height: 1.5;
+}
+
+.sala-inicial__fim-controles {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0.15rem 0 0;
+  color: var(--color-text-muted);
+  font-size: 1rem; /* menor que isso, a Pixelify Sans junta os pixels e o "c" de "Esc" vira "o" */
+  line-height: 1.4;
+}
+
+.sala-inicial__fim-controles kbd {
+  min-width: 2.25rem;
+  padding: 0.2rem 0.45rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 0.25rem;
+  background: rgba(0, 0, 0, 0.24);
+  color: var(--color-text-light);
+  font: inherit;
+}
+
+.sala-inicial__fim-botoes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+}
+
+.sala-inicial__fim-botao {
+  min-height: 2.75rem;
+  padding: 0.6rem 1.25rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text-light);
+  font: inherit;
+  cursor: pointer;
+}
+
+.sala-inicial__fim-botao:hover {
+  background: var(--color-surface-alt);
+}
+
+.sala-inicial__fim-botao:focus-visible {
+  outline: 3px solid var(--color-text-light);
+  outline-offset: 3px;
+}
+
+@keyframes sala-inicial-fim-surgir {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Menu de pausa compacto, inspirado em listas retro e por isso posicionado baixo na tela. */
+.sala-inicial__pausa,
+.sala-inicial__opcoes {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  background: rgba(5, 3, 3, 0.72);
+  /* A pausa e as Opções dela são só pelo teclado: o mouse atravessa até o canvas, onde é ignorado */
+  pointer-events: none;
+  backdrop-filter: blur(1px);
+}
+
+.sala-inicial__pausa {
+  place-items: end center;
+  padding: clamp(0.75rem, 2.5vw, 1.75rem);
+  padding-bottom: clamp(1.25rem, 5vh, 3.5rem);
+  cursor: none;
+  user-select: none;
+}
+
+.sala-inicial__opcoes {
+  place-items: center;
+  padding: clamp(0.75rem, 3vw, 2rem);
+  cursor: none;
+  user-select: none;
+}
+
+.sala-inicial__pausa-painel {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 68fr) minmax(14rem, 32fr);
+  width: min(52rem, 96vw);
+  max-height: min(68vh, 38rem);
+  max-height: min(68dvh, 38rem);
+  overflow: hidden;
+  border: 3px solid #c6b18c;
+  outline: 2px solid #24150f;
+  background: rgba(24, 20, 18, 0.96);
+  color: var(--color-text-light);
+  font-family: 'Pixelify Sans', var(--font-body);
+}
+
+.sala-inicial__pausa-principal,
+.sala-inicial__inventario {
+  box-sizing: border-box;
+  min-width: 0;
+  padding: clamp(0.75rem, 2vw, 1.25rem);
+}
+
+.sala-inicial__pausa-principal {
+  display: grid;
+  align-content: center;
+  border-right: 0;
+}
+
+.sala-inicial__pausa-menu {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.sala-inicial__pausa-opcao {
+  min-height: 2.75rem;
+  padding: 0.35rem 0.65rem;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #d7c3a4;
+  font: 700 clamp(0.95rem, 1.7vw, 1.15rem) 'Pixelify Sans', var(--font-body);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.sala-inicial__pausa-opcao:hover,
+.sala-inicial__pausa-opcao:focus-visible {
+  border-color: transparent;
+  background: transparent;
+  color: #d7c3a4;
+  outline: none;
+}
+
+.sala-inicial__pausa-opcao--selecionada {
+  border-color: #e8d2b0;
+  background: rgba(232, 210, 176, 0.16);
+  color: #fff6df;
+  outline: none;
+}
+
+.sala-inicial__pausa-opcao:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.sala-inicial__pausa-erro {
+  margin: 0.65rem 0 0;
+  color: #ffd0a6;
+  font-size: 0.82rem;
+  line-height: 1.25;
+}
+
+.sala-inicial__inventario {
+  display: grid;
+  align-content: start;
+  min-height: 0;
+  overflow-y: auto;
+  border-right: 2px solid rgba(198, 177, 140, 0.55);
+}
+
+.sala-inicial__inventario h3 {
+  margin: 0 0 0.65rem;
+  padding-bottom: 0.4rem;
+  border-bottom: 1px solid rgba(198, 177, 140, 0.45);
+  color: #f2dfbc;
+  font-size: clamp(1.125rem, 1.6vw, 1.25rem); /* abaixo de ~18 px, o C de COLETADOS vira O (Pixelify Sans) */
+  letter-spacing: 0.04em;
+  text-align: center;
+}
+
+.sala-inicial__itens {
+  box-sizing: border-box;
+  display: grid;
+  /* 6 por linha: os 12 itens do jogo cabem em 2 linhas e o painel da pausa não cresce demais (no celular, 4) */
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  align-items: start;
+  gap: clamp(0.5rem, 1vw, 0.75rem);
+}
+
+.sala-inicial__item {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  margin: 0;
+  justify-self: stretch;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1 / 1;
+  border: 2px solid rgba(198, 177, 140, 0.42);
+  background: rgba(0, 0, 0, 0.18);
+}
+
+.sala-inicial__item img {
+  box-sizing: border-box;
+  display: block;
+  width: 72%;
+  height: 72%;
+  max-width: 72%;
+  max-height: 72%;
+  object-fit: contain;
+  object-position: center;
+  image-rendering: pixelated;
+}
+
+.sala-inicial__itens-vazio {
+  margin: 1.25rem auto;
+  color: var(--color-text-muted);
+  font-size: 0.78rem;
+  text-align: center;
+}
+
+.sala-inicial__opcoes .opcoes--embedded {
+  width: min(44rem, 94vw);
+  max-height: 88vh;
+  max-height: 88dvh;
+  min-height: 0;
+  overflow: auto;
+  padding: clamp(1.25rem, 4vw, 2.5rem);
+  border: 4px solid #c6b18c;
+  background: rgba(24, 20, 18, 0.98);
+}
+
+@media (max-width: 620px) {
+  .sala-inicial__pausa {
+    padding: 0.65rem;
+    padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+  }
+
+  .sala-inicial__pausa-painel {
+    grid-template-columns: minmax(0, 68fr) minmax(8.5rem, 32fr);
+    width: min(40rem, 96vw);
+    max-height: 46vh;
+    max-height: 46dvh;
+  }
+
+  .sala-inicial__pausa-principal,
+  .sala-inicial__inventario {
+    padding: 0.65rem;
+  }
+
+  .sala-inicial__pausa-principal {
+    border-right: 0;
+  }
+
+  .sala-inicial__pausa-menu {
+    gap: 0.12rem;
+  }
+
+  .sala-inicial__pausa-opcao {
+    min-height: 2.4rem;
+    padding-inline: 0.5rem;
+    font-size: clamp(0.78rem, 3.4vw, 0.95rem);
+  }
+
+  .sala-inicial__inventario h3 {
+    font-size: 1.125rem;
+  }
+
+  .sala-inicial__itens {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .sala-inicial__item {
+    max-width: none;
+  }
+}
+
+@media (max-height: 480px) {
+  .sala-inicial__pausa {
+    padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+  }
+
+  .sala-inicial__pausa-painel {
+    max-height: 88vh;
+    max-height: 88dvh;
+  }
+
+  .sala-inicial__pausa-opcao {
+    min-height: 2.25rem;
+  }
+}
