@@ -8,7 +8,7 @@ import { createEnemy } from '../src/utils/enemies.js'
 import { DOOR_POINTS } from '../src/utils/doors.js'
 import { generateFloor } from '../src/utils/floorGenerator.js'
 import { createSwing, startSwing } from '../src/utils/itemEffects.js'
-import { chargeGuitar, fireChord, getWorldTimeScale, onSpecialItemsHurt, spreadPoison, stunOnFightStart } from '../src/utils/itensEspeciais.js'
+import { chargeGuitar, fireChord, getWorldTimeScale, onSpecialItemsHurt, ROLL_GUARD_MS, spreadPoison, stunOnFightStart } from '../src/utils/itensEspeciais.js'
 import { APPEARANCE_SPRITES } from '../src/data/appearanceSprites.js'
 import { getVisibleItems } from '../src/utils/appearance.js'
 import { createPlayer } from '../src/utils/player.js'
@@ -113,7 +113,7 @@ describe('arte: efeitos e aparência no personagem', () => {
 })
 
 describe('Saca-Rolhas', () => {
-  test('cada golpe no mesmo alvo faz ele levar +0,5 a mais, até +1,5', () => {
+  test('cada golpe no mesmo alvo faz ele levar +0,35 a mais, até +1,05', () => {
     let run = fightRun(['saca-rolhas'])
     const damages = []
     for (let i = 0; i < 5; i++) {
@@ -121,7 +121,7 @@ describe('Saca-Rolhas', () => {
       run = swing(run)
       damages.push(Math.round((lost(run) - before) * 100) / 100)
     }
-    assert.deepEqual(damages, [3, 3.5, 4, 4.5, 4.5])
+    assert.deepEqual(damages, [3, 3.35, 3.7, 4.05, 4.05])
   })
 
   test('o contador é de cada alvo, e sem o item não há bônus', () => {
@@ -198,6 +198,26 @@ describe('Barril', () => {
     assert.ok(run.player.invincibleMs > 0, 'invencível na rolada')
     assert.equal(run.swing.roll, true)
     assert.equal(run.swing.hitAny, false)
+  })
+
+  test('bug da revisão (2026-12-01): a invencibilidade da rolada não emenda. Só protege uma rolada a cada ROLL_GUARD_MS e acaba com ela', () => {
+    // Antes, toda rolada deixava 150 ms de folga: com o golpe de 350 ms (Estalinhos, Macarrão...), o Tung nunca levava dano
+    let run = fightRun(['barril', 'macarrao-de-piscina'], { gap: 400 })
+    let invincibleFrames = 0
+    let frames = 0
+    for (; frames < (3 * ROLL_GUARD_MS) / (STEP * 1000); frames++) {
+      run = updateRun(run, PRESS_UP, STEP) // a seta segurada: uma rolada atrás da outra
+      if (run.player.invincibleMs > 0) invincibleFrames += 1
+    }
+    const share = invincibleFrames / frames
+    assert.ok(share > 0 && share <= 0.3, `invencível em ${Math.round(share * 100)}% do tempo`)
+    // e quando a rolada que protege acaba, não sobra folga
+    run = fightRun(['barril'], { gap: 400 })
+    run = updateRun(run, PRESS_UP, STEP)
+    assert.equal(run.effects.roll.guarded, true)
+    run = steps(run, 8) // a rolada (300 ms) acabou
+    assert.equal(run.effects.roll, null)
+    assert.ok(run.player.invincibleMs <= 0, `sobrou ${run.player.invincibleMs} ms`)
   })
 
   test('soma com o Bambolê (os dois valem juntos) e sem o item o golpe é o normal', () => {
@@ -365,7 +385,7 @@ describe('Sapato de Sapateado', () => {
 })
 
 describe('Guitarra', () => {
-  test('segurar a seta NÃO bate: carrega, e o acorde (×3) sai sozinho quando a barra enche, só no cone', () => {
+  test('segurar a seta NÃO bate: carrega, e o acorde (×2) sai sozinho quando a barra enche, só no cone', () => {
     let run = fightRun(['guitarra'], { gap: 150 })
     run.targets = [run.targets[0], enemyAt('fora', TUNG.x + 250, TUNG.y - 40)] // fora do cone de 45 graus
     run = steps(run, 19, PRESS_UP) // quase 1 s: ainda carregando
@@ -373,7 +393,7 @@ describe('Guitarra', () => {
     assert.equal(lost(run), 0)
     assert.ok(run.effects.charge.ms > 0 && run.effects.charge.maxMs === 1000)
     run = steps(run, 2, PRESS_UP) // a barra enche
-    closeTo(lost(run), 9, 'o acorde dá ×3')
+    closeTo(lost(run), 6, 'o acorde dá ×2')
     assert.equal(lost(run, 'fora'), 0, 'quem está fora do cone não leva')
     assert.ok(run.flashes.some((flash) => flash.drawn === 'acorde'))
     assert.ok(run.effects.charge === null || run.effects.charge.ms <= 100, 'a carga recomeça do zero (a seta continua apertada)')
@@ -394,14 +414,16 @@ describe('Guitarra', () => {
     assert.ok(fast < normal * 0.8, `com o Macarrão de Piscina: ${fast} quadros`)
   })
 
-  test('o acorde SOMA com os outros itens: o dano de ×3 multiplica os bônus, e cada acerto leva o veneno, o medo, a marca e o eco', () => {
+  test('o acorde SOMA com os outros itens: o dano de ×2 multiplica os bônus, e cada acerto leva o veneno, o medo, a marca e o eco', () => {
     // Um acorde já pronto (effects.chord), disparado direto, para medir o efeito de cada item
-    const chordAt = (items, fields = {}) => {
+    const chordAt = (items, fields = {}, multiplier = 2) => {
       let run = fightRun(['guitarra', ...items], { gap: 120, ...fields })
-      run = { ...run, effects: { ...run.effects, chord: { direction: 'up', multiplier: 3 } } }
+      run = { ...run, effects: { ...run.effects, chord: { direction: 'up', multiplier } } }
       return fireChord(run, getRunStats(run), [])
     }
-    closeTo(lost(chordAt(['dicionario'])), (3 + 1.5) * 3, 'Dicionário: +1,5 de dano e depois ×3')
+    closeTo(lost(chordAt(['dicionario'])), (3 + 1.5) * 2, 'Dicionário: +1,5 de dano e depois ×2')
+    // Teto do golpe (DAMAGE_LIMITS.maxSwingMultiplier = 2,5): um acorde de ×3 com o Dicionário daria 13,5; vai a 2,5 x 4,5
+    closeTo(lost(chordAt(['dicionario'], {}, 3)), 4.5 * 2.5, 'o golpe não passa de 2,5 vezes o dano dos atributos')
     assert.ok(chordAt(['gorgonzola']).targets[0].poisonMs > 0, 'envenena')
     assert.ok(chordAt(['lanterna']).targets[0].fearImmuneMs > 0, 'assusta')
     assert.ok(chordAt(['colher-de-pau']).targets[0].markMs > 0, 'marca')
@@ -472,7 +494,7 @@ describe('Guitarra', () => {
     assert.deepEqual([state.attackDirection, state.run.effects.charge.ms, state.run.effects.charge.maxMs], [null, 600, 1000])
     state = chargeGuitar(state.run, 'up', 600)
     assert.equal(state.attackDirection, null)
-    assert.equal(state.run.effects.chord.multiplier, 3)
+    assert.equal(state.run.effects.chord.multiplier, 2)
     assert.equal(state.run.effects.charge, null)
   })
 })

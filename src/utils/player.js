@@ -75,7 +75,7 @@ export const TURN_FRONT_DELAY_MS = 120
 // Área do golpe, em unidades da sala e relativa aos pés. Começou como a união dos quadros 2 a 4 do
 // ataque e foi ampliada (cerca de 20% de alcance e abertura; para cima, bem mais larga).
 // Os valores base são do personagem em escala 1; ATTACK_HITBOXES os multiplica por PLAYER_SCALE,
-// para o golpe acompanhar o tamanho do desenho. O arco branco usa a mesma caixa. Ajuste olhando o debug (F3).
+// para o golpe acompanhar o tamanho do desenho. O arco branco usa a mesma caixa: ajuste olhando o arco.
 const BASE_ATTACK_HITBOXES = {
   right: { x: 0, y: -67, width: 76, height: 98 },
   left: { x: -76, y: -67, width: 76, height: 98 }, // espelho da direita (era menor porque o sprite da esquerda era menor)

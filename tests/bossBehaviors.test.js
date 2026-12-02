@@ -437,10 +437,11 @@ describe('Nonna Lasagnona', () => {
   test('a cada marca perde uma camada: invencível na troca, e depois a folha com menos camadas', () => {
     let nonna = spawn('nonna-lasagnona')
     const player = { x: nonna.x + 500, y: nonna.y }
+    // as marcas são 75%, 50% e 25% da vida máxima
     const marks = [
-      [54, 'perde-camada', 'camadas3'],
-      [36, 'perde-camada-3', 'camadas2'],
-      [18, 'perde-camada-2', 'camadas1'],
+      [nonna.maxHealth * 0.75, 'perde-camada', 'camadas3'],
+      [nonna.maxHealth * 0.5, 'perde-camada-3', 'camadas2'],
+      [nonna.maxHealth * 0.25, 'perde-camada-2', 'camadas1'],
     ]
     for (const [health, animation, variant] of marks) {
       nonna = simulate({ ...nonna, health }, player, STEP_MS).boss
@@ -457,16 +458,17 @@ describe('Nonna Lasagnona', () => {
     const player = { x: spawn('nonna-lasagnona').x + 150, y: spawn('nonna-lasagnona').y }
     const slamming = simulate(spawn('nonna-lasagnona'), player, 3000, (nonna) => nonna.animation === 'atacando').boss
     assert.equal(slamming.animation, 'atacando')
-    const hurt = damageTarget(slamming, 20) // passa da primeira marca (54)
+    const hurt = damageTarget(slamming, slamming.maxHealth * 0.25 + 1) // passa da primeira marca (75%)
     const next = simulate(hurt, player, 2000, (nonna) => nonna.animation.startsWith('perde-camada'))
     assert.equal(next.hits.length, 1, 'a colherada acertou antes da troca')
     assert.ok(next.boss.animation.startsWith('perde-camada'), 'e só então a camada cai')
   })
 
   test('o golpe que passa da marca mostra a camada caindo (e não ela inteira levando dano)', () => {
-    let nonna = { ...spawn('nonna-lasagnona'), phase: 2, layerVariant: 'camadas3', health: 40 }
+    let nonna = spawn('nonna-lasagnona')
+    nonna = { ...nonna, phase: 2, layerVariant: 'camadas3', health: nonna.maxHealth * 0.5 + 4 }
     const player = { x: nonna.x + 500, y: nonna.y }
-    nonna = damageTarget(nonna, 4) // 36: chega na marca de 50%
+    nonna = damageTarget(nonna, 4) // chega na marca de 50%
     nonna = simulate(nonna, player, STEP_MS).boss
     const pose = getEnemyPose(nonna)
     assert.equal(pose.animation, 'perde-camada-3', 'a troca aparece desde o começo')
@@ -474,7 +476,8 @@ describe('Nonna Lasagnona', () => {
   })
 
   test('levando dano, ela segue andando (sem a animação de dano) e na folha das camadas que sobraram', () => {
-    let nonna = { ...spawn('nonna-lasagnona'), phase: 3, layerVariant: 'camadas2', health: 30 }
+    let nonna = spawn('nonna-lasagnona')
+    nonna = { ...nonna, phase: 3, layerVariant: 'camadas2', health: nonna.maxHealth * 0.4 }
     nonna = damageTarget(nonna, 3)
     nonna = simulate(nonna, { x: nonna.x + 500, y: nonna.y }, STEP_MS).boss
     assert.equal(getEnemyPose(nonna).animation, 'andando')

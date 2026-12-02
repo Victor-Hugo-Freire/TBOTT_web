@@ -60,7 +60,7 @@ export function drawRunScene(ctx, run, sheets, reduceMotion, screen, partnerShee
     arcadeSpin: run.arcadeSpin, // o tambor do Fliperama girando numa jogada
     flashes: run.flashes,
     effects: run.effects,
-    targets: run.targets, // os inimigos da sala atual (o alvo de treino é desenhado pelo F3)
+    targets: run.targets, // os inimigos da sala atual
     enemyFloor: run.enemyFloor, // o gelo do Pinguino e o queijo quente no chão
     enemyShots: run.enemyShots, // caroços, pizzas e anéis de vapor
     stage: run.stage, // a luta das ondas do Palco (a cortina nas portas)

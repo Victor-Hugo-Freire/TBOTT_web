@@ -8,7 +8,6 @@ export const RENDER_DELAY_MS = 100 // o convidado desenha o mundo 100 ms no pass
 export const MAX_SNAPSHOTS = 40 // quadros guardados para interpolar
 export const TELEPORT_DISTANCE = 260 // u: quem andou mais que isso entre dois quadros trocou de sala (não desliza)
 export const MAX_STEP_MS = 100 // o maior passo da simulação, o mesmo do solo
-export const RATE_WINDOW_MS = 1000 // janela do contador de quadros por segundo do painel F3
 
 // Relógio da simulação do host num Web Worker: o requestAnimationFrame para com a aba escondida ou a janela minimizada,
 // e o host não pode parar (o convidado depende dele). O Worker manda um tick a cada SIMULATION_CLOCK_INTERVAL_MS; o tick
@@ -24,8 +23,3 @@ export const HOST_STALL_MS = 3000
 export const HOST_SILENCE_TAKEOVER_MS = 5000
 // ... ou se o primeiro quadro não chegar neste tempo depois de a partida começar
 export const FIRST_STATE_TIMEOUT_MS = 15000
-
-// Rede ruim de mentira (só em desenvolvimento, tecla L): +150 ms de ida e volta (75 ms para cada lado) e 5% de perda.
-// Só game:state e game:input são afetados: as mensagens da sala nunca se perdem.
-export const NETWORK_SIM_RTT_MS = 150
-export const NETWORK_SIM_LOSS_RATE = 0.05

@@ -200,7 +200,7 @@ describe('o convidado percebe que o host sumiu (createHostSilenceWatch)', () => 
     assert.equal(watch.isSilent(1000 + FIRST_STATE_TIMEOUT_MS + 1), false, 'e nem com muito tempo depois')
   })
 
-  test('com a rede ruim de mentira (5% de perda, 75 ms), o silêncio nunca dispara à toa', () => {
+  test('com uma rede ruim (5% de perda, 75 ms), o silêncio nunca dispara à toa', () => {
     const watch = createHostSilenceWatch({ startedAt: 0 })
     let now = 0
     let random = 7

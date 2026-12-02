@@ -126,7 +126,7 @@ import {
   SLEEP_MS,
   TRALALERO_CAUSE,
 } from './roomInteractions.js'
-import { buildRoomObstacles, findFreeCell, getCellPoint, getCellRect, getLayoutPoints } from './roomLayout.js'
+import { buildRoomObstacles, findFreeCell, getCellPoint, getLayoutPoints } from './roomLayout.js'
 import { getFeetBox, ROOM_PLAYER_BOUNDS, ROOM_PLAYER_START } from './roomMovement.js'
 import {
   getAirSolids,
@@ -171,7 +171,7 @@ import {
   updateShards,
   spendShield,
 } from './itemEffects.js'
-import { createTrainingTarget, damageTarget, findNewKills, isTargetable, updateTargets } from './targets.js'
+import { damageTarget, findNewKills, isTargetable, updateTargets } from './targets.js'
 
 // Estado da run: o andar, a sala atual, o jogador, as transições, a faixa e os contadores.
 // Funções puras no estilo de player.js (sem React, sem canvas), para testar com node:test.
@@ -307,7 +307,8 @@ function dropLuckyGrains(run, room, killed) {
 
 // O item entra na lista (na ordem em que foi pego), fica PICKUP_MS sobre a cabeça do Tung e aparece o banner
 // com o nome dele e a frase do item.md. Se o item tira vida máxima (Pacto), a vida que passar do novo máximo cai junto.
-function giveItem(run, itemId) {
+// Exportada para os testes darem um item direto, sem montar a sala do pedestal.
+export function giveItem(run, itemId) {
   const next = { ...run, items: [...run.items, itemId] }
   // A vida máxima que o item dá (Muçarela, Marmita) já vem cheia; a que ele tira (Pacto) leva a vida junto.
   // A Marmita (healFull) enche toda a vida e mostra os corações subindo.
@@ -425,8 +426,8 @@ function takeFromPedestal(run, room, pedestals, pedestal, firstTouch, maxHealth)
   return taken
 }
 
-// Obstáculo rolando (barril, roda de parmesão) que encosta num alvo vivo do chão (inimigo, chefe ou o alvo de
-// treino): o alvo leva ROLL_DAMAGE e o obstáculo quebra ali. Cada obstáculo acerta um alvo só. Quem voa e a Polpetta
+// Obstáculo rolando (barril, roda de parmesão) que encosta num alvo vivo do chão (inimigo ou chefe): o alvo
+// leva ROLL_DAMAGE e o obstáculo quebra ali. Cada obstáculo acerta um alvo só. Quem voa e a Polpetta
 // escondida ficam de fora (o obstáculo passa por baixo). Devolve { obstacles, targets } novos.
 export function rollIntoTargets(obstacles, targets) {
   const nextTargets = [...targets]
@@ -528,7 +529,7 @@ function updateStage(run, room, stepMs) {
     if (stage.waitMs > 0) return { ...run, stage }
     const enemies = createWaveEnemies(run.seed, run.floor.number, room, stage.wave, run.enemyCatalog)
     const clouds = enemies.map((enemy) => createEnemyFlash('poof', enemy.x, enemy.y - enemy.height / 2))
-    const others = run.targets.filter((target) => !target.enemyId) // os mortos da onda anterior saem; o alvo de treino fica
+    const others = run.targets.filter((target) => !target.enemyId) // os mortos da onda anterior saem
     return { ...run, stage, targets: [...others, ...stunOnFightStart(run, enemies)], flashes: [...run.flashes, ...clouds, ...megaphoneFlashes(run, enemies)] } // Megafone: a onda entra atordoada
   }
   if (run.targets.some((target) => target.enemyId && !target.dead)) return { ...run, stage }
@@ -620,7 +621,7 @@ function enterRoom(run, floor, room, position, direction = 'down') {
   room.visited = true
   let enemies = []
   // Co-op: a vida do chefe cresce com o número de jogadores (bossScale.js); no solo run.partners não existe
-  if (!room.cleared && room.type === 'chefe') enemies = scaleBossesFor(createRoomBoss(run.bosses[floor.number - 1], run.bossCatalog, room), 1 + (run.partners?.length ?? 0))
+  if (!room.cleared && room.type === 'chefe') enemies = scaleBossesFor(createRoomBoss(run.bosses[floor.number - 1], run.bossCatalog, room, floor.number), 1 + (run.partners?.length ?? 0))
   else if (!room.cleared) enemies = createRoomEnemies(run.seed, floor.number, room, run.enemyCatalog)
   // Palco no meio da luta (a run continuou dali): as ondas recomeçam da 1ª, com a cortina já fechada
   const stagePending = isStageFightPending(room)
@@ -645,7 +646,7 @@ function enterRoom(run, floor, room, position, direction = 'down') {
     slip: null, // velocidade do deslize no líquido ({ x, y }) ou null (veja getSlipMovement)
     swingCounted: false,
     unlocking: null, // porta trancada abrindo agora: { side, elapsedMs } (veja "Porta trancada" em updateRoom)
-    // Alvos da sala (targets.js): os inimigos e, no F3, o alvo de treino. Saem ao trocar de sala.
+    // Alvos da sala (targets.js): os inimigos. Saem ao trocar de sala.
     targets: stunOnFightStart(run, enemies), // Megafone: quem entra na sala com inimigos já os encontra atordoados
     hurtInRoom: false, // ele perdeu vida nesta sala: na do chefe, vencer assim dá o Pacto, e não o God (defeatBoss)
     stage: stagePending ? startStage(true) : null, // a luta das ondas do Palco (veja updateStage)
@@ -764,7 +765,7 @@ function createBanner(floor) {
 }
 
 // Ids das salas visitadas do andar, para o progresso salvo. A fonte única é room.visited:
-// o minimapa (F3 hoje, o do jogo depois) lê esse mesmo campo.
+// o minimapa lê esse mesmo campo.
 export function getVisitedRoomIds(floor) {
   return floor.rooms.filter((room) => room.visited).map((room) => room.id)
 }
@@ -1131,8 +1132,8 @@ function updateRoom(run, input, deltaSeconds, pass = null) {
   }
   saveRemoved(room, obstacles)
 
-  // Alvos e efeitos dos itens (itemEffects.js), nesta ordem: os tempos andam (os dos alvos também: lento, preso,
-  // empurrão e a volta do alvo de treino), o golpe que acabou, o que começou, os acertos dele, as lascas,
+  // Alvos e efeitos dos itens (itemEffects.js), nesta ordem: os tempos andam (os dos alvos também: lento, preso
+  // e empurrão), o golpe que acabou, o que começou, os acertos dele, as lascas,
   // as poças e, no fim, os abates do quadro (de qualquer dano: golpe, lascas, onda, raio ou parede).
   const stepMs = deltaSeconds * 1000
   // Os alvos também batem nas portas (as zonas delas avançam sobre o piso): empurrado, ninguém para dentro do vão
@@ -1503,25 +1504,11 @@ export function updateRun(run, input, deltaSeconds) {
   return updateRoom(current, input, deltaSeconds)
 }
 
-// ---------- ferramentas de teste (só no npm run dev, com o F3 ligado; veja SalaInicial.jsx) ----------
-
-const CENTER_CELL = { col: 6, row: 3 } // casa do meio da sala (a grade tem 13 x 7)
-
-// Tecla T: põe o alvo de treino numa casa livre perto do meio da sala, ou tira o que já está lá.
-// A base fica a 3/4 da altura da casa, para a caixa da base (a que bate no empurrão) caber dentro dela.
-export function toggleTrainingTarget(run) {
-  if (run.targets.some((target) => target.training)) return removeTrainingTarget(run)
-  const cell = findFreeCell(getCurrentRoom(run).layoutId, CENTER_CELL.col, CENTER_CELL.row)
-  if (!cell) return run
-  const rect = getCellRect(cell.col, cell.row)
-  const target = createTrainingTarget({ x: rect.x + rect.width / 2, y: rect.y + rect.height * 0.75 })
-  // Com o alvo na sala, o escudo do Caldo arma, como ao entrar numa sala com inimigos
-  return armRoomDice(armRoomShield({ ...run, targets: [...run.targets, target] }))
-}
+// ---------- recompensa da sala ----------
 
 // Recompensa da sala limpa na sala atual (drops.js).
-// Quem chama: a morte do último inimigo da sala e a tecla G (depuração).
-// room.rewards conta as recompensas já dadas: a 1ª é a de verdade; a tecla G sorteia outra a cada vez.
+// Quem chama: a morte do último inimigo da sala e o fim das ondas do Palco.
+// room.rewards conta as recompensas já dadas (entra no sorteio, para duas recompensas da mesma sala não saírem iguais).
 export function giveRoomReward(run) {
   const room = getCurrentRoom(run)
   const reward = rollRoomReward(run.seed, run.floor.number, room, room.rewards)
@@ -1529,23 +1516,3 @@ export function giveRoomReward(run) {
   room.drops = [...room.drops, ...reward.drops]
   return { ...run } // "nada" não tem aviso: a sala simplesmente não solta nada
 }
-
-// Desligar o F3 tira o alvo de treino: ele só existe com o F3 ligado
-export function removeTrainingTarget(run) {
-  return { ...run, targets: run.targets.filter((target) => !target.training) }
-}
-
-// Tecla I: dá o próximo item do catálogo que o jogador ainda não tem (na ordem do catálogo, que vem por nome),
-// com o banner, como se tivesse pego. Ele não aparece mais no pedestal da sala dele.
-// roomTypes (opcional, a tecla L): só entram os itens que aparecem em alguma dessas salas.
-export function giveNextItem(run, roomTypes = null) {
-  for (const id of Object.keys(run.catalog)) {
-    if (run.items.includes(id)) continue
-    if (roomTypes && !run.catalog[id].roomTypes?.some((type) => roomTypes.includes(type))) continue
-    return giveItem(run, id)
-  }
-  return run
-}
-
-// As salas dos itens que a tecla L do F3 dá (Loja, Adega e Palco): para testar esses itens sem achar a sala
-export const SPECIAL_ROOM_TYPES = ['loja', 'adega', 'palco']

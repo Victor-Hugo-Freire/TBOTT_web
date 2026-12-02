@@ -18,10 +18,9 @@ import { apiRequest } from '../../services/api.js'
 import { unlockCharacter } from '../../services/unlocks.js'
 import { shouldTickSimulate, startSimulationClock } from '../../utils/coopClock.js'
 import { createSnapshotBuffer, getRenderRun, pushSnapshot } from '../../utils/coopInterpolation.js'
-import { createNetworkSimulator } from '../../utils/coopNetSim.js'
-import { applyCoopCheat, createCoopRun, getPlayers, removePlayer, takeOverRun, updateCoopRun, viewAs } from '../../utils/coopRun.js'
+import { createCoopRun, getPlayers, removePlayer, takeOverRun, updateCoopRun, viewAs } from '../../utils/coopRun.js'
 import { capturePartnerSounds, getPartnerSounds } from '../../utils/coopSounds.js'
-import { buildStateMessage, createGuestInput, createHostSilenceWatch, createInputSender, createPingTracker, createRateCounter, isHostStall, isStateSendDue } from '../../utils/coopSession.js'
+import { buildStateMessage, createGuestInput, createHostSilenceWatch, createInputSender, isHostStall, isStateSendDue } from '../../utils/coopSession.js'
 import { createRunDecoder } from '../../utils/coopSnapshot.js'
 import { getRoomDoors } from '../../utils/doors.js'
 import { formatRunTime } from '../../utils/formatDuration.js'
@@ -123,7 +122,6 @@ export default function JogoOnline() {
   const [dead, setDead] = useState(false) // o jogador desta tela morreu e o outro continua
   const [notice, setNotice] = useState('')
   const [characterNotice, setCharacterNotice] = useState(null)
-  const [panel, setPanel] = useState(null) // F3, só em desenvolvimento
   const menuStateRef = useRef('closed')
   const leavingRef = useRef(false) // o jogador escolheu sair (Sair da partida ou Voltar ao menu): vai para o menu
 
@@ -191,13 +189,10 @@ export default function JogoOnline() {
     // host: simula e manda o estado | guest: manda as teclas e desenha o que recebe | solo: simula sozinho (o outro saiu)
     let mode = isHost ? 'host' : 'guest'
     const pressedKeys = new Set()
-    const netSim = createNetworkSimulator()
-    const rate = createRateCounter()
     const noticeTimers = []
     let isCancelled = false
     let frozen = false // não há como continuar (o host saiu antes do primeiro quadro)
     let showMinimap = false
-    let showPanel = false
     let view = getRoomView(0, 0)
     let pixelRatio = 1
     let animationFrame
@@ -214,9 +209,6 @@ export default function JogoOnline() {
     let stalledAt = null // o host ficou sem simular por mais que HOST_STALL_MS (a página travou)
     let partnerLeftAt = null
     let partnerGoneEarly = false // o outro saiu antes de o host terminar de montar a run
-    let stepsByFrame = 0
-    let stepsByClock = 0
-    let clockKind = '...'
 
     // A run simulada aqui (host e solo)
     let run = null
@@ -225,20 +217,16 @@ export default function JogoOnline() {
     let previousTexts = null
     let lastSentAt = -Infinity
     let lastKeyframeAt = -Infinity
-    let lastBytes = 0
 
     // Só o convidado
     const decoder = createRunDecoder()
     const buffer = createSnapshotBuffer()
     const sender = createInputSender()
-    const ping = createPingTracker()
     const silence = createHostSilenceWatch({ startedAt: performance.now() })
     let renderRun = null
     let lastCapture = null
     let lastPartnerCapture = null
     let lastElapsedFromHost = 0
-
-    const transmit = (message) => netSim.transmit(message, (delivered) => send(delivered))
 
     function showNotice(text) {
       setNotice(text)
@@ -289,25 +277,10 @@ export default function JogoOnline() {
       ready = true
     }
 
-    // Ferramentas de teste do F3 (I: próximo item, G: recompensa da sala, T: alvo de treino), como no solo. O host mexe na
-    // própria run; o convidado pede ao host pelo game:input (campo debug). Só em desenvolvimento / build de teste.
-    function applyCheat(kind, cheatSlot) {
-      if (COOP_TEST_TOOLS && run && !frozen) run = applyCoopCheat(run, kind, cheatSlot)
-    }
-
-    function requestCheat(kind) {
-      if (mode === 'guest') transmit(sender.withDebug({ movement: getRoomMovement(pressedKeys), attackDirection: getAttackDirection(pressedKeys) }, kind))
-      else applyCheat(kind, slot)
-    }
-
+    // As teclas do convidado
     function onHostMessage(message) {
-      if (mode !== 'host') return
-      // As teclas do convidado (a rede ruim de mentira, no F3, pode atrasar ou perder)
-      netSim.transmit(message, (delivered) => {
-        if (delivered.t !== 'game:input') return
-        guestInput.receive(delivered, performance.now())
-        if (delivered.debug) applyCheat(delivered.debug, delivered.slot)
-      })
+      if (mode !== 'host' || message.t !== 'game:input') return
+      guestInput.receive(message, performance.now())
     }
 
     function sendState(now) {
@@ -320,9 +293,7 @@ export default function JogoOnline() {
       previousTexts = texts
       if (keyframe) lastKeyframeAt = now
       lastSentAt = now
-      lastBytes = message.state.length + (message.floor?.length ?? 0) + (message.fixed?.length ?? 0)
-      rate.tick(now)
-      transmit(message)
+      send(message)
     }
 
     // Um passo da simulação até agora. Chamado pelo rAF (aba visível) e pelo relógio do Worker (aba escondida): cada
@@ -368,48 +339,40 @@ export default function JogoOnline() {
     // ---------- convidado ----------
 
     function onGuestMessage(message) {
-      netSim.transmit(message, (delivered) => {
-        if (mode !== 'guest' || frozen) return
-        if (delivered.t === 'game:end') {
-          silence.noteEnd()
-          setEnding({ result: delivered.result, elapsedMs: delivered.elapsedMs })
-          return
-        }
-        if (delivered.t !== 'game:state' && delivered.t !== 'game:init') return
+      if (mode !== 'guest' || frozen) return
+      if (message.t === 'game:end') {
+        silence.noteEnd()
+        setEnding({ result: message.result, elapsedMs: message.elapsedMs })
+        return
+      }
+      if (message.t !== 'game:state' && message.t !== 'game:init') return
 
-        let received
-        try {
-          received = decoder.decode(delivered)
-        } catch {
-          return // quadro estragado ou sem o andar (o próximo quadro-chave resolve)
-        }
-        const now = performance.now()
-        pushSnapshot(buffer, { at: now, run: received })
-        silence.noteState(now)
-        elapsedMs = delivered.elapsedMs
-        lastElapsedFromHost = delivered.elapsedMs
-        tick = delivered.tick ?? tick
-        if (delivered.ack) ping.acked(delivered.ack, now)
-        rate.tick(now)
-        lastBytes = (delivered.state?.length ?? 0) + (delivered.floor?.length ?? 0) + (delivered.fixed?.length ?? 0)
+      let received
+      try {
+        received = decoder.decode(message)
+      } catch {
+        return // quadro estragado ou sem o andar (o próximo quadro-chave resolve)
+      }
+      const now = performance.now()
+      pushSnapshot(buffer, { at: now, run: received })
+      silence.noteState(now)
+      elapsedMs = message.elapsedMs
+      lastElapsedFromHost = message.elapsedMs
+      tick = message.tick ?? tick
 
-        const mine = viewAs(received, slot)
-        if (lastCapture) playSounds(soundEffects, lastCapture, mine)
-        lastCapture = captureSounds(mine)
-        for (const name of getPartnerSounds(lastPartnerCapture, received, partnerSlot)) soundEffects.playLegacy(name)
-        lastPartnerCapture = capturePartnerSounds(received, partnerSlot)
-        checkElixir(mine)
-        ready = true
-      })
+      const mine = viewAs(received, slot)
+      if (lastCapture) playSounds(soundEffects, lastCapture, mine)
+      lastCapture = captureSounds(mine)
+      for (const name of getPartnerSounds(lastPartnerCapture, received, partnerSlot)) soundEffects.playLegacy(name)
+      lastPartnerCapture = capturePartnerSounds(received, partnerSlot)
+      checkElixir(mine)
+      ready = true
     }
 
     function guestStep(now) {
       // As teclas: mandadas quando mudam e a cada 100 ms. A primeira também avisa o host de que esta tela já abriu.
       const message = sender.next({ movement: getRoomMovement(pressedKeys), attackDirection: getAttackDirection(pressedKeys) }, now)
-      if (message) {
-        ping.sent(message.seq, now)
-        transmit(message)
-      }
+      if (message) send(message)
       renderRun = getRenderRun(buffer, now)
     }
 
@@ -472,7 +435,6 @@ export default function JogoOnline() {
         checkHostSilence(now)
       } else if (run) {
         simulate(now)
-        stepsByFrame += 1
       }
       if (ready) enterMs += frameMs
 
@@ -494,7 +456,7 @@ export default function JogoOnline() {
       // Um erro ao desenhar não pode parar o laço do jogo: ele deixaria a tela congelada (e o aviso de morte preso) enquanto a
       // partida continua. O erro aparece uma vez no console.
       try {
-        drawOnlineFrame(ctx, { canvas, view, pixelRatio, run: current, sheets, partnerSheets, hudImages, reduceMotion, elapsedMs, enterMs, showMinimap, showDebug: COOP_TEST_TOOLS && showPanel })
+        drawOnlineFrame(ctx, { canvas, view, pixelRatio, run: current, sheets, partnerSheets, hudImages, reduceMotion, elapsedMs, enterMs, showMinimap })
       } catch (error) {
         if (!drawErrorShown) console.error('Erro ao desenhar a partida online:', error)
         drawErrorShown = true
@@ -510,10 +472,7 @@ export default function JogoOnline() {
         checkHostSilence(now)
         return
       }
-      if (run && shouldTickSimulate(now, lastStepAt)) {
-        simulate(now)
-        stepsByClock += 1
-      }
+      if (run && shouldTickSimulate(now, lastStepAt)) simulate(now)
     }
 
     // ---------- teclado e tela ----------
@@ -557,30 +516,6 @@ export default function JogoOnline() {
       }
       if (menuStateRef.current !== 'closed') return
 
-      if (COOP_TEST_TOOLS && event.code === 'F3') {
-        event.preventDefault()
-        showPanel = !showPanel
-        // Desligar o F3 tira o alvo de treino, como no solo
-        if (!showPanel) {
-          setPanel(null)
-          requestCheat('training-off')
-        }
-        return
-      }
-      // Ferramentas de teste do F3, como no solo: T põe ou tira o alvo de treino, I dá o próximo item que ainda não tem e G dá
-      // a recompensa de sala limpa nesta sala. Segurar a tecla não repete.
-      const cheats = { KeyT: 'training', KeyI: 'item', KeyG: 'reward' }
-      if (COOP_TEST_TOOLS && showPanel && cheats[event.code]) {
-        event.preventDefault()
-        if (!event.repeat) requestCheat(cheats[event.code])
-        return
-      }
-      // L liga e desliga a rede ruim de mentira (+150 ms de ida e volta e 5% de perda), só com o painel F3 aberto
-      if (COOP_TEST_TOOLS && showPanel && event.code === 'KeyL') {
-        event.preventDefault()
-        if (!event.repeat) netSim.toggle()
-        return
-      }
       if (event.code === 'Tab') {
         event.preventDefault()
         showMinimap = true
@@ -613,37 +548,6 @@ export default function JogoOnline() {
       }
     }
 
-    // O painel F3 (só em desenvolvimento): papel, sala, ping, quadros por segundo, o relógio e a rede ruim de mentira
-    const panelTimer = COOP_TEST_TOOLS
-      ? window.setInterval(() => {
-        if (!showPanel) return
-        const now = performance.now()
-        const current = currentView()
-        setPanel({
-          mode,
-          slot,
-          roomState: initialLobby.roomState,
-          players: current ? getPlayers(current).map((player) => `${player.slot}: ${player.characterId} vida ${player.health} em (${Math.round(player.player.x)}, ${Math.round(player.player.y)})${player.death ? ' (morto)' : ''}`) : [],
-          ping: mode === 'guest' ? ping.rtt() : null,
-          inputAge: mode === 'host' ? guestInput.age(now) : null,
-          perSecond: rate.perSecond(now),
-          bytes: lastBytes,
-          sim: netSim.isEnabled(),
-          simStats: netSim.getStats(),
-          tick,
-          room: current?.roomId,
-          floor: current?.floor.number,
-          enemies: current ? current.targets.filter((target) => target.enemyId && !target.dead).length : 0,
-          clock: clockKind,
-          stepsByFrame,
-          stepsByClock,
-          visibility: document.visibilityState,
-          seed: mode === 'guest' ? renderRun?.seed : run?.seed,
-          elapsedMs,
-        })
-      }, 250)
-      : null
-
     resize()
     window.addEventListener('resize', resize)
     window.addEventListener('keydown', handleKeyDown)
@@ -655,7 +559,6 @@ export default function JogoOnline() {
       onTick: onClockTick,
       createWorker: () => new Worker(new URL('../../workers/coopClockWorker.js', import.meta.url), { type: 'module' }),
     })
-    clockKind = clock.kind
     if (isHost) void startHost()
     animationFrame = window.requestAnimationFrame(update)
 
@@ -664,7 +567,6 @@ export default function JogoOnline() {
       unsubscribe()
       clock.stop()
       window.cancelAnimationFrame(animationFrame)
-      window.clearInterval(panelTimer)
       noticeTimers.forEach((timer) => window.clearTimeout(timer))
       window.removeEventListener('resize', resize)
       window.removeEventListener('keydown', handleKeyDown)
@@ -761,20 +663,6 @@ export default function JogoOnline() {
         </div>
       ) : null}
 
-      {panel ? (
-        <pre className="jogo-online__painel-f3" aria-hidden="true">
-          {[
-            `PAPEL   ${panel.mode === 'host' ? 'host' : panel.mode === 'guest' ? 'convidado' : 'sozinho'} (slot ${panel.slot})  seed ${panel.seed ?? '-'}`,
-            `SALA    ${panel.roomState}`,
-            ...panel.players.map((line) => `JOGADOR ${line}`),
-            panel.mode === 'host' ? `TECLAS  ${panel.inputAge === null ? 'sem notícia' : `${panel.inputAge} ms atrás`}` : `PING    ${panel.ping === null ? '...' : `${panel.ping} ms`}`,
-            `QUADROS ${panel.perSecond}/s ${panel.mode === 'host' ? 'enviados' : panel.mode === 'guest' ? 'recebidos' : '(sozinho: nada pela rede)'} (${(panel.bytes / 1024).toFixed(1)} KB)`,
-            `TICK    ${panel.tick}  sala ${panel.room ?? '-'}  andar ${panel.floor ?? '-'}  inimigos ${panel.enemies ?? 0}  tempo ${formatRunTime(panel.elapsedMs)}`,
-            `RELÓGIO ${panel.clock}  passos rAF ${panel.stepsByFrame}  passos relógio ${panel.stepsByClock}  aba ${panel.visibility}`,
-            `REDE RUIM (L)  ${panel.sim ? 'LIGADA' : 'desligada'}  perdidos ${panel.simStats.dropped}  atrasados ${panel.simStats.delayed}`,
-          ].join('\n')}
-        </pre>
-      ) : null}
     </main>
   )
 }

@@ -51,7 +51,7 @@ const ITEMS = [
     name: 'Auréola',
     rarity: 'incomum',
     roomTypes: ['god'],
-    effect: { trigger: 'passivo', haloRadius: 70, haloOrbs: 2, haloDamage: 1, haloTickMs: 500 },
+    effect: { trigger: 'passivo', haloRadius: 70, haloOrbs: 2, haloDamage: 1.5, haloTickMs: 500 },
   },
   {
     id: 'bambole',
@@ -224,7 +224,7 @@ const ITEMS = [
     name: 'Estrela-Guia',
     rarity: 'incomum',
     roomTypes: ['god'],
-    effect: { trigger: 'terceiro-golpe', everySwings: 3, starDamage: 2.5 },
+    effect: { trigger: 'terceiro-golpe', everySwings: 3, starDamage: 4 },
   },
   {
     id: 'garrafa-termica',
@@ -268,7 +268,7 @@ const ITEMS = [
     name: 'Guitarra',
     rarity: 'incomum',
     roomTypes: ['palco'],
-    effect: { trigger: 'segurar-seta', chargeMaxMs: 1000, chordRange: 300, chordDamageMultiplier: 3 },
+    effect: { trigger: 'segurar-seta', chargeMaxMs: 1000, chordRange: 300, chordDamageMultiplier: 2 },
   },
   {
     id: 'ima-de-geladeira',
@@ -353,14 +353,14 @@ const ITEMS = [
     name: 'Parmesão Curado',
     rarity: 'comum',
     roomTypes: ['tesouro'],
-    effect: { trigger: 'golpe', shards: 3, shardDamage: 1 },
+    effect: { trigger: 'golpe', shards: 3, shardDamage: 0.35 },
   },
   {
     id: 'pomba-da-paz',
     name: 'Pomba da Paz',
     rarity: 'incomum',
     roomTypes: ['god'],
-    effect: { trigger: 'passivo', doveRange: 250, doveDamage: 2, doveEveryMs: 1600 },
+    effect: { trigger: 'passivo', doveRange: 250, doveDamage: 3, doveEveryMs: 1600 },
   },
   {
     id: 'retrovisor',
@@ -381,7 +381,7 @@ const ITEMS = [
     name: 'Saca-Rolhas',
     rarity: 'incomum',
     roomTypes: ['adega'],
-    effect: { trigger: 'golpe-acerta', corkBonusPerHit: 0.5, corkMaxBonus: 1.5 },
+    effect: { trigger: 'golpe-acerta', corkBonusPerHit: 0.35, corkMaxBonus: 1.05 },
   },
   {
     id: 'sapatilha-de-ponta',
@@ -467,35 +467,35 @@ export const TEST_ENEMIES = buildEnemyCatalog(ENEMIES).enemies
 // mínimo e depois nome). Sem os caminhos dos sprites: o jogo usa os de bossSprites.js.
 const BOSSES = [
   {
-    id: 'brr-brr-patapim', name: 'Brr Brr Patapim', health: 66, damage: 1, minFloor: 1, maxFloor: 2,
+    id: 'brr-brr-patapim', name: 'Brr Brr Patapim', health: 160, damage: 1, minFloor: 1, maxFloor: 2,
     attacks: [{ id: 'atacando', name: 'Pisão', damage: 1 }, { id: 'raizes', name: 'Raízes', damage: 1 }],
   },
   {
-    id: 'chimpanzini-bananini', name: 'Chimpanzini Bananini', health: 60, damage: 1, minFloor: 1, maxFloor: 2,
+    id: 'chimpanzini-bananini', name: 'Chimpanzini Bananini', health: 150, damage: 1, minFloor: 1, maxFloor: 2,
     attacks: [{ id: 'atacando', name: 'Banana-bumerangue', damage: 1 }, { id: 'descascar', name: 'Casca escorregadia', damage: 0 }],
   },
   {
-    id: 'cinquecento-turbo', name: 'Cinquecento Turbo', health: 60, damage: 1, minFloor: 1, maxFloor: 2,
+    id: 'cinquecento-turbo', name: 'Cinquecento Turbo', health: 150, damage: 1, minFloor: 1, maxFloor: 2,
     attacks: [{ id: 'investida', name: 'Investida', damage: 1 }, { id: 'atacando', name: 'Buzina', damage: 1 }],
   },
   {
-    id: 'nonna-lasagnona', name: 'Nonna Lasagnona', health: 72, damage: 1, minFloor: 1, maxFloor: 4,
+    id: 'nonna-lasagnona', name: 'Nonna Lasagnona', health: 160, damage: 1, minFloor: 1, maxFloor: 4,
     attacks: [{ id: 'atacando', name: 'Colherada', damage: 1 }, { id: 'invocar', name: 'Almôndegas', damage: 1 }],
   },
   {
-    id: 'ballerina-cappuccina', name: 'Ballerina Cappuccina', health: 84, damage: 1, minFloor: 3, maxFloor: 4,
+    id: 'ballerina-cappuccina', name: 'Ballerina Cappuccina', health: 120, damage: 1, minFloor: 3, maxFloor: 4,
     attacks: [{ id: 'pirueta', name: 'Pirueta', damage: 1 }, { id: 'atacando', name: 'Gota de café', damage: 1 }],
   },
   {
-    id: 'bombardiro-crocodilo', name: 'Bombardiro Crocodilo', health: 90, damage: 1, minFloor: 3, maxFloor: 4,
+    id: 'bombardiro-crocodilo', name: 'Bombardiro Crocodilo', health: 200, damage: 1, minFloor: 3, maxFloor: 4,
     attacks: [{ id: 'atacando', name: 'Bombardeio', damage: 2 }],
   },
   {
-    id: 'cappuccino-assassino', name: 'Cappuccino Assassino', health: 84, damage: 1, minFloor: 3, maxFloor: 4,
+    id: 'cappuccino-assassino', name: 'Cappuccino Assassino', health: 190, damage: 1, minFloor: 3, maxFloor: 4,
     attacks: [{ id: 'atacando', name: 'Corte de katana', damage: 2 }, { id: 'clones', name: 'Clones', damage: 1 }],
   },
   {
-    id: 'tralalero-tralala', name: 'Tralalero Tralala', health: 135, damage: 2, minFloor: 5, maxFloor: 5,
+    id: 'tralalero-tralala', name: 'Tralalero Tralala', health: 230, damage: 2, minFloor: 5, maxFloor: 5,
     attacks: [
       { id: 'investida', name: 'Investida', damage: 1 },
       { id: 'atacando', name: 'Mordida', damage: 2 },

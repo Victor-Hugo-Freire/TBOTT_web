@@ -1,23 +1,20 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
-import { MAX_SNAPSHOTS, NETWORK_SIM_RTT_MS, RENDER_DELAY_MS } from '../src/data/coop.js'
+import { MAX_SNAPSHOTS, RENDER_DELAY_MS } from '../src/data/coop.js'
 import { IDLE_INPUT, viewAs } from '../src/utils/coopRun.js'
 import { createSnapshotBuffer, getRenderRun, interpolateRuns, pushSnapshot } from '../src/utils/coopInterpolation.js'
-import { createNetworkSimulator } from '../src/utils/coopNetSim.js'
 import {
   buildInitMessage,
   buildStateMessage,
   createGuestInput,
   createInputSender,
-  createPingTracker,
-  createRateCounter,
   isHostStall,
   isStateSendDue,
 } from '../src/utils/coopSession.js'
 import { createRunDecoder } from '../src/utils/coopSnapshot.js'
 import { createCoopScenarioRun, runCoopScenario } from './helpers/runDriver.js'
 
-// A rede da partida: interpolação do convidado, rede ruim de mentira, teclas do convidado, ping e o estado do host.
+// A rede da partida: interpolação do convidado, teclas do convidado e o estado do host.
 
 const at = (x, y) => ({ x, y })
 const input = (x, y, attackDirection = null) => ({ movement: { x, y }, attackDirection })
@@ -121,79 +118,6 @@ describe('interpolação do convidado', () => {
   })
 })
 
-describe('rede ruim de mentira', () => {
-  function simulator({ random = () => 0.5, rttMs = 150, lossRate = 0.05 } = {}) {
-    const scheduled = []
-    const sim = createNetworkSimulator({ random, rttMs, lossRate, schedule: (callback, ms) => scheduled.push({ callback, ms }) })
-    return { sim, scheduled }
-  }
-
-  test('desligada, entrega tudo na hora', () => {
-    const { sim, scheduled } = simulator()
-    const received = []
-    sim.transmit({ t: 'game:state' }, (message) => received.push(message.t))
-
-    assert.deepEqual(received, ['game:state'])
-    assert.equal(scheduled.length, 0)
-    assert.equal(sim.isEnabled(), false)
-  })
-
-  test('ligada, atrasa metade da ida e volta para cada lado (150 ms de ida e volta = 75 ms)', () => {
-    const { sim, scheduled } = simulator()
-    sim.setEnabled(true)
-    const received = []
-    sim.transmit({ t: 'game:input', seq: 1 }, (message) => received.push(message.seq))
-
-    assert.deepEqual(received, [], 'ainda não chegou')
-    assert.equal(scheduled[0].ms, NETWORK_SIM_RTT_MS / 2)
-    scheduled[0].callback()
-    assert.deepEqual(received, [1])
-  })
-
-  test('perde 5% das mensagens da partida', () => {
-    let draw = 0
-    const { sim, scheduled } = simulator({ random: () => draw })
-    sim.setEnabled(true)
-    const received = []
-    draw = 0.04
-    sim.transmit({ t: 'game:state' }, () => received.push('x'))
-    draw = 0.05
-    sim.transmit({ t: 'game:state' }, () => received.push('y'))
-    scheduled.forEach((item) => item.callback())
-
-    assert.deepEqual(received, ['y'], 'a de sorteio 0,04 se perdeu; a de 0,05 chegou')
-    assert.deepEqual(sim.getStats(), { delivered: 0, delayed: 1, dropped: 1 })
-  })
-
-  test('as mensagens da sala nunca se perdem nem atrasam, mesmo com a rede ruim ligada', () => {
-    const { sim, scheduled } = simulator({ random: () => 0 })
-    sim.setEnabled(true)
-    const received = []
-    for (const type of ['lobby:pick', 'lobby:start', 'room:leave', 'game:init', 'game:end', 'game:begin']) {
-      sim.transmit({ t: type }, (message) => received.push(message.t))
-    }
-
-    assert.equal(received.length, 6)
-    assert.equal(scheduled.length, 0)
-  })
-
-  test('toggle liga e desliga', () => {
-    const { sim } = simulator()
-
-    assert.equal(sim.toggle(), true)
-    assert.equal(sim.toggle(), false)
-  })
-
-  test('com o sorteio real, ~5% de 4000 mensagens se perdem', () => {
-    const { sim } = simulator({ random: Math.random })
-    sim.setEnabled(true)
-    for (let index = 0; index < 4000; index += 1) sim.transmit({ t: 'game:state' }, () => {})
-    const { dropped } = sim.getStats()
-
-    assert.ok(dropped > 120 && dropped < 290, `perdeu ${dropped} de 4000`)
-  })
-})
-
 describe('as teclas do convidado', () => {
   test('manda quando muda e reenvia a cada 100 ms mesmo sem mudar; cada envio tem um número', () => {
     const sender = createInputSender()
@@ -217,8 +141,6 @@ describe('as teclas do convidado', () => {
     assert.deepEqual(guest.current(1500), { movement: { x: 1, y: 0 }, attackDirection: 'left' }, 'no limite ainda vale')
     assert.equal(guest.current(1501), IDLE_INPUT)
     assert.equal(guest.ack(), 4)
-    assert.equal(guest.age(1250), 250)
-    assert.equal(createGuestInput().age(0), null)
   })
 
   test('um número atrasado (fora de ordem) não faz o ack voltar', () => {
@@ -227,45 +149,6 @@ describe('as teclas do convidado', () => {
     guest.receive({ seq: 7, movement: { x: 1, y: 0 }, attackDirection: null }, 10)
 
     assert.equal(guest.ack(), 9)
-  })
-})
-
-describe('ping e taxa do painel', () => {
-  test('o ping é o tempo entre mandar o seq e o host devolver o ack, em média móvel', () => {
-    const ping = createPingTracker()
-    assert.equal(ping.rtt(), null)
-
-    ping.sent(1, 1000)
-    ping.acked(1, 1060)
-    assert.equal(ping.rtt(), 60)
-
-    ping.sent(2, 2000)
-    ping.acked(2, 2110)
-    assert.equal(ping.rtt(), 70) // 60 * 0,8 + 110 * 0,2
-
-    ping.acked(2, 3000) // o mesmo ack de novo (o host repete) não conta
-    assert.equal(ping.rtt(), 70)
-  })
-
-  test('um ack de vários envios atrás usa o instante do envio dele, e limpa os anteriores', () => {
-    const ping = createPingTracker()
-    ping.sent(1, 0)
-    ping.sent(2, 100)
-    ping.sent(3, 200)
-    ping.acked(2, 250)
-
-    assert.equal(ping.rtt(), 150)
-    ping.acked(1, 400) // o 1 já foi descartado junto com o 2
-    assert.equal(ping.rtt(), 150)
-  })
-
-  test('quadros por segundo numa janela deslizante', () => {
-    const rate = createRateCounter(1000)
-    for (let index = 0; index < 30; index += 1) rate.tick(index * 33)
-
-    assert.equal(rate.perSecond(990), 30)
-    assert.equal(rate.perSecond(1500), 14, 'só os quadros de 500 ms em diante (528 a 957): 14')
-    assert.equal(rate.perSecond(10000), 0)
   })
 })
 

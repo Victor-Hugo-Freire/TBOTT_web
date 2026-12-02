@@ -49,7 +49,7 @@ src/
                      drawScene.js (a sala atual e a transição), drawRoom.js + themes.js, drawWallPattern.js,
                      drawFloorPattern.js e drawWallDecor.js (temas), drawSpecialRooms.js (cenário das salas especiais),
                      drawObstacles.js, drawDoors.js, drawDrum.js, drawPlayer.js, drawFloorBanner.js (faixa),
-                     drawHud.js, drawMinimap.js (minimapa) e drawDebug.js (F3)
+                     drawHud.js e drawMinimap.js (minimapa)
   components/        componentes usados por várias telas (CharacterSprite, BotaoVoltar)
   data/              characterSprites.js (arquivo, quadros e direções de cada sprite), uiSprites.js (ícones do HUD)
                      e roomLayouts.json (os 21 layouts de sala)
@@ -205,7 +205,6 @@ A tela recebe o personagem escolhido em `location.state.character` (sem ele, usa
 - **Setas** atacam com o bastão na direção da seta. Segurar repete o golpe; com duas setas apertadas, vale a última pressionada.
 - **R (segurando 1 s):** recomeça a run, como no Isaac. A tela escurece enquanto a tecla é segurada; ao completar, começa outra run no andar 1, com outra seed, a vida cheia e o tempo zerado, e ela é salva por cima da anterior. Soltar antes desfaz. Continuar segurando recomeça de novo a cada 1 s, uma run atrás da outra (como no Isaac, para sortear seeds). Soltar ou perder o foco da janela para; o repeat do teclado não religa o R sem um aperto novo. Não vale durante a morte nem depois do fim da run (`updateRestartHold` e `updateRestartKey` em `src/utils/run.js`).
 - **Esc:** retorna provisoriamente ao menu principal.
-- **F3** (só em `npm run dev`): mostra a camada de teste (veja abaixo). Não existe no build.
 
 **Os 5 andares** (`FLOORS` em `src/utils/floorGenerator.js`)
 
@@ -224,7 +223,7 @@ Cada andar tem a sua parede, o seu piso e os seus enfeites (`scene/themes.js`); 
 - A run guarda uma seed só. Cada andar usa uma seed derivada dela e do número do andar (`mixSeed`), então a mesma seed gera sempre os mesmos 5 andares.
 - O sorteio usa contas de inteiros (`mulberry32`), que dão o mesmo resultado em qualquer navegador. `Math.random` só aparece para criar a seed de uma run nova (`createRunSeed`).
 - O mapa segue o artigo do Boris the Brave sobre a geração de andares do _The Binding of Isaac_: grade de 9 x 8 casas, sala inicial na coluna 4, linha 3, e uma fila que cria salas vizinhas ao acaso. Uma casa só recebe sala se tiver no máximo um vizinho ocupado, então o mapa nunca fecha um laço.
-- Se o andar não tiver becos sem saída suficientes para o chefe, o tesouro e a loja, ele é gerado de novo (o número de tentativas aparece no F3).
+- Se o andar não tiver becos sem saída suficientes para o chefe, o tesouro e a loja, ele é gerado de novo.
 
 ### Tipos de sala e onde aparecem
 
@@ -312,15 +311,10 @@ Obstáculo quebrado não volta quando o jogador sai e entra de novo na sala; o g
 - O **minimapa** (`scene/drawMinimap.js`) fica no canto superior direito como no Isaac: salas coladas, só com uma fresta entre elas, num quadro que acompanha o tamanho do mapa conhecido (no mínimo 3 x 3 salas e no máximo 7 x 7), com o mapa centralizado (se o mapa passar de 7, ele segue a sala atual). O desenho segue o estilo da prancha de `docs/referencias/prototipo-salas-issue-18`: a sala atual é branca, as visitadas são cinzas, as salas conhecidas mas não visitadas aparecem só com contorno e as desconhecidas ficam ocultas. Ícones em pixel art identificam as salas especiais conhecidas. As ligações são pontezinhas na fresta entre as salas: escuras quando só uma sala foi visitada e claras quando ambas foram; portas trancadas com garfo mostram o ícone do garfo na ligação. A Adega Secreta e sua ligação não aparecem antes de ser descoberta. Segure **Tab** para ampliar o mapa: ele fica no mesmo canto, ajustado só às salas já conhecidas (sem espaço sobrando) e nunca maior que a tela; ao soltar, volta ao tamanho normal.
 - O leitor de tela anuncia o nome do andar ao chegar a cada andar.
 
-**F3: camada de teste** (`scene/drawDebug.js`, só em `npm run dev`)
-
-- Na sala: sólidos em vermelho (paredes e obstáculos que bloqueiam), vão das portas (verde aberta, laranja fechada ou escondida), onde o golpe acerta a parede da adega (magenta), os pontos `i` e `t` do layout, a caixa dos pés e a área do golpe.
-- No canto direito: seed, andar, sala atual (id, tipo e layout), tentativas da geração e o mapa 9 x 8 com uma letra por sala (I inicial, . comum, C chefe, T tesouro, L loja, P palco, F fliperama, D descanso, A adega, X pacto e G god, a sala do Tung Tung God), com a atual em amarelo e as visitadas em branco. O mapa mostra também a adega.
-
 **O que é salvo no progresso** (`src/utils/progress.js`)
 
 - A seed, o andar, a sala atual (id na grade), a posição dos pés, o tempo e o personagem, a cada 5 s e ao sair da sala.
-- As salas já visitadas do andar (`visitedRoomIds`, ids `col-row`). A fonte única é `room.visited`, usada pelo mapa do F3 e pelo minimapa. Save antigo sem a lista marca só a sala atual.
+- As salas já visitadas do andar (`visitedRoomIds`, ids `col-row`). A fonte única é `room.visited`, usada pelo minimapa. Save antigo sem a lista marca só a sala atual.
 - A partida nova da seleção é salva sem seed; a sala cria a seed ao abrir e salva na hora. O jogo só começa depois de ler o progresso.
 - O estado das salas (`roomStates`): os obstáculos quebrados, as batidas na parede da adega e no tambor, as salas trancadas já abertas com garfo (`unlocked`) e se ele já dormiu na rede do andar (`slept`). O que quebrou não volta ao continuar a run (o garrafão volta como cacos), e a adega e as portas trancadas abertas continuam abertas.
 - Os garfos que sobraram (`forks`, de 0 a 99). Save antigo, sem o campo, começa com 1. O que está rolando conta como quebrado na hora do golpe (ele sempre quebra no fim).

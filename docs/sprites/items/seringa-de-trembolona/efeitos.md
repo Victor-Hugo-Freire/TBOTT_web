@@ -9,4 +9,4 @@ Tudo aqui é proposta para o Victor avaliar. Os números vêm do plano de itens 
 - **Efeito visual:** O corpo e os itens do Tung são desenhados 25% maiores a partir dos pés (por código, sem folha). O item sobre a cabeça sobe junto.
 - **Sinergias:** Cofrinho e Dicionário somam no dano. Balanceado em 2026-12-01 (era +1 e ×1,2): fica perto de 1 ponto de poder (cerca de +28% de dano por segundo). Os tetos de STAT_LIMITS valem. No co-op cada jogador tem o seu tamanho.
 - **Riscos de bug ou de desequilíbrio:** O tamanho nunca passa de 50% maior (teto 1,5). O desenho maior ainda não tem a arte de aparência dos outros itens redimensionada: isso fica para a etapa de sprites.
-- **Como testar no jogo:** F3 + L até pegar a Seringa: o Tung cresce e o dano sobe para 3,5. Deixar um caroço passar de raspão: ele acerta o Tung maior.
+- **Como testar no jogo:** Pegar a Seringa: o Tung cresce e o dano sobe para 3,5. Deixar um caroço passar de raspão: ele acerta o Tung maior.

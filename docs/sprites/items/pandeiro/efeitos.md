@@ -9,4 +9,4 @@ Tudo aqui é proposta para o Victor avaliar. Os números vêm do plano de itens 
 - **Efeito visual:** A caixa do eco aparece tracejada (por código).
 - **Sinergias:** Soma com os bônus de dano dos atributos (o eco usa o dano do Tung).
 - **Riscos de bug ou de desequilíbrio:** Bate em quem estiver na caixa na hora do eco, mesmo que o inimigo tenha andado.
-- **Como testar no jogo:** Bater no alvo de treino: ele leva 3 e, 0,2 s depois, mais 1,05. (F3 + L dá o próximo item de Loja, Adega ou Palco.)
+- **Como testar no jogo:** Bater num inimigo: ele leva 3 e, 0,2 s depois, mais 1,05.

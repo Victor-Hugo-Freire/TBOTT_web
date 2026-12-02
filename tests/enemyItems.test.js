@@ -6,7 +6,7 @@ import { createPlayer } from '../src/utils/player.js'
 import { createRun, updateRun } from '../src/utils/run.js'
 import { TEST_CATALOG, TEST_ENEMIES } from './helpers/testCatalog.js'
 
-// Os itens que acertam vários alvos, agora em inimigos de verdade (antes, só no alvo de treino do F3):
+// Os itens que acertam vários alvos, agora em inimigos de verdade (antes, só no boneco dos testes):
 // golpes reais pela updateRun, numa sala comum sem obstáculos, com os inimigos parados onde o teste quer.
 
 const STEP = 1 / 50 // 20 ms

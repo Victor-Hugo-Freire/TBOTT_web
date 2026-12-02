@@ -7,7 +7,8 @@ import { getCellRect } from '../src/utils/roomLayout.js'
 import { getFeetBox } from '../src/utils/roomMovement.js'
 import { getSwingBlockers, hitObstacles, ROLL_DAMAGE, updateRollingObstacles } from '../src/utils/roomObstacles.js'
 import { createRun, rollIntoTargets, updateRun } from '../src/utils/run.js'
-import { createTrainingTarget, findSwingHits, getTargetBox } from '../src/utils/targets.js'
+import { findSwingHits, getTargetBox } from '../src/utils/targets.js'
+import { createDummyTarget } from './helpers/dummyTarget.js'
 
 // O golpe não atravessa obstáculo, e o que rola machuca inimigo (pedidos do Victor, 2026-11-22)
 
@@ -44,14 +45,14 @@ describe('o golpe não atravessa obstáculo', () => {
   const player = { x: 520, y: 450 }
 
   test('alvo atrás da pedra não leva o golpe; o mesmo alvo sem a pedra leva', () => {
-    const target = createTrainingTarget({ x: 760, y: 450 })
+    const target = createDummyTarget({ x: 760, y: 450 })
     const hitbox = getTargetBox(target)
     assert.deepEqual(findSwingHits([target], hitbox, [], player, [rock.box]), [])
     assert.deepEqual(findSwingHits([target], hitbox, [], player, []), [0])
   })
 
   test('quem voa está por cima da pedra: leva o golpe', () => {
-    const flying = { ...createTrainingTarget({ x: 760, y: 450 }), flying: true }
+    const flying = { ...createDummyTarget({ x: 760, y: 450 }), flying: true }
     assert.deepEqual(findSwingHits([flying], getTargetBox(flying), [], player, [rock.box]), [0])
   })
 
@@ -104,7 +105,7 @@ describe('o golpe não passa pela quina nem pela folga do obstáculo (o caso do 
           const hitbox = getAttackHitbox({ ...createPlayer(feet), attack: { direction, elapsed: 200, area: 1 } })
           for (let ex = cell.x - 150; ex <= cell.x + cell.width + 150; ex += step) {
             for (let ey = cell.y - 150; ey <= cell.y + cell.height + 200; ey += step) {
-              const target = createTrainingTarget({ x: ex, y: ey })
+              const target = createDummyTarget({ x: ex, y: ey })
               if (inCell(target) || !overlaps(hitbox, getTargetBox(target)) || !crossesTable(feet, target)) continue
               found.push({ direction, feet, target })
             }
@@ -140,7 +141,7 @@ describe('o golpe não passa pela quina nem pela folga do obstáculo (o caso do 
 
   test('encostado na mesa (os pés na folga da casa), o golpe para o lado livre acerta', () => {
     const feet = { x: cell.x + cell.width / 2, y: solid.y + solid.height + 5 } // logo abaixo da mesa, dentro da casa
-    const target = createTrainingTarget({ x: feet.x + 60, y: feet.y + 30 })
+    const target = createDummyTarget({ x: feet.x + 60, y: feet.y + 30 })
     const hitbox = getAttackHitbox({ ...createPlayer(feet), attack: { direction: 'right', elapsed: 200, area: 1 } })
     assert.deepEqual(findSwingHits([target], hitbox, [], feet, getSwingBlockers([table])), [0])
   })
@@ -148,7 +149,7 @@ describe('o golpe não passa pela quina nem pela folga do obstáculo (o caso do 
 
 describe('o que rola machuca o inimigo e quebra', () => {
   test(`encostar num alvo tira ${ROLL_DAMAGE} dele e o barril quebra ali`, () => {
-    const target = createTrainingTarget({ x: 800, y: 460 })
+    const target = createDummyTarget({ x: 800, y: 460 })
     const contact = getEnemyContactBox(target)
     const barrel = { ...obstacle('rolante', contact.x - 40, contact.y - 10), rolling: { x: 1, y: 0 } }
     const result = rollIntoTargets([barrel], [target])
@@ -157,8 +158,8 @@ describe('o que rola machuca o inimigo e quebra', () => {
   })
 
   test('cada barril acerta um alvo só; longe de todos, ele continua rolando', () => {
-    const near = createTrainingTarget({ x: 800, y: 460 })
-    const alsoNear = { ...createTrainingTarget({ x: 810, y: 460 }), id: 'outro' }
+    const near = createDummyTarget({ x: 800, y: 460 })
+    const alsoNear = { ...createDummyTarget({ x: 810, y: 460 }), id: 'outro' }
     const contact = getEnemyContactBox(near)
     const barrel = { ...obstacle('rolante', contact.x - 40, contact.y - 10), rolling: { x: 1, y: 0 } }
     const result = rollIntoTargets([barrel], [near, alsoNear])
@@ -170,7 +171,7 @@ describe('o que rola machuca o inimigo e quebra', () => {
   })
 
   test('passa por baixo de quem voa', () => {
-    const flying = { ...createTrainingTarget({ x: 800, y: 460 }), flying: true }
+    const flying = { ...createDummyTarget({ x: 800, y: 460 }), flying: true }
     const contact = getEnemyContactBox(flying)
     const barrel = { ...obstacle('rolante', contact.x - 40, contact.y - 10), rolling: { x: 1, y: 0 } }
     const result = rollIntoTargets([barrel], [flying])

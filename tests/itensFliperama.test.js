@@ -4,8 +4,8 @@ import { armRoomDice, getDiceBonuses, getDiceRoll } from '../src/utils/itensFlip
 import { createPlayer } from '../src/utils/player.js'
 import { createRun, getCurrentRoom, getRunStats, updateRun } from '../src/utils/run.js'
 import { ROOM_PLAYER_BOUNDS } from '../src/utils/roomMovement.js'
-import { createTrainingTarget } from '../src/utils/targets.js'
 import { TEST_CATALOG, TEST_ENEMIES } from './helpers/testCatalog.js'
+import { createDummyTarget } from './helpers/dummyTarget.js'
 
 // O Dado (Fliperama): ao entrar numa sala com inimigos rola 1 a 6 (pela seed); 3 e 6 dão +1 de dano, 4 e 6 dão golpe +0,3, 5 e 6 dão
 // passo ×1,25. Vale até sair da sala. Os números vêm do catálogo de teste (tests/helpers/testCatalog.js).
@@ -20,7 +20,7 @@ function runWith(items, fields = {}) {
 // A run com um alvo vivo (a sala "tem inimigos"), já com o Dado rolado
 function armed(items = ['dado'], fields = {}) {
   const run = runWith(items, fields)
-  return armRoomDice({ ...run, targets: [createTrainingTarget({ x: 800, y: 500 })] })
+  return armRoomDice({ ...run, targets: [createDummyTarget({ x: 800, y: 500 })] })
 }
 
 // Uma run com o dado já rolado em `roll` (sem sortear), para ver os bônus de cada face
@@ -47,12 +47,12 @@ describe('Dado: a rolagem', () => {
     const run = runWith(['dado'])
     const before = { ...run, effects: { ...run.effects, diceRoll: 5 }, targets: [] }
     assert.equal(armRoomDice(before).effects.diceRoll, 0)
-    const dead = { ...run, targets: [{ ...createTrainingTarget({ x: 800, y: 500 }), dead: true, health: 0 }] }
+    const dead = { ...run, targets: [{ ...createDummyTarget({ x: 800, y: 500 }), dead: true, health: 0 }] }
     assert.equal(armRoomDice(dead), dead, 'sem bônus e sem aviso')
   })
 
   test('sem o item nada muda (nem o estado da run)', () => {
-    const run = { ...runWith([]), targets: [createTrainingTarget({ x: 800, y: 500 })] }
+    const run = { ...runWith([]), targets: [createDummyTarget({ x: 800, y: 500 })] }
     assert.equal(armRoomDice(run), run)
     assert.equal(run.effects.diceRoll, undefined)
   })

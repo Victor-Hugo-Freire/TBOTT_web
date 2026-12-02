@@ -9,4 +9,4 @@ Tudo aqui é proposta para o Victor avaliar. Os números vêm do plano de itens 
 - **Efeito visual:** Nenhum por enquanto.
 - **Sinergias:** O Vitral também deixa os tiros mais lentos: os dois valem (o tiro fica ainda mais lento). No co-op vale para o grupo todo.
 - **Riscos de bug ou de desequilíbrio:** O Tung e o golpe dele andam normal, então é uma janela para contra-atacar.
-- **Como testar no jogo:** Levar um golpe: os inimigos e os caroços ficam lentos por 2,5 s. (F3 + L dá o próximo item de Loja, Adega ou Palco.)
+- **Como testar no jogo:** Levar um golpe: os inimigos e os caroços ficam lentos por 2,5 s.

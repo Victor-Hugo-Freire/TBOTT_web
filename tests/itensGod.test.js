@@ -9,8 +9,8 @@ import { createPlayer } from '../src/utils/player.js'
 import { PUDDLE } from '../src/utils/roomInteractions.js'
 import { normalizeProgressPayload } from '../src/utils/progress.js'
 import { createRun, createRunSnapshot, getRunStats, updateRun } from '../src/utils/run.js'
-import { createTrainingTarget } from '../src/utils/targets.js'
 import { TEST_CATALOG } from './helpers/testCatalog.js'
+import { createDummyTarget } from './helpers/dummyTarget.js'
 
 // Os 7 itens novos da Sala do God (leva C): Asas de Querubim, Auréola, Pão Bento, Sino, Pomba da Paz, Estrela-Guia e Vitral.
 // Mesmo padrão dos testes de itensChefe.test.js. Os itens vêm do catálogo de teste (tests/helpers/testCatalog.js).
@@ -45,9 +45,9 @@ function swingUntilFeather(run, direction = 'up') {
   return run
 }
 
-// Um alvo de treino com outro id, em (x, y) (os pés)
+// Um boneco dos testes com outro id, em (x, y) (os pés)
 function target(id, x, y) {
-  return { ...createTrainingTarget({ x, y }), id }
+  return { ...createDummyTarget({ x, y }), id }
 }
 
 describe('voo por item (canFly)', () => {
@@ -280,12 +280,12 @@ describe('Auréola', () => {
     const orb = orbPoint(run)
     run.targets = [target('alvo', orb.x, orb.y)]
     run = updateHalo(run, 50)
-    assert.equal(run.targets[0].health, 29)
+    assert.equal(run.targets[0].health, 28.5) // haloDamage 1,5
     run = updateHalo(run, 1)
-    assert.equal(run.targets[0].health, 29, 'ainda esperando')
+    assert.equal(run.targets[0].health, 28.5, 'ainda esperando')
     run.effects = { ...run.effects, haloWaits: {} } // passou o tempo de espera
     run = updateHalo(run, 1)
-    assert.equal(run.targets[0].health, 28)
+    assert.equal(run.targets[0].health, 27)
   })
 
   test('quem está longe das esferas não leva dano', () => {
@@ -331,7 +331,7 @@ describe('Pomba da Paz', () => {
     assert.ok(run.effects.dove.x > 744, 'saiu do lado do Tung em direção ao inimigo')
     assert.equal(run.targets[1].health, 30, 'ainda voando: não bicou')
     run = fly(run, 20)
-    assert.equal(run.targets[1].health, 28, 'chegou e bicou')
+    assert.equal(run.targets[1].health, 27, 'chegou e bicou (doveDamage 3)')
     assert.equal(run.targets[0].health, 30, 'o de longe não')
     assert.ok(Math.hypot(run.effects.dove.x - 1000, run.effects.dove.y - 526) < 30, 'a pomba está em cima do inimigo')
     assert.ok(Number.isFinite(run.effects.dove.peckAgeMs), 'a bicada foi registrada (o desenho faz o mergulho dela)')
@@ -339,11 +339,11 @@ describe('Pomba da Paz', () => {
 
   test('bica de novo só depois de doveEveryMs (1600 ms), sempre no mesmo inimigo vivo', () => {
     let run = fly((() => { const first = doveRun(); first.targets = [target('perto', 1000, 520)]; return first })(), 20)
-    assert.equal(run.targets[0].health, 28) // a 1ª bicada foi por volta do quadro 9 (200 u a 520 u/s)
+    assert.equal(run.targets[0].health, 27) // a 1ª bicada foi por volta do quadro 9 (200 u a 520 u/s)
     run = fly(run, 15) // quadro 35: 1300 ms depois
-    assert.equal(run.targets[0].health, 28, 'ainda esperando')
+    assert.equal(run.targets[0].health, 27, 'ainda esperando')
     run = fly(run, 10) // quadro 45: passou de 1600 ms
-    assert.equal(run.targets[0].health, 26)
+    assert.equal(run.targets[0].health, 24)
     assert.equal(run.effects.dove.targetId, 'perto')
   })
 
@@ -426,7 +426,7 @@ describe('Estrela-Guia', () => {
     assert.equal(run.projectiles[0].kind, 'estrela')
     for (let i = 0; i < 80 && run.projectiles.length > 0; i++) run = updateRun(run, IDLE, STEP)
     assert.deepEqual(run.projectiles, [])
-    closeTo(run.targets[0].health, 30 - 2.5)
+    closeTo(run.targets[0].health, 30 - 4) // starDamage 4
     assert.ok(run.flashes.some((flash) => flash.itemId === 'estrela-guia'), 'o brilho da batida aparece no alvo')
   })
 
