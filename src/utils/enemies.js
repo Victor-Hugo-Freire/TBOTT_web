@@ -1,5 +1,16 @@
 import { BOSS_BASE_HEIGHT, BOSS_BASE_WIDTH_SHARE, BOSS_BODIES, BOSS_CONTACT_DEPTH, BOSS_SPEEDS, CAPPUCCINO, FLYING_BOSSES } from '../data/bossBehavior.js'
-import { CONTACT_DEPTH, CONTACT_WIDTH_SHARE, ENEMY_BODIES, FLYING_ENEMIES, STAGE, START_WAIT_MS } from '../data/enemyBehavior.js'
+import {
+  BOSS_HEALTH_PER_FLOOR,
+  CONTACT_DEPTH,
+  CONTACT_WIDTH_SHARE,
+  ENEMY_BODIES,
+  ENEMY_FLOOR_SCALING,
+  ENEMY_WARNING_ANIMATIONS,
+  FLYING_ENEMIES,
+  MAX_ENEMY_DAMAGE,
+  STAGE,
+  START_WAIT_MS,
+} from '../data/enemyBehavior.js'
 import { BOSS_BEHAVIORS, updateClone } from './bossBehaviors.js'
 import { overlaps } from './collision.js'
 import { nearestPlayer, tagHits } from './coopTargets.js'
@@ -30,8 +41,8 @@ export function pickRoomEnemies(seed, floorNumber, room, enemyCatalog) {
   return getLayoutPoints(room.layoutId).enemies.map(({ col, row }) => ({ enemyId: pick(random, ids), col, row }))
 }
 
-// Um inimigo parado na casa (col, row), com a vida cheia. Os pés ficam no ponto da casa (a 3/4 da altura, como o
-// alvo de treino), para a caixa da base caber nela. O id é a casa: único na sala.
+// Um inimigo parado na casa (col, row), com a vida cheia. Os pés ficam no ponto da casa (a 3/4 da altura), para a
+// caixa da base caber nela. O id é a casa: único na sala.
 // body = a caixa do corpo ({ width, height }); o chefe passa a dele (bosses.js).
 export function createEnemy(data, col, row, body = ENEMY_BODIES[data.id]) {
   const point = getCellPoint(col, row)
@@ -59,10 +70,30 @@ export function createEnemy(data, col, row, body = ENEMY_BODIES[data.id]) {
   }
 }
 
+// A escala do andar (ENEMY_FLOOR_SCALING). Andar fora da tabela usa o mais próximo dela (o 1 ou o 5).
+export function getFloorScaling(floorNumber) {
+  const floors = Object.keys(ENEMY_FLOOR_SCALING).map(Number)
+  const floor = Math.min(Math.max(floorNumber, Math.min(...floors)), Math.max(...floors))
+  return ENEMY_FLOOR_SCALING[floor]
+}
+
+// Os dados do catálogo de um inimigo comum no andar: vida e dano a mais, e o aviso de ataque mais rápido
+export function scaleEnemyData(data, floorNumber) {
+  const { extraHealth, extraDamage, warningTempo } = getFloorScaling(floorNumber)
+  const damage = data.damage > 0 ? Math.min(Math.max(data.damage, MAX_ENEMY_DAMAGE), data.damage + extraDamage) : data.damage
+  return { ...data, health: data.health + extraHealth, damage, warningTempo }
+}
+
+// Um inimigo comum do andar: createEnemy com os dados escalados (scaleEnemyData)
+function createFloorEnemy(data, col, row, floorNumber) {
+  const scaled = scaleEnemyData(data, floorNumber)
+  return { ...createEnemy(scaled, col, row), warningTempo: scaled.warningTempo }
+}
+
 // Os inimigos da sala, prontos para entrar em run.targets
 export function createRoomEnemies(seed, floorNumber, room, enemyCatalog) {
   return pickRoomEnemies(seed, floorNumber, room, enemyCatalog).map(({ enemyId, col, row }) =>
-    createEnemy(enemyCatalog[enemyId], col, row),
+    createFloorEnemy(enemyCatalog[enemyId], col, row, floorNumber),
   )
 }
 
@@ -94,12 +125,21 @@ export function createClone(boss, { id, x, y }) {
   return { ...createEnemy(data, 0, 0, BOSS_BODIES[boss.enemyId]), id, x, y, minion: true, clone: true, attacks: boss.attacks, base: boss.base }
 }
 
+// Vida do chefe no andar: a do catálogo e BOSS_HEALTH_PER_FLOOR a mais por andar depois do primeiro em que ele aparece
+// (minFloor). Arredondada para cima.
+export function getBossFloorHealth(data, floorNumber) {
+  const floorsAbove = Math.max(0, floorNumber - (data.minFloor ?? floorNumber))
+  return Math.ceil(data.health * (1 + BOSS_HEALTH_PER_FLOOR * floorsAbove))
+}
+
 // O chefe da sala do chefe, na casa "i" do layout, pronto para entrar em run.targets: [chefe], ou [] sem chefe
 // para o andar (bossId null: catálogo vazio). bossCatalog = chefes do catálogo por id (buildBossCatalog).
-export function createRoomBoss(bossId, bossCatalog, room) {
+// floorNumber = o andar (a vida cresce nos andares depois do primeiro dele, veja getBossFloorHealth).
+export function createRoomBoss(bossId, bossCatalog, room, floorNumber = 1) {
   if (!bossId || !bossCatalog[bossId]) return []
   const { col, row } = getLayoutPoints(room.layoutId).enemies[0]
-  return [createBoss(bossCatalog[bossId], col, row)]
+  const data = bossCatalog[bossId]
+  return [createBoss({ ...data, health: getBossFloorHealth(data, floorNumber) }, col, row)]
 }
 
 const STAGE_SEED = 7200 // separa o sorteio das ondas do Palco do sorteio das salas comuns
@@ -115,7 +155,7 @@ export function createWaveEnemies(seed, floorNumber, room, wave, enemyCatalog) {
   const enemies = []
   for (let k = 0; k < STAGE.waves[wave]; k++) {
     const { col, row } = cells[(wave + k) % cells.length]
-    const enemy = createEnemy(enemyCatalog[pick(random, ids)], col, row)
+    const enemy = createFloorEnemy(enemyCatalog[pick(random, ids)], col, row, floorNumber)
     enemies.push({ ...enemy, id: `onda${wave + 1}-${enemy.id}` })
   }
   return enemies
@@ -135,7 +175,7 @@ export function findTouchingEnemy(targets, feet, margin = 0) {
   return targets.find((target) => target.enemyId && !target.dead && !target.hidden && overlaps(box, getEnemyContactBox(target))) ?? null
 }
 
-// A sala tinha inimigos e todos morreram? (o alvo de treino não conta)
+// A sala tinha inimigos e todos morreram? (só contam os alvos com enemyId)
 export function areEnemiesDefeated(targets) {
   const enemies = targets.filter((target) => target.enemyId)
   return enemies.length > 0 && enemies.every((enemy) => enemy.dead)
@@ -145,7 +185,7 @@ export function areEnemiesDefeated(targets) {
 // Preso (Muçarela) ou sendo empurrado, ele não age e a animação para; esperando (waitMs), fica parado.
 // Depois, o piso age nele (settleOnFloor): o embalo do líquido e a esteira.
 // No fim, o escudo de vapor que a Moka soltou neste quadro chega nos aliados (shielded: anula o próximo dano).
-// world = o que eles enxergam e onde deixam o que fizeram (veja enemyBehaviors.js). O alvo de treino não muda.
+// world = o que eles enxergam e onde deixam o que fizeram (veja enemyBehaviors.js). Alvo sem enemyId não muda.
 export function updateEnemies(targets, world) {
   world.mobEvents ??= []
   world.bossEvents ??= []
@@ -173,7 +213,9 @@ export function updateEnemies(targets, world) {
       return target.enemyId === 'peperoncino-kamikaze' ? explodeIfLit(target, world) : target
     }
     if (target.stunMs > 0 || target.push) return target
-    const enemy = { ...target, animationMs: target.animationMs + stepMs }
+    // O aviso de ataque corre warningTempo vezes mais rápido nos andares finais (ENEMY_FLOOR_SCALING)
+    const tempo = ENEMY_WARNING_ANIMATIONS.includes(target.animation) ? (target.warningTempo ?? 1) : 1
+    const enemy = { ...target, animationMs: target.animationMs + stepMs * tempo }
     // Assustado (Lanterna): foge do Tung em vez de agir
     if (target.fearMs > 0) return settleOnFloor(flee(enemy, world), world)
     // O Cappuccino conta o tempo sem clones aqui (e não no comportamento, que nem roda durante o descanso pelo waitMs)

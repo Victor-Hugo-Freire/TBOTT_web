@@ -30,18 +30,12 @@ import {
   getEnterFade,
   getRestartFade,
   getRunStats,
-  giveNextItem,
-  giveRoomReward,
-  removeTrainingTarget,
   RESTART_HOLD_MS,
-  SPECIAL_ROOM_TYPES,
-  toggleTrainingTarget,
   updateRestartHold,
   updateRestartKey,
   updateRun,
 } from '../../utils/run.js'
 import { drawBossBar, getBossBar } from './scene/drawBossBar.js'
-import { drawDebug, drawDebugPanel } from './scene/drawDebug.js'
 import { drawFloorBanner } from './scene/drawFloorBanner.js'
 import { drawHud, getHudBottom, loadHudImages } from './scene/drawHud.js'
 import { drawItemInfo } from './scene/drawItemInfo.js'
@@ -273,7 +267,6 @@ export default function SalaInicial() {
       if (isCancelled) return
       for (const id of created) showCharacterNotice(id, 0)
     }
-    let showDebug = false // F3, só no npm run dev
     let showMinimap = false // Tab segurado: mapa ampliado
     let view = getRoomView(0, 0)
     let pixelRatio = 1
@@ -551,29 +544,6 @@ export default function SalaInicial() {
 
       if (pauseViewRef.current !== 'closed') return
 
-      // import.meta.env.DEV é false no build: este trecho e o drawDebug saem do pacote
-      if (import.meta.env.DEV && event.code === 'F3') {
-        event.preventDefault()
-        showDebug = !showDebug
-        // O alvo de treino só existe com o F3 ligado
-        if (!showDebug && run) run = removeTrainingTarget(run)
-        return
-      }
-
-      // Ferramentas de teste do F3: T põe ou tira o alvo de treino, I dá o próximo item que ele ainda não tem, L dá o
-      // próximo item da Loja, da Adega ou do Palco e G dá a recompensa de sala limpa nesta sala (contando os abates do
-      // alvo de treino). Segurar a tecla não repete.
-      const testKeys = ['KeyT', 'KeyI', 'KeyL', 'KeyG']
-      if (import.meta.env.DEV && showDebug && run && testKeys.includes(event.code)) {
-        event.preventDefault()
-        if (event.repeat) return
-        if (event.code === 'KeyT') run = toggleTrainingTarget(run)
-        if (event.code === 'KeyI') run = giveNextItem(run)
-        if (event.code === 'KeyL') run = giveNextItem(run, SPECIAL_ROOM_TYPES)
-        if (event.code === 'KeyG') run = giveRoomReward(run)
-        return
-      }
-
       // Tab segurado = mapa ampliado. Sem alternar: o keydown repete enquanto a tecla está segurada e o mapa piscaria
       if (event.code === 'Tab') {
         event.preventDefault()
@@ -751,7 +721,6 @@ export default function SalaInicial() {
         height: canvas.clientHeight / view.scale,
       }
       drawRunScene(ctx, run, sheets, reduceMotion, screen)
-      if (import.meta.env.DEV && showDebug) drawDebug(ctx, run)
 
       // Faixa, HUD e contador são desenhados em pixels da tela (sem a escala da sala), para ficarem nítidos
       ctx.setTransform(1, 0, 0, 1, 0, 0)
@@ -857,14 +826,6 @@ export default function SalaInicial() {
           // A faixa de item tem duas linhas e é mais alta: fica mais embaixo, para não cobrir o HUD e o minimapa
           centerY: toScreenY(visibleTop + visibleHeight * (run.banner.subtitle ? 0.3 : 0.18)),
           pixelSize: Math.max(3, Math.round(6 * scale)),
-        })
-      }
-
-      if (import.meta.env.DEV && showDebug) {
-        drawDebugPanel(ctx, run, {
-          right: canvas.width - Math.round(12 * pixelRatio),
-          top: Math.round(12 * pixelRatio),
-          fontSize: Math.round(13 * pixelRatio),
         })
       }
     }

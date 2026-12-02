@@ -336,7 +336,7 @@ describe('faixa do chefe e do palco por contexto', () => {
     const sala = (type, extra = {}) => ({ id: 'a', type, emptied: [], ...extra })
     const run = (room, extra = {}) => ({ seed: 1, floor: { number: 5, rooms: [room] }, roomId: 'a', transition: null, death: null, finished: false, ...extra })
     assert.deepEqual([getGameMusicContext(run(sala('chefe'))).bossPhase, getGameMusicContext(run(sala('chefe'))).bossState], [1, 'luta'])
-    // O chefe é o alvo `boss: true`; o clone do Cappuccino (sem `boss`) e o alvo de treino não contam
+    // O chefe é o alvo `boss: true`; o clone do Cappuccino (sem `boss`) e o boneco dos testes não contam
     const alvos = (phase) => [{ id: 'clone1', clone: true, phase: 1 }, { id: 'chefe', boss: true, phase }]
     const fase3 = getGameMusicContext(run(sala('chefe'), { targets: alvos(3) }))
     assert.deepEqual([fase3.bossPhase, fase3.bossState], [3, 'luta'])

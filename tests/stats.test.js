@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 import { CHARACTER_STATS } from '../src/data/characterStats.js'
-import { getBaseStats, getPlayerStats, STAT_LIMITS } from '../src/utils/stats.js'
+import { DAMAGE_LIMITS, getBaseStats, getPlayerStats, STAT_LIMITS } from '../src/utils/stats.js'
 
 const TUNG = getBaseStats('tung-tung-sahur')
 
@@ -91,7 +91,9 @@ describe('getPlayerStats (atributos com bônus)', () => {
       { stat: 'attackArea', multiply: 0.01 },
     ])
     for (const [name, { min, max }] of Object.entries(STAT_LIMITS)) {
-      assert.equal(high[name], max, `${name} no máximo`)
+      // o dano tem também o teto do acúmulo (DAMAGE_LIMITS, testado abaixo), que é mais baixo
+      if (name === 'damage') assert.ok(high.damage <= max, 'damage no máximo')
+      else assert.equal(high[name], max, `${name} no máximo`)
       assert.equal(low[name], min, `${name} no mínimo`)
     }
   })
@@ -107,9 +109,50 @@ describe('getPlayerStats (atributos com bônus)', () => {
     assert.equal(getPlayerStats(sabor, [{ stat: 'maxHealth', add: 4 }]).maxHealth, 10)
   })
 
+  test('teto da velocidade do golpe: 1,8 (golpe de 350 ms)', () => {
+    assert.equal(STAT_LIMITS.attackSpeed.max, 1.8)
+    assert.equal(getPlayerStats(TUNG, [{ stat: 'attackSpeed', add: 2 }]).attackSpeed, 1.8)
+  })
+
   test('a ficha não muda', () => {
     const copy = { ...TUNG }
     getPlayerStats(TUNG, [{ stat: 'damage', add: 2 }])
     assert.deepEqual(TUNG, copy)
+  })
+})
+
+describe('teto do acúmulo de dano (DAMAGE_LIMITS, revisão de balanceamento)', () => {
+  test('os números do teto: dano até 2x a ficha, dano x velocidade até 2x, golpe até 2,5x', () => {
+    assert.deepEqual(DAMAGE_LIMITS, { maxDamageMultiplier: 2, maxSwingPower: 2, maxSwingMultiplier: 2.5 })
+  })
+
+  test('um item sozinho continua valendo o número dele (Bastão Cravado: +2)', () => {
+    assert.equal(getPlayerStats(TUNG, [{ stat: 'damage', add: 2 }]).damage, 5)
+  })
+
+  test('o dano dos atributos vai no máximo a 2x o da ficha, contado de cada personagem', () => {
+    // Taco de Vidro (x2) + Bastão Cravado (+2): (3 + 2) x 2 = 10, cortado em 6
+    assert.equal(getPlayerStats(TUNG, [{ stat: 'damage', add: 2 }, { stat: 'damage', multiply: 2 }]).damage, 6)
+    // God: dano 2,5 na ficha, teto 5
+    const god = getBaseStats('tung-tung-god')
+    assert.equal(getPlayerStats(god, [{ stat: 'damage', add: 10 }]).damage, 5)
+  })
+
+  test('dano x velocidade passa de 2x o da ficha: o dano baixa e a velocidade fica', () => {
+    const stats = getPlayerStats(TUNG, [{ stat: 'damage', add: 3 }, { stat: 'attackSpeed', add: 0.5 }])
+    assert.equal(stats.attackSpeed, 1.5)
+    assert.ok(Math.abs(stats.damage * stats.attackSpeed - 6) < 1e-9, `${stats.damage} x ${stats.attackSpeed}`)
+    assert.ok(Math.abs(stats.damage - 4) < 1e-9)
+  })
+
+  test('golpe rápido e fraco (Macarrão de Piscina) não é cortado: 1,8 x 1,5 fica abaixo do teto', () => {
+    const stats = getPlayerStats(TUNG, [{ stat: 'attackSpeed', add: 0.8 }, { stat: 'damage', multiply: 0.5 }])
+    assert.equal(stats.attackSpeed, 1.8)
+    assert.equal(stats.damage, 1.5)
+  })
+
+  test('o teto nunca deixa o dano abaixo do mínimo nem acima do que os itens deram', () => {
+    assert.equal(getPlayerStats(TUNG, [{ stat: 'damage', multiply: 0.1 }]).damage, STAT_LIMITS.damage.min)
+    assert.equal(getPlayerStats(TUNG, [{ stat: 'damage', add: 0.5 }]).damage, 3.5)
   })
 })

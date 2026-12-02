@@ -106,21 +106,6 @@
   bottom: 12%;
 }
 
-/* Painel F3 (só em desenvolvimento) */
-.jogo-online__painel-f3 {
-  position: absolute;
-  top: 0.5rem;
-  left: 0.5rem;
-  margin: 0;
-  padding: 0.5rem 0.75rem;
-  border-radius: var(--radius-sm);
-  background: rgba(0, 0, 0, 0.72);
-  color: #bdf5c8;
-  font: 13px/1.35 ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-  pointer-events: none;
-  white-space: pre;
-}
-
 /* O menu da partida usa as classes do menu de pausa do solo (SalaInicial.css). Lá o foco nunca vai para o botão e o
    :focus-visible é transparente; aqui o foco é de verdade (Enter, Tab e leitor de tela), então o botão em foco mantém o destaque. */
 .jogo-online .sala-inicial__pausa-opcao--selecionada:focus-visible {

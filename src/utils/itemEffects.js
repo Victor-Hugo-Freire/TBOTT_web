@@ -3,13 +3,13 @@ import { isLineBlocked, overlaps } from './collision.js'
 import { mixSeed, createRandom } from './random.js'
 import { FLY_HOVER, getAttackBoxToward, OPPOSITE_DIRECTION } from './player.js'
 import { ROOM_FLOOR } from './roomMovement.js'
-import { getBaseStats } from './stats.js'
+import { DAMAGE_LIMITS, getBaseStats } from './stats.js'
 import { damageTarget, findSwingHits, findTargetsNear, getTargetBox, isTargetable, poisonTarget, pushTarget, scareTarget, slowTarget, stunTarget } from './targets.js'
 
 // Efeitos dos itens. Funções puras (sem React, sem canvas), para testar com node:test.
 // Os números de cada efeito vêm do campo effect do catálogo da API (getEffect): nada do seed é copiado para cá.
 // Se faltar uma chave no catálogo, aquele pedaço do efeito simplesmente não acontece.
-// Tudo o que os efeitos acertam é um alvo (targets.js): hoje o alvo de treino, depois os inimigos.
+// Tudo o que os efeitos acertam é um alvo (targets.js): os inimigos e os chefes.
 // Os números daqui embaixo não estão no catálogo: são só do jeito de mostrar ou de limitar o efeito. Ajuste aqui.
 
 const SHARD_SPEED = 900 // Parmesão: velocidade das lascas (u/s); elas voam até acertar um alvo ou chegar na parede
@@ -169,6 +169,7 @@ export function updateEffectTimers(effects, stepMs) {
     shieldBreakMs: Math.max(0, effects.shieldBreakMs - stepMs),
     springMs: Math.max(0, effects.springMs - stepMs),
     ...(effects.hourglassMs > 0 ? { hourglassMs: Math.max(0, effects.hourglassMs - stepMs) } : {}), // Ampulheta (só existe depois do 1º dano)
+    ...(effects.rollGuardMs > 0 ? { rollGuardMs: Math.max(0, effects.rollGuardMs - stepMs) } : {}), // Barril (só existe depois da 1ª rolada)
     sinceSwingEndMs: effects.sinceSwingEndMs + stepMs,
   }
   if (next.frenzyMs === 0) next.frenzyStacks = 0
@@ -262,7 +263,7 @@ export function applyMotherHeal(run, health, maxHealth, effects) {
 }
 
 // Caldo da Mamãe, escudo: numa sala com alvo vivo, o escudo anula os próximos blockedHitsPerRoom danos.
-// Hoje vale ao pôr o alvo de treino; com os inimigos, ao entrar numa sala com inimigos.
+// Arma ao entrar numa sala com inimigos.
 export function armRoomShield(run) {
   const broth = getEffect(run, 'caldo-da-mamae')
   let anyAlive = false
@@ -540,7 +541,8 @@ function getSwingDamage(run, target, stats, withElixir) {
   if (corkscrew?.corkBonusPerHit && target.corkHits > 0) damage += Math.min(corkscrew.corkMaxBonus ?? Infinity, corkscrew.corkBonusPerHit * target.corkHits)
   // Guitarra: o acorde multiplica a soma de todos os bônus de dano deste golpe
   if (run.swing.chordMultiplier) damage *= run.swing.chordMultiplier
-  return damage
+  // Teto do golpe: os bônus juntos dão no máximo maxSwingMultiplier vezes o dano dos atributos (stats.js)
+  return Math.min(damage, stats.damage * DAMAGE_LIMITS.maxSwingMultiplier)
 }
 
 // A caixa do golpe (hitbox) acertou os alvos que ela toca agora (cada um uma vez por golpe), com os efeitos

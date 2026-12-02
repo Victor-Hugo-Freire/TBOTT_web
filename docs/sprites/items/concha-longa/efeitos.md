@@ -9,4 +9,4 @@ Tudo aqui é proposta para o Victor avaliar. Vida, dano, sorte, moeda, lentidão
 - **Efeito visual:** `poca-de-molho`: poça vermelha que cresce, com bolhas e manjericão (4 quadros, 480 ms).
 - **Sinergias:** Muçarela: inimigo lento na poça e preso pelos fios fica parado mais tempo. Batuta do Maestro: com o inimigo lento, fica mais fácil manter o ritmo.
 - **Riscos de bug ou de desequilíbrio:** O manjericão separa esta poça do molho da Polpetta. Depende de lentidão (ainda não existe).
-- **Como testar no jogo:** Golpear o chão: nenhuma poça. Acertar o alvo de treino (F3 + T) 4 vezes: só 3 poças ficam. Inimigo de teste anda metade da velocidade dentro da poça.
+- **Como testar no jogo:** Golpear o chão: nenhuma poça. Acertar um inimigo 4 vezes: só 3 poças ficam. Inimigo de teste anda metade da velocidade dentro da poça.

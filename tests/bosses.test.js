@@ -161,7 +161,7 @@ describe('buildBossCatalog e o chefe criado', () => {
     const { col, row } = getLayoutPoints(room.layoutId).enemies[0]
     assert.deepEqual({ x: boss.x, y: boss.y }, getCellPoint(col, row))
     assert.equal(boss.boss, true)
-    assert.equal(boss.health, 60)
+    assert.equal(boss.health, TEST_BOSSES['cinquecento-turbo'].health)
     assert.equal(boss.damage, 1)
     assert.equal(boss.name, 'Cinquecento Turbo')
     assert.equal(boss.width, BOSS_BODIES['cinquecento-turbo'].width)
@@ -437,7 +437,7 @@ describe('getBossBar (barra de vida do chefe)', () => {
   test('o pedaço perdido aparece logo depois do golpe e apaga em LOST_CHUNK_MS', () => {
     const hit = damageTarget(nonna, 9)
     const bar = barOf(hit)
-    assert.equal(bar.health, 63 / 72)
+    assert.equal(bar.health, (nonna.maxHealth - 9) / nonna.maxHealth)
     assert.equal(bar.lost, 1)
     assert.equal(bar.lostAlpha, 1)
     const later = barOf({ ...hit, damageTexts: hit.damageTexts.map((text) => ({ ...text, ageMs: LOST_CHUNK_MS })) })

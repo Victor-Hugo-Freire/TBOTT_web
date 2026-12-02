@@ -27,28 +27,26 @@ import {
   getRoomTheme,
   getRunStats,
   getVisitedRoomIds,
-  giveNextItem,
+  giveItem,
   isDrumVisible,
   isSecretMarkVisible,
-  removeTrainingTarget,
   PICKUP_MS,
   RESTART_HOLD_MS,
   ROOM_TRANSITION_MS,
   STARTING_FORKS,
   hasPactItem,
-  toggleTrainingTarget,
   updateRestartHold,
   updateRestartKey,
   updateRun,
   VANISH_MS,
 } from '../src/utils/run.js'
 import { getBaseStats } from '../src/utils/stats.js'
-import { TRAINING_RESPAWN_MS } from '../src/utils/targets.js'
 import { ITEM_BANNERS } from '../src/data/itemBanners.js'
 import { getRoomPedestals } from '../src/utils/pedestals.js'
 import { getLayoutPoints } from '../src/utils/roomLayout.js'
 import { removeAccents } from '../src/utils/pixelFont.js'
 import { TEST_CATALOG } from './helpers/testCatalog.js'
+import { placeDummyTarget } from './helpers/dummyTarget.js'
 
 // Vida máxima da ficha do Tung (sem itens)
 const MAX_HEALTH = getBaseStats('tung-tung-sahur').maxHealth
@@ -1284,40 +1282,22 @@ describe('atributos e itens na run', () => {
     assert.equal(createRun({ seed: 1, characterId: 'x', health: 3 }).health, 3)
   })
 
-  test('tecla I: dá o próximo item do catálogo que ele ainda não tem, na ordem do catálogo', () => {
+  test('giveItem põe o item na lista, na ordem em que foi pego', () => {
     let run = createRun({ seed: 1, characterId: 'x', catalog: { 'cafe-duplo': {}, mucarela: {} } })
-    run = giveNextItem(run)
-    assert.deepEqual(run.items, ['cafe-duplo'])
-    run = giveNextItem(run)
-    assert.deepEqual(run.items, ['cafe-duplo', 'mucarela'])
-    assert.equal(giveNextItem(run), run, 'com todos os itens, nada muda')
+    run = giveItem(run, 'mucarela')
+    run = giveItem(run, 'cafe-duplo')
+    assert.deepEqual(run.items, ['mucarela', 'cafe-duplo'])
   })
 })
 
-describe('alvo de treino (F3 + T)', () => {
-  // Run na sala inicial com o alvo de treino, e o jogador logo abaixo dele (o golpe para cima acerta)
+describe('golpe num alvo parado (o boneco dos testes)', () => {
+  // Run na sala inicial com o boneco, e o jogador logo abaixo dele (o golpe para cima acerta)
   function runWithTarget() {
-    const run = toggleTrainingTarget(createRun({ seed: 1, characterId: 'x' }))
+    const run = placeDummyTarget(createRun({ seed: 1, characterId: 'x' }))
     const target = run.targets[0]
     run.player = createPlayer({ x: target.x, y: target.y + 45 })
     return run
   }
-
-  test('T põe o alvo numa casa livre perto do meio da sala; T de novo (ou desligar o F3) tira', () => {
-    const run = runWithTarget()
-    assert.equal(run.targets.length, 1)
-    assert.equal(run.targets[0].training, true)
-    assert.equal(run.targets[0].health, 30)
-    assert.deepEqual(toggleTrainingTarget(run).targets, [])
-    assert.deepEqual(removeTrainingTarget(run).targets, [])
-  })
-
-  test('na sala do chefe o alvo não fica em cima do tambor', () => {
-    const { seed, roomId } = findSeed(1, (room) => room.type === 'chefe')
-    const run = toggleTrainingTarget(createRun({ seed, roomId, characterId: 'x' }))
-    const drum = getDrumBox()
-    assert.ok(run.targets[0].x < drum.x || run.targets[0].x > drum.x + drum.width)
-  })
 
   test('cada golpe tira 3 de vida do alvo, uma vez só, mesmo com a caixa ativa por vários quadros', () => {
     const { run, activeFrames } = swing(runWithTarget(), 'up')
@@ -1327,14 +1307,13 @@ describe('alvo de treino (F3 + T)', () => {
     assert.deepEqual(run.targets[0].damageTexts.map((text) => text.amount), [3])
   })
 
-  test('10 golpes abatem o alvo: conta 1 abate e ele volta com a vida cheia 1 s depois', () => {
+  test('10 golpes abatem o alvo: conta 1 abate, e ele continua morto (nada volta sozinho)', () => {
     let run = runWithTarget()
     for (let hit = 0; hit < 10; hit++) run = swing(run, 'up').run
     assert.equal(run.targets[0].dead, true)
     assert.equal(run.roomKills, 1)
-    run = steps(run, Math.ceil(TRAINING_RESPAWN_MS / STEP_MS) + 1)
-    assert.equal(run.targets[0].dead, false)
-    assert.equal(run.targets[0].health, 30)
+    run = steps(run, Math.ceil(3000 / STEP_MS))
+    assert.equal(run.targets[0].dead, true)
     assert.equal(run.roomKills, 1)
   })
 
@@ -1342,7 +1321,7 @@ describe('alvo de treino (F3 + T)', () => {
     let run = swing(runWithTarget(), 'up').run
     assert.equal(getCurrentRoom(run).cleared, true)
     const snapshot = JSON.stringify(createRunSnapshot(run, 1000))
-    assert.ok(!snapshot.includes('treino') && !snapshot.includes('targets'))
+    assert.ok(!snapshot.includes('boneco') && !snapshot.includes('targets'))
     run = goThrough(run, getRoomDoors(run.floor, getCurrentRoom(run))[0].side)
     assert.deepEqual([run.targets, run.roomKills], [[], 0])
   })
@@ -1545,12 +1524,13 @@ describe('pedestais: coleta, banner e custo do Pacto', () => {
     assert.ok(TEST_CATALOG[itemId].roomTypes.includes('chefe'), itemId)
   })
 
-  test('tecla I também mostra o banner, e o item dado não aparece mais no pedestal da sala dele', () => {
+  test('o item dado mostra o banner e não aparece mais no pedestal da sala dele', () => {
     let run = runInRoom(1, 'chefe')
-    const position = Object.keys(TEST_CATALOG).indexOf('rolo-de-bronze') + 1 // a API ordena por nome: o Rolo é o 12º
-    for (let i = 0; i < position; i++) run = giveNextItem(run)
-    assert.ok(run.items.includes('rolo-de-bronze'))
-    assert.equal(run.banner.subtitle, ITEM_BANNERS['rolo-de-bronze'])
+    const { itemId } = getRoomPedestals(run, getCurrentRoom(run))[0]
+    run = giveItem(run, itemId)
+    assert.ok(run.items.includes(itemId))
+    assert.equal(run.banner.text, removeAccents(TEST_CATALOG[itemId].name))
     assert.deepEqual(getRoomPedestals(run, getCurrentRoom(run)), [])
+    assert.equal(giveItem(runInRoom(1, 'chefe'), 'rolo-de-bronze').banner.subtitle, ITEM_BANNERS['rolo-de-bronze'])
   })
 })

@@ -4,9 +4,9 @@ import { createEnemy } from '../src/utils/enemies.js'
 import { generateFloor } from '../src/utils/floorGenerator.js'
 import { createSwing, startSwing } from '../src/utils/itemEffects.js'
 import { createPlayer, getAttackArc, getRearAttackArc, hurtPlayer } from '../src/utils/player.js'
-import { createRun, getRunStats, toggleTrainingTarget, updateRun } from '../src/utils/run.js'
-import { createTrainingTarget } from '../src/utils/targets.js'
+import { createRun, getRunStats, updateRun } from '../src/utils/run.js'
 import { TEST_CATALOG, TEST_ENEMIES } from './helpers/testCatalog.js'
+import { createDummyTarget, placeDummyTarget } from './helpers/dummyTarget.js'
 
 // Os 6 itens novos da Sala do Chefe (leva B): Retrovisor, Bumerangue de Banana, Colher de Pau, Sapatilha de Ponta, Coco do
 // Patapim e Capuz do Assassino. Mesmo padrão dos testes de itensTesouro.test.js.
@@ -23,9 +23,9 @@ function runWith(items, fields = {}) {
   return createRun({ seed: 1, characterId: 'x', catalog: TEST_CATALOG, items, ...fields })
 }
 
-// Run com o alvo de treino e o Tung logo abaixo dele (o golpe para cima acerta)
+// Run com o boneco dos testes e o Tung logo abaixo dele (o golpe para cima acerta)
 function runWithTarget(items, fields = {}) {
-  const run = toggleTrainingTarget(runWith(items, fields))
+  const run = placeDummyTarget(runWith(items, fields))
   const target = run.targets[0]
   run.player = createPlayer({ x: target.x, y: target.y + 45 })
   return run
@@ -45,9 +45,9 @@ function swingUntilHit(run, direction = 'up') {
   return run
 }
 
-// Um alvo de treino a mais, com outro id, em (x, y) (os pés)
+// Um boneco a mais, com outro id, em (x, y) (os pés)
 function extraTarget(id, x, y) {
-  return { ...createTrainingTarget({ x, y }), id }
+  return { ...createDummyTarget({ x, y }), id }
 }
 
 function closeTo(actual, expected, message) {

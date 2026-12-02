@@ -122,7 +122,7 @@ Nenhuma. O ranking co-op, se vier depois de 2/12, usaria uma `0008` nova (nunca 
 | Inimigos | cada um persegue/mira o jogador vivo mais perto; tiros acertam qualquer jogador |
 | Chefe | vida × 1,6 com 2 jogadores; se um sair no meio da luta, `health` e `maxHealth` são reescalados e **a porcentagem da barra não muda** |
 | Pausa | o ESC abre o menu e o jogo **não para**; sem pausa ao perder o foco |
-| R, F3 (jogo), T, I, G | desligados no online |
+| R (recomeçar) | desligado no online |
 | Timer | um só, o do host; continua com quem assumir |
 
 ## Telas (sem inventar elementos fora do Figma)
@@ -158,19 +158,19 @@ Regras de todas: `npm test` nos dois repositórios e `npm run lint` no web; o so
 | 1 | A run sobrevive à rede (auditoria, snapshot, solo igual) | 4 h | (a) ida e volta idêntica; (b) determinismo em 2000 quadros; (c) remontar e continuar; (d) hashes do solo |
 | 2 | API: salas, chave, WebSocket, relay, heartbeat, saída | 7 h | `node:test` com dois clientes `ws` e Auth falso |
 | 3 | Telas Online e sala de espera | 4 h | testes do redutor da sala; manual com 2 navegadores |
-| 4 | Jogar juntos: entradas, snapshots, interpolação, painel F3, atraso artificial | 9 h | **PARADA**: roteiro manual com duas contas, o Victor confirma |
+| 4 | Jogar juntos: entradas, snapshots, interpolação | 9 h | **PARADA**: roteiro manual com duas contas, o Victor confirma |
 | 5 | Saída e troca de host (com o atraso ligado) | 4 h | testes de `removePlayer` e do convidado assumindo; manual |
 | 6 | Escala do chefe, morte e revive, HUD do outro jogador | 5 h | testes de regra; manual |
 | 7 | Modo apresentação em rede local | 2 h | passo a passo rodado em dois notebooks |
 
-Etapa 4 em detalhe: painel F3 só em DEV (papel host/convidado, estado da sala, ping, snapshots por segundo) e atraso artificial ligável (150 ms com 5% de perda). A perda simulada só descarta `game:state` e `game:input`; mensagens de sala e saída nunca são descartadas (o WebSocket usa TCP, então perda real não existe; o descarte testa a tolerância do jogo).
+Etapa 4 em detalhe: a tolerância do jogo a atraso e perda foi medida na época com ferramentas de teste só de desenvolvimento, removidas na revisão final (2026-12-01, `docs/revisao-balanceamento.md`). O WebSocket usa TCP, então perda real de mensagem não existe.
 
 ## Riscos
 
 | Risco | Como é detectado e tratado |
 |---|---|
 | Hospedagem sem WebSocket | nada no repositório diz onde a API roda; o plano supõe processo Node contínuo. Para 2/12 a demonstração é em rede local (Etapa 7) |
-| Latência | painel F3 e atraso artificial; interpolação do outro jogador; predição local fica para depois |
+| Latência | interpolação do outro jogador; predição local fica para depois |
 | Host fecha a aba ou cai | `room:member_left`, socket caído ou 5 s sem estado; o convidado assume do último quadro |
 | Aba do host escondida ou janela minimizada (`requestAnimationFrame` para) | a simulação do host passa para o relógio de um Web Worker, que o navegador não limita (etapa 5) |
 | Página da partida guardada no cache do navegador (bfcache) com a conexão viva | `pagehide` sai da sala na hora; quem volta pelo cache cai em `/online` (etapa 5) |
@@ -188,10 +188,6 @@ Etapa 4 em detalhe: painel F3 só em DEV (papel host/convidado, estado da sala, 
 - o solo não mudou: o estado do solo não ganha nenhum campo novo e os hashes de `tests/soloRegression.test.js` (gravados antes) seguem iguais.
 
 **Partida** (`src/pages/JogoOnline/`): o host simula e manda o estado ~30 vezes por segundo (andar e parte fixa só quando mudam, e por inteiro a cada 1 s, para um quadro perdido se recuperar); o convidado manda as teclas (quando mudam e a cada 100 ms), desenha 100 ms no passado e interpola a posição dos jogadores e dos inimigos (`coopInterpolation.js`). O ESC abre o menu **e o jogo não para**. Nada de `/api/progress` nem `/api/runs`.
-
-**Painel F3** (só em desenvolvimento): papel, estado da sala, jogadores (vida e posição), ping (convidado) ou idade da última tecla (host), quadros por segundo, tamanho do último quadro, e a **rede ruim de mentira**: com o F3 aberto, a tecla **L** liga +150 ms de ida e volta e 5% de perda (só em `game:state` e `game:input`; as mensagens da sala nunca se perdem).
-
-**F3 do solo no online** (só em desenvolvimento ou no build de teste): o F3 liga também o desenho e o painel de depuração do solo (caixas de colisão, alvos, portas, atributos e itens do jogador), e valem as mesmas teclas: **T** põe ou tira o alvo de treino, **I** dá o próximo item que o jogador ainda não tem e **G** dá a recompensa de sala limpa. No host elas mexem na própria run; no convidado, o pedido vai ao host pelo `game:input` (campo `debug`) e o item é do convidado. Desligar o F3 tira o alvo de treino. O build oficial não tem nada disso.
 
 **Verificado em dois Chromes reais** na etapa 4 e de novo, com o roteiro inteiro, na regressão da etapa 5 (abaixo).
 
@@ -229,11 +225,11 @@ Dois Chromes reais, com a API de teste (banco em memória e Auth falso) e o Vite
 | item de pedestal só de quem pegou | OK (Muçarela no host; a vida dele vai a 8 nas duas telas) |
 | parede secreta, Adega, Elixir e o aviso "NOVO PERSONAGEM / Tung Tung Sabor" | OK |
 | grãos e garfos do grupo | OK: grãos 0→3 e garfos 1→2, iguais nas duas telas |
-| rede ruim (L) | OK: ping ~230 ms, ~5% perdidas, o jogo segue |
+| rede ruim simulada (ferramenta de desenvolvimento, removida em 2026-12-01) | OK: ~230 ms, ~5% perdidas, o jogo segue |
 | ESC abre o menu e o jogo continua | OK |
 | convidado morre com o host vivo | OK: aviso, e o host segue jogando |
 | host sai pelo menu com o convidado morto | OK: host no menu; o convidado assume e vê "Derrota" |
-| host fecha a aba no meio de uma luta, com a rede ruim ligada no convidado | OK: assumiu em 121 ms, mesma sala, mesmos 3 inimigos, mesma Muçarela, tempo seguindo; depois limpou a sala sozinho |
+| host fecha a aba no meio de uma luta, com a rede ruim simulada no convidado | OK: assumiu em 121 ms, mesma sala, mesmos 3 inimigos, mesma Muçarela, tempo seguindo; depois limpou a sala sozinho |
 | host trava 7 s (página ocupada, conexão aberta) | OK: convidado assume em 5,1 s ("O host parou de responder"); o host, quando volta, também segue sozinho |
 | convidado sai pelo menu; tenta voltar com a chave | OK: host segue sozinho; volta recusada ("Essa partida já começou.") |
 | sair navegando para outro endereço, nas duas direções | OK: o outro é avisado em 1 a 2 s; quem volta pelo Voltar cai em `/online` |
@@ -254,7 +250,7 @@ Dois Chromes reais, com a API de teste (banco em memória e Auth falso) e o Vite
 
 Testado com `npm run build` + `vite preview` em `http://<IP da rede>:5173` e dois Chromes reais, com uma API de teste (banco em memória e Auth falso; o `npm start` da API exige as credenciais reais do Supabase, que não foram usadas). O WebSocket é ligado pelo mesmo `attachCoopSocket` do `server.js`.
 
-Dois builds foram testados: o de teste (`VITE_COOP_ONLINE=1 VITE_COOP_TEST_HOOKS=1`, que traz o F3, a tecla L, a seed fixa e o resumo da partida para o robô) e o **oficial, sem nenhuma chave**, depois da liberação. As ferramentas de teste não existem no build oficial (conferido no bundle).
+Dois builds foram testados: o de teste (`VITE_COOP_ONLINE=1 VITE_COOP_TEST_HOOKS=1`, que traz a seed fixa e o resumo da partida para o robô) e o **oficial, sem nenhuma chave**, depois da liberação. As ferramentas de teste não existem no build oficial (conferido no bundle).
 
 | Verificação | Build de produção (de teste) | Build oficial |
 |---|---|---|
@@ -263,7 +259,7 @@ Dois builds foram testados: o de teste (`VITE_COOP_ONLINE=1 VITE_COOP_TEST_HOOKS
 | os dois andam e atacam; seta; HUD com os corações do outro (linha menor) | OK | OK |
 | aba do host escondida 30 s / janela minimizada 30 s | OK: 30 a 32 quadros/s | — |
 | porta, inimigos, item de pedestal, grãos e garfos do grupo, Elixir e aviso | OK | — |
-| rede ruim (L) | OK: ping ~215 ms | — |
+| rede ruim simulada (ferramenta removida em 2026-12-01) | OK: ~215 ms | — |
 | ESC abre o menu e o jogo continua | OK | menu OK |
 | chefe com 2 jogadores = 1,6× (60 → 96) | OK (seed 371) | — |
 | convidado sai no meio da luta do chefe: 60/96 → 38/60, mesma porcentagem (63%) | OK | — |
@@ -317,23 +313,23 @@ Se der problema:
 
 ## Roteiro de teste manual (etapas 4 a 7)
 
-Preparação: duas contas (A e B), duas janelas (normal e anônima) no mesmo computador ou dois notebooks. A **Parte 1** usa `npm run dev` nos dois repositórios (tem o painel F3, a tecla L e a seed fixa) em `http://localhost:5173`. A **Parte 2** usa o modo apresentação (passo a passo acima).
+Preparação: duas contas (A e B), duas janelas (normal e anônima) no mesmo computador ou dois notebooks. A **Parte 1** usa `npm run dev` nos dois repositórios (tem a seed fixa) em `http://localhost:5173`. A **Parte 2** usa o modo apresentação (passo a passo acima).
 
 **Parte 1: modo de desenvolvimento**
 
 | # | Faça | Esperado |
 |---|---|---|
 | 1 | No console de A: `sessionStorage.setItem('tbott.dev.coopSeed', '371')`. A: Menu → **Online** → **Criar sala** → **Copiar chave** | sala de espera; "Chave copiada." |
-| 2 | B: **Online → Entrar com chave**, cole; os dois escolhem; A: **Começar**; **F3** nas duas | **Começar** só liga com os dois escolhidos; a partida abre nas duas |
+| 2 | B: **Online → Entrar com chave**, cole; os dois escolhem; A: **Começar** | **Começar** só liga com os dois escolhidos; a partida abre nas duas |
 | 3 | Andar (WASD) e atacar (setas) nos dois | cada um vê o outro; seta sobre o *outro* jogador; **corações do outro numa linha menor** abaixo dos contadores; ouve passos e golpe do outro |
 | 4 | Empurrar uma porta; lutar numa sala com inimigos | a sala troca para os **dois**; limpar a sala abre as portas |
 | 5 | Pegar item, grãos e garfo | item só de quem pegou; grãos e garfos iguais nas duas telas |
-| 6 | **ESC**; depois **L** (com o F3 aberto) | o menu abre e o jogo **continua**; com L: ping +150 ms e ~5% de perda, sem tremer |
-| 7 | A abre outra aba por 30 s; depois minimiza a janela por 30 s | no F3 de B, **QUADROS** segue ~30/s e B anda |
-| 8 | Com a seed 371, vá até a sala do chefe (3 salas, a primeira ao lado) | a barra do chefe tem **96** de vida máxima (catálogo 60) |
-| 9 | Machuque o chefe até ~60% e deixe B sair (ESC → Sair da partida → Sair) | a vida máxima cai para **60** e a barra **continua nos ~60%** |
+| 6 | **ESC** | o menu abre e o jogo **continua** |
+| 7 | A abre outra aba por 30 s; depois minimiza a janela por 30 s | em B, os inimigos e o A continuam se mexendo e B anda |
+| 8 | Com a seed 371, vá até a sala do chefe (3 salas, a primeira ao lado) | a barra do chefe tem **240** de vida máxima (catálogo 150, revisão de 2026-12-01; eram 96 e 60) |
+| 9 | Machuque o chefe até ~60% e deixe B sair (ESC → Sair da partida → Sair) | a vida máxima cai para **150** e a barra **continua nos ~60%** |
 | 10 | Nova partida até o chefe; deixe B morrer; A vence o chefe e passa de andar (3 golpes no tambor) | B morto fica deitado ("Você morreu..."); no andar 2 ele **revive com metade da vida** |
-| 11 | Nova partida: com **L** ligado em B, **feche a aba de A** no meio de uma luta | B: "O host saiu. Você continua sozinho."; mesma sala, vida, itens, tempo; B luta |
+| 11 | Nova partida: **feche a aba de A** no meio de uma luta | B: "O host saiu. Você continua sozinho."; mesma sala, vida, itens, tempo; B luta |
 | 12 | Nova partida: tire o Wi-Fi de A por ~15 s (ou, no dev, deixe a página dele travada) e volte | B assume e segue; A, ao voltar, vê **"Você perdeu a conexão. Continua sozinho."** (ou "A conexão caiu...") |
 
 **Parte 2: build oficial, em dois notebooks (modo apresentação)**
@@ -341,7 +337,7 @@ Preparação: duas contas (A e B), duas janelas (normal e anônima) no mesmo com
 | # | Faça | Esperado |
 |---|---|---|
 | 13 | Siga o passo a passo; **Copiar chave** em `http://IP:5173`; B entra com a chave | funciona sem HTTPS |
-| 14 | Jogue 2 minutos: andar, atacar, porta, ESC | fluido; sem F3 (não existe no build oficial) |
+| 14 | Jogue 2 minutos: andar, atacar, porta, ESC | fluido |
 | 15 | B: ESC → **Sair da partida**; B tenta voltar com a mesma chave | B vai ao menu; A segue sozinho ("O outro jogador saiu..."); volta recusada |
 | 16 | Nova partida: alguém digita outro endereço na barra; quem saiu aperta **Voltar** | o outro é avisado em ~1 s e segue; quem voltou cai em `/online` |
 | 17 | Os dois morrem (ou o host sai com o convidado morto) | "Derrota" nas duas telas; nada vai ao ranking |

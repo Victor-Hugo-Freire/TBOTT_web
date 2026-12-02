@@ -9,4 +9,4 @@ Tudo aqui é proposta para o Victor avaliar. Os números vêm do plano de itens 
 - **Efeito visual:** Nenhum por enquanto.
 - **Sinergias:** Capuz do Assassino: o primeiro golpe em inimigos parados. No co-op vale para o grupo (basta um jogador ter o item).
 - **Riscos de bug ou de desequilíbrio:** Atordoado, o inimigo ainda machuca se o Tung encostar nele.
-- **Como testar no jogo:** Entrar numa sala com inimigos: eles ficam parados por 1,2 s. (F3 + L dá o próximo item de Loja, Adega ou Palco.)
+- **Como testar no jogo:** Entrar numa sala com inimigos: eles ficam parados por 1,2 s.

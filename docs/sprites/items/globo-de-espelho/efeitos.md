@@ -9,4 +9,4 @@ Tudo aqui é proposta para o Victor avaliar. Os números vêm do plano de itens 
 - **Efeito visual:** Raios brancos e azuis girando (por código).
 - **Sinergias:** Auréola: duas armas de órbita juntas. Os raios não são golpe (não soltam luz nem respingo).
 - **Riscos de bug ou de desequilíbrio:** Sem inimigos vivos nada acontece.
-- **Como testar no jogo:** Numa sala com inimigos, ficar parado: os raios giram e tiram vida de quem passa. (F3 + L dá o próximo item de Loja, Adega ou Palco.)
+- **Como testar no jogo:** Numa sala com inimigos, ficar parado: os raios giram e tiram vida de quem passa.

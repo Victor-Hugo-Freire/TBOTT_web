@@ -24,6 +24,26 @@ export const CONTACT_DEPTH = 36 // u para trás dos pés
 // Ao entrar na sala, os inimigos esperam este tempo parados antes de agir (dá para o Tung se situar)
 export const START_WAIT_MS = 700
 
+// ---------- escala por andar (revisão de balanceamento, 2026-12-01) ----------
+// O catálogo da API tem a vida e o dano do inimigo no andar 1. Nos andares seguintes, os inimigos comuns (das salas e das
+// ondas do Palco) ganham:
+// - extraHealth: vida a mais (somada). Com o golpe base (3): 2 golpes no andar 1, 3 a 5 no 3 e 5 a 7 no 5;
+// - extraDamage: dano a mais por acerto, até MAX_ENEMY_DAMAGE (um coração). Os andares 4 e 5 tiram 1 coração;
+// - warningTempo: o aviso de ataque (as animações de ENEMY_WARNING_ANIMATIONS e o pavio do Peperoncino) corre esse tanto
+//   mais rápido. 1,2 = 20% mais curto: a preparação mais curta do jogo (a Polpetta emergindo, 440 ms) fica com 367 ms.
+// Os chefes não usam esta tabela (têm os ataques deles): só a vida cresce, BOSS_HEALTH_PER_FLOOR a cada andar depois do
+// primeiro em que ele aparece (a Nonna vai do andar 1 ao 4). As almôndegas da Nonna e os clones do Cappuccino não escalam.
+export const ENEMY_FLOOR_SCALING = {
+  1: { extraHealth: 0, extraDamage: 0, warningTempo: 1 },
+  2: { extraHealth: 2, extraDamage: 0, warningTempo: 1 },
+  3: { extraHealth: 4, extraDamage: 0, warningTempo: 1.05 },
+  4: { extraHealth: 6, extraDamage: 1, warningTempo: 1.1 },
+  5: { extraHealth: 9, extraDamage: 1, warningTempo: 1.2 },
+}
+export const MAX_ENEMY_DAMAGE = 2
+export const ENEMY_WARNING_ANIMATIONS = ['preparando', 'preparando-lado', 'acelerando', 'acelerando-lado', 'emergindo', 'aceso']
+export const BOSS_HEALTH_PER_FLOOR = 0.2
+
 // Perigos do chão (a chapa quente e os cacos do garrafão): encostar na chapa ou pisar nos cacos tira HAZARD_DAMAGE
 // do inimigo, que só leva esse dano de novo depois de HAZARD_COOLDOWN_MS. Ao escolher o caminho, ele desvia dos
 // cacos e passa a pelo menos HAZARD_AVOID_MARGIN u da chapa (menos que 25 u: a casa de cima da chapa continua livre).

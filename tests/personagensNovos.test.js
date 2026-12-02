@@ -7,12 +7,13 @@ import { createPlayer, FLY_BOB, FLY_FALL_MS, FLY_HOVER, getHoverOffset } from '.
 import { PUDDLE } from '../src/utils/roomInteractions.js'
 import { ROOM_PLAYER_BOUNDS, ROOM_WALLS } from '../src/utils/roomMovement.js'
 import { getAirSolids, getFlyingSortY, getRoomSolids } from '../src/utils/roomObstacles.js'
-import { createRun, getRoomObstacles, toggleTrainingTarget, updateRun } from '../src/utils/run.js'
+import { createRun, getRoomObstacles, updateRun } from '../src/utils/run.js'
 import { getBaseStats } from '../src/utils/stats.js'
-import { createTrainingTarget, getBaseBox, slowTarget } from '../src/utils/targets.js'
+import { getBaseBox, slowTarget } from '../src/utils/targets.js'
 import { overlaps } from '../src/utils/collision.js'
 import { createEnemy } from '../src/utils/enemies.js'
 import { TEST_CATALOG, TEST_ENEMIES } from './helpers/testCatalog.js'
+import { createDummyTarget, placeDummyTarget } from './helpers/dummyTarget.js'
 
 const STEP = 1 / 20
 const IDLE = { movement: { x: 0, y: 0 }, attackDirection: null }
@@ -158,14 +159,14 @@ describe('getHoverOffset (o desenho do God fica acima do chão)', () => {
 
 // ---------- luz do cetro do God e respingo do taco do Sabor ----------
 
-// Sala inicial com o alvo de treino A logo acima do Tung (o golpe para cima o acerta) e mais alvos ao lado dele.
+// Sala inicial com o boneco A logo acima do Tung (o golpe para cima o acerta) e mais alvos ao lado dele.
 // extra = [[id, dx]]: alvos na mesma linha de A, dx u para a direita (o golpe para cima cobre só uns 60 u de cada lado)
 function runWithTargets(characterId, extra, items = []) {
-  let run = toggleTrainingTarget(createRun({ seed: 1, characterId, catalog: TEST_CATALOG, items }))
+  let run = placeDummyTarget(createRun({ seed: 1, characterId, catalog: TEST_CATALOG, items }))
   const a = run.targets[0]
   run.player = createPlayer({ x: a.x, y: a.y + 45 })
   run.targets = [a]
-  for (const [id, dx] of extra) run.targets.push({ ...createTrainingTarget({ x: a.x + dx, y: a.y }), id })
+  for (const [id, dx] of extra) run.targets.push({ ...createDummyTarget({ x: a.x + dx, y: a.y }), id })
   return run
 }
 
@@ -205,7 +206,7 @@ describe('luz do cetro do God', () => {
 
   test('a luz atordoa o alvo e os vizinhos (não os longe) e depois ninguém é atordoado de novo por 2 s', () => {
     const { run, stun } = swingUp(runWithTargets(GOD, [['perto', 105], ['longe', 300]]))
-    assert.ok(stun.treino > 0 && stun.treino <= 500, `alvo: ${stun.treino}`)
+    assert.ok(stun.boneco > 0 && stun.boneco <= 500, `alvo: ${stun.boneco}`)
     assert.ok(stun.perto > 0 && stun.perto <= 500, `vizinho: ${stun.perto}`)
     assert.equal(stun.longe, 0)
     assert.ok(run.targets[0].stunImmuneMs > 0, 'o alvo ficou imune ao atordoamento por um tempo')
@@ -216,7 +217,7 @@ describe('luz do cetro do God', () => {
     const run = runWithTargets(GOD, [])
     run.targets[0] = { ...run.targets[0], boss: true }
     const { stun } = swingUp(run)
-    assert.ok(stun.treino > 0 && stun.treino <= BOSS_STUN_MS, `chefe: ${stun.treino}`)
+    assert.ok(stun.boneco > 0 && stun.boneco <= BOSS_STUN_MS, `chefe: ${stun.boneco}`)
   })
 
   test('o anel de luz aparece (desenhado por código) e só para o God', () => {
@@ -287,7 +288,7 @@ describe('respingo do taco do Sabor', () => {
 
 describe('lentidão e a poça da Concha Longa', () => {
   test('slowTarget: vale a lentidão mais forte e o tempo maior, nas duas ordens', () => {
-    const base = createTrainingTarget({ x: 500, y: 500 })
+    const base = createDummyTarget({ x: 500, y: 500 })
     const weakThenStrong = slowTarget(slowTarget(base, 0.6, 1500), 0.4, 100)
     const strongThenWeak = slowTarget(slowTarget(base, 0.4, 100), 0.6, 1500)
     for (const target of [weakThenStrong, strongThenWeak]) {
@@ -297,14 +298,14 @@ describe('lentidão e a poça da Concha Longa', () => {
   })
 
   test('sem lentidão em andamento, a nova vale mesmo que seja mais fraca que a anterior', () => {
-    const base = createTrainingTarget({ x: 500, y: 500 })
+    const base = createDummyTarget({ x: 500, y: 500 })
     assert.equal(slowTarget({ ...base, slowMs: 0, slowMultiplier: 0.3 }, 0.8, 100).slowMultiplier, 0.8)
   })
 
   test('a poça da Concha deixa o alvo a 0,5 (Sahur e God) e a 0,4 com o Sabor', () => {
     for (const [characterId, speed] of [[SAHUR, 0.5], [GOD, 0.5], [SABOR, 0.4]]) {
       const run = createRun({ seed: 1, characterId, catalog: TEST_CATALOG, items: ['concha-longa'] })
-      const inside = createTrainingTarget({ x: 500, y: 505 })
+      const inside = createDummyTarget({ x: 500, y: 505 })
       const after = updatePuddles({ ...run, puddles: [{ x: 500, y: 505, ms: 2000, ageMs: 0 }], targets: [inside] }, 50)
       assert.equal(after.targets[0].slowMultiplier, speed, characterId)
     }
@@ -312,7 +313,7 @@ describe('lentidão e a poça da Concha Longa', () => {
 
   test('Sabor com a Concha: o respingo (0,6) e a poça (0,4) não se somam, vale a mais forte', () => {
     const run = createRun({ seed: 1, characterId: SABOR, catalog: TEST_CATALOG, items: ['concha-longa'] })
-    const splashed = slowTarget(createTrainingTarget({ x: 500, y: 505 }), 0.6, 1500)
+    const splashed = slowTarget(createDummyTarget({ x: 500, y: 505 }), 0.6, 1500)
     const after = updatePuddles({ ...run, puddles: [{ x: 500, y: 505, ms: 2000, ageMs: 0 }], targets: [splashed] }, 50)
     assert.equal(after.targets[0].slowMultiplier, 0.4)
     assert.equal(after.targets[0].slowMs, 1500)

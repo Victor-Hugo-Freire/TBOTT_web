@@ -206,6 +206,9 @@ export function spreadPoison(run, killed) {
 // ---------- golpe: o começo e os tiros dos itens da Adega e do Palco ----------
 
 const ROLL_BOX = 90 // Barril: o lado da caixa que acerta quem a rolada encosta
+// Barril: a rolada deixa o Tung invencível só enquanto rola, e no máximo uma rolada a cada ROLL_GUARD_MS (contado do
+// começo dela). Antes (até 2026-12-01) toda rolada protegia, com 150 ms de folga: com golpe rápido, ele nunca levava dano.
+export const ROLL_GUARD_MS = 1500
 
 const CORK_SPEED = 700 // Espumante: velocidade da rolha (u/s)
 const CORK_RADIUS = 12 // Espumante: a caixa da rolha
@@ -221,7 +224,10 @@ export function startSpecialSwing(run, forcedDirection = null) {
   const barrel = getEffect(run, 'barril')
   if (barrel?.rollDistance) {
     swing.roll = true // a caixa do golpe não acerta: quem acerta é a rolada (hitWithRoll)
-    effects.roll = { direction, leftMs: barrel.rollMs, speed: barrel.rollDistance / (barrel.rollMs / 1000) }
+    // guarded: esta rolada deixa invencível (a última que deixou foi há ROLL_GUARD_MS ou mais)
+    const guarded = !(effects.rollGuardMs > 0)
+    if (guarded) effects.rollGuardMs = ROLL_GUARD_MS
+    effects.roll = { direction, leftMs: barrel.rollMs, speed: barrel.rollDistance / (barrel.rollMs / 1000), guarded }
     flashes.push(createFlash('barril', 'poeira', run.player.x, run.player.y - 12)) // a poeira da arrancada
   }
   const sparkling = getEffect(run, 'espumante')
@@ -282,7 +288,8 @@ export function fireSpecialShots(run, hitbox, direction, stats) {
 
 // ---------- Barril: a rolada ----------
 
-// Um quadro da rolada: o Tung anda na direção do golpe (parando nas paredes e obstáculos) e fica invencível enquanto dura.
+// Um quadro da rolada: o Tung anda na direção do golpe (parando nas paredes e obstáculos). Na rolada que protege
+// (roll.guarded, veja ROLL_GUARD_MS), fica invencível até ela acabar, sem folga depois.
 // Devolve { player, effects }. Sem rolada, nada muda.
 export function stepRoll(player, effects, deltaSeconds, solids) {
   const roll = effects.roll
@@ -292,7 +299,7 @@ export function stepRoll(player, effects, deltaSeconds, solids) {
   const moved = moveRoomPlayer(player, vector, Math.min(deltaSeconds, roll.leftMs / 1000), roll.speed / ROOM_PLAYER_SPEED, solids)
   const left = roll.leftMs - stepMs
   return {
-    player: { ...player, x: moved.x, y: moved.y, invincibleMs: Math.max(player.invincibleMs, 150) },
+    player: { ...player, x: moved.x, y: moved.y, invincibleMs: roll.guarded ? Math.max(player.invincibleMs, left) : player.invincibleMs },
     effects: { ...effects, roll: left > 0 ? { ...roll, leftMs: left } : null },
   }
 }

@@ -1,17 +1,13 @@
 import { BOSS_STUN_MS } from '../data/bossBehavior.js'
 import { isLineBlocked, moveAndCollide, overlaps } from './collision.js'
 
-// Alvo: tudo o que o golpe e os efeitos dos itens podem acertar. Hoje é só o alvo de treino (F3 + T, só no
-// npm run dev); na issue dos inimigos, cada inimigo vai ser um alvo também, e os efeitos passam a valer neles.
+// Alvo: tudo o que o golpe e os efeitos dos itens podem acertar (os inimigos comuns e os chefes).
 // Funções puras (sem React, sem canvas), para testar com node:test. Tempos em ms, distâncias em unidades da sala.
 // A posição (x, y) é o meio da base do alvo (os "pés"), como a do jogador. Dano em pontos (veja characterStats.js).
 
 export const DAMAGE_TEXT_MS = 700 // os números de dano sobem e somem neste tempo
 export const POISON_TICK_MS = 1000 // o veneno tira o dano dele a cada tanto tempo
 export const PUSH_MS = 150 // o empurrão percorre a distância toda neste tempo
-export const TRAINING_HEALTH = 30 // vida do alvo de treino (10 golpes de 3)
-export const TRAINING_RESPAWN_MS = 1000 // o alvo de treino volta com a vida cheia este tempo depois de morrer
-const TRAINING_SIZE = { width: 56, height: 120 } // caixa que o golpe acerta
 const BASE_BOX = { width: 44, height: 18 } // caixa da base: é ela que bate nas paredes e nos obstáculos no empurrão
 
 export function createTarget({ id, x, y, width, height, health }) {
@@ -37,17 +33,10 @@ export function createTarget({ id, x, y, width, height, health }) {
   }
 }
 
-// Alvo de treino: parado, com vida 30. Ao morrer, volta com a vida cheia TRAINING_RESPAWN_MS depois,
-// no lugar onde foi posto (home), mesmo que tenha sido empurrado.
-export function createTrainingTarget(position) {
-  const target = createTarget({ id: 'treino', x: position.x, y: position.y, ...TRAINING_SIZE, health: TRAINING_HEALTH })
-  return { ...target, training: true, home: { x: position.x, y: position.y } }
-}
-
 // Fundura máxima (u) da caixa que o golpe e as lascas acertam, contada dos pés para cima: a do inimigo comum mais alto
 // (o Fenicottero, 136 u). Na sala vista de cima, a altura do desenho também vira fundura: sem o limite, o golpe para
 // baixo acertava a cabeça de um chefe alto (o Tralalero tem 354 u) estando quase 400 u acima dos pés dele.
-// Os inimigos comuns e o alvo de treino cabem no limite e não mudam; só os chefes ficam com a caixa mais baixa.
+// Os inimigos comuns cabem no limite e não mudam; só os chefes ficam com a caixa mais baixa.
 export const MAX_HIT_DEPTH = 136
 
 // Caixa que o golpe acerta: a largura do corpo e, na altura, o corpo até MAX_HIT_DEPTH
@@ -130,27 +119,8 @@ function ageDamageTexts(texts, stepMs) {
   return aged
 }
 
-// O alvo de treino volta no lugar de onde saiu, com a vida cheia e sem efeitos
-function respawn(target) {
-  return {
-    ...target,
-    x: target.home.x,
-    y: target.home.y,
-    health: target.maxHealth,
-    dead: false,
-    deadMs: 0,
-    slowMs: 0,
-    slowMultiplier: 1,
-    whiskyMs: 0,
-    stunMs: 0,
-    stunImmuneMs: 0,
-    markMs: 0,
-    push: null,
-  }
-}
-
 // Avança o alvo um quadro: os tempos de lento e preso diminuem, o empurrão anda (parando no que bloqueia),
-// os números de dano sobem e o alvo de treino volta TRAINING_RESPAWN_MS depois de morrer.
+// os números de dano sobem e o tempo desde a morte (deadMs) conta.
 // Se o empurrão bate em alguma coisa, bumped fica true neste quadro (e o alvo leva o wallDamage do empurrão).
 // solids: as caixas que bloqueiam o empurrão (as paredes e os obstáculos da sala, veja getRoomSolids).
 export function updateTarget(target, deltaSeconds, solids) {
@@ -197,10 +167,7 @@ export function updateTarget(target, deltaSeconds, solids) {
     }
   }
 
-  if (target.dead) {
-    next.deadMs = target.deadMs + stepMs
-    if (target.training && next.deadMs >= TRAINING_RESPAWN_MS) return respawn(next)
-  }
+  if (target.dead) next.deadMs = target.deadMs + stepMs
   return next
 }
 
@@ -237,7 +204,6 @@ export function findTargetsNear(targets, x, y, range) {
 }
 
 // Os alvos que morreram entre `before` e `after` (a mesma lista, um quadro depois): os abates do quadro.
-// O alvo de treino que voltou (estava morto e ficou vivo) não conta.
 export function findNewKills(before, after) {
   const killed = []
   for (let index = 0; index < after.length; index++) {

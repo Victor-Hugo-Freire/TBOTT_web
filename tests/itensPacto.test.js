@@ -21,8 +21,8 @@ import { normalizeProgressPayload } from '../src/utils/progress.js'
 import { PUDDLE, PUDDLE_FALL_CAUSE } from '../src/utils/roomInteractions.js'
 import { getRoomPedestals } from '../src/utils/pedestals.js'
 import { createRun, createRunSnapshot, getCurrentRoom, getRunStats, updateRun } from '../src/utils/run.js'
-import { createTrainingTarget } from '../src/utils/targets.js'
 import { TEST_CATALOG } from './helpers/testCatalog.js'
+import { createDummyTarget } from './helpers/dummyTarget.js'
 
 // Os 10 itens novos da Sala do Pacto (leva D): Bastão Cravado, Olho do Tralalero, Agulha e Linha, Taco de Vidro, Asas do Bombardiro,
 // Vela Preta, Coroa de Espinhos, Meia Fedida, Gato Preto e Arpão. Mesmo padrão dos testes de itensGod.test.js.
@@ -45,9 +45,9 @@ function runWith(items, fields = {}) {
   return createRun({ seed: 1, characterId: SAHUR, catalog: TEST_CATALOG, items, ...fields })
 }
 
-// Um alvo de treino com outro id, em (x, y) (os pés)
+// Um boneco dos testes com outro id, em (x, y) (os pés)
 function target(id, x, y, fields = {}) {
-  return { ...createTrainingTarget({ x, y }), id, ...fields }
+  return { ...createDummyTarget({ x, y }), id, ...fields }
 }
 
 function dead(id, x, y) {

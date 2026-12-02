@@ -9,4 +9,4 @@ Tudo aqui é proposta para o Victor avaliar. Os números vêm do plano de itens 
 - **Efeito visual:** A rolha é um cilindro bege desenhado por código.
 - **Sinergias:** A rolha é um projétil: não solta a luz do God nem o respingo do Sabor. Cada jogador tem a sua (slot).
 - **Riscos de bug ou de desequilíbrio:** Exige ficar parado, então combina mal com quem anda muito (Tênis de Mola).
-- **Como testar no jogo:** Ficar parado quase 1 s e bater: a rolha sai e empurra o alvo. (F3 + L dá o próximo item de Loja, Adega ou Palco.)
+- **Como testar no jogo:** Ficar parado quase 1 s e bater: a rolha sai e empurra o alvo.

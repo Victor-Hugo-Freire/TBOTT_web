@@ -9,4 +9,4 @@ Tudo aqui é proposta para o Victor avaliar. Os números vêm do plano de itens 
 - **Efeito visual:** Nenhum por enquanto.
 - **Sinergias:** O Sino, o Megafone e a Muçarela prendem; o medo é outro estado (o inimigo anda, mas para longe).
 - **Riscos de bug ou de desequilíbrio:** O inimigo assustado ainda machuca se encostar no Tung.
-- **Como testar no jogo:** Bater num inimigo: ele corre para longe por 1,5 s. (F3 + L dá o próximo item de Loja, Adega ou Palco.)
+- **Como testar no jogo:** Bater num inimigo: ele corre para longe por 1,5 s.

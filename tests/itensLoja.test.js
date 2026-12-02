@@ -13,9 +13,10 @@ import { createPlayer } from '../src/utils/player.js'
 import { buildItemPools, getRoomPedestals } from '../src/utils/pedestals.js'
 import { APPEARANCE_SPRITES } from '../src/data/appearanceSprites.js'
 import { getVisibleItems } from '../src/utils/appearance.js'
-import { createRun, getCurrentRoom, getRunStats, giveNextItem, toggleTrainingTarget, updateRun } from '../src/utils/run.js'
+import { createRun, getCurrentRoom, getRunStats, giveItem, updateRun } from '../src/utils/run.js'
 import { createCoopScenarioRun, DRIVER_STEP } from './helpers/runDriver.js'
 import { TEST_CATALOG, TEST_ENEMIES } from './helpers/testCatalog.js'
+import { placeDummyTarget } from './helpers/dummyTarget.js'
 
 // Os 6 itens novos da Loja: Seringa de Trembolona, Ímã de Geladeira, Cofrinho, Esparadrapo, Garrafa Térmica e Guarda-Chuva.
 // Já têm arte (arte-loja/build.py); o marcador por código (itemPlaceholders.js) fica para os itens que ainda não têm.
@@ -36,9 +37,9 @@ function runWith(items, fields = {}) {
   return createRun({ seed: 1, characterId: 'x', catalog: TEST_CATALOG, items, ...fields })
 }
 
-// Run com o alvo de treino e o Tung logo abaixo dele (o golpe para cima acerta)
+// Run com o boneco dos testes e o Tung logo abaixo dele (o golpe para cima acerta)
 function runWithTarget(items, fields = {}) {
-  const run = toggleTrainingTarget(runWith(items, fields))
+  const run = placeDummyTarget(runWith(items, fields))
   const target = run.targets[0]
   run.player = createPlayer({ x: target.x, y: target.y + 45 })
   return run
@@ -372,7 +373,7 @@ describe('arte dos itens da Loja: efeitos e aparência no personagem', () => {
     for (const [id, variant] of [['ima-de-geladeira', 'puxao'], ['seringa-de-trembolona', 'pico'], ['garrafa-termica', 'vapor'], ['guarda-chuva', 'rebote']]) {
       assert.ok(ITEM_SPRITES[id].variants[variant], `${id}/${variant}`)
     }
-    const got = giveNextItem(runWith([], { catalog: { 'seringa-de-trembolona': TEST_CATALOG['seringa-de-trembolona'] } }))
+    const got = giveItem(runWith([], { catalog: { 'seringa-de-trembolona': TEST_CATALOG['seringa-de-trembolona'] } }), 'seringa-de-trembolona')
     assert.ok(got.flashes.some((flash) => flash.variant === 'pico'), 'pegar a Seringa solta as cruzes')
   })
 

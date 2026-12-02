@@ -13,9 +13,9 @@ import {
 } from '../src/utils/itemEffects.js'
 import { ATTACK_HITBOXES, createPlayer, getAttackArc, getAttackHitbox } from '../src/utils/player.js'
 import { PLAYER_FEET_BOX, ROOM_FLOOR } from '../src/utils/roomMovement.js'
-import { createRun, createRunSnapshot, getRunStats, giveNextItem, toggleTrainingTarget, updateRun } from '../src/utils/run.js'
-import { createTrainingTarget } from '../src/utils/targets.js'
+import { createRun, createRunSnapshot, getRunStats, giveItem, updateRun } from '../src/utils/run.js'
 import { TEST_CATALOG } from './helpers/testCatalog.js'
+import { createDummyTarget, placeDummyTarget } from './helpers/dummyTarget.js'
 
 const STEP = 1 / 20
 const STEP_MS = 50
@@ -31,9 +31,9 @@ function runWith(items, fields = {}) {
   return createRun({ seed: 1, characterId: 'x', catalog: TEST_CATALOG, items, ...fields })
 }
 
-// Run com o alvo de treino e o Tung logo abaixo dele (o golpe para cima acerta)
+// Run com o boneco dos testes e o Tung logo abaixo dele (o golpe para cima acerta)
 function runWithTarget(items, fields = {}) {
-  const run = toggleTrainingTarget(runWith(items, fields))
+  const run = placeDummyTarget(runWith(items, fields))
   const target = run.targets[0]
   run.player = createPlayer({ x: target.x, y: target.y + 45 })
   return run
@@ -80,8 +80,10 @@ describe('Café Duplo', () => {
 describe('Parmesão Curado', () => {
   test('o golpe que acerta solta 3 lascas em leque, cada uma com shardDamage no alvo', () => {
     const run = swing(runWithTarget(['parmesao-curado']))
-    // 3 do golpe + 3 lascas de 1
-    assert.equal(run.targets[0].health, 30 - 3 - 3)
+    // 3 do golpe + 3 lascas de shardDamage (0,35: as 3 juntas dão +35% num alvo só)
+    const { shardDamage } = TEST_CATALOG['parmesao-curado'].effect
+    assert.equal(shardDamage, 0.35)
+    assert.ok(Math.abs(run.targets[0].health - (30 - 3 - 3 * shardDamage)) < 1e-9, `vida ${run.targets[0].health}`)
     assert.deepEqual(run.shards, [], 'as lascas somem depois de acertar')
   })
 
@@ -108,7 +110,7 @@ describe('Parmesão Curado', () => {
     let run = runWithTarget(['parmesao-curado'])
     const near = run.targets[0]
     // o alvo de perto leva 1 golpe e fica com pouca vida; a lasca do meio passa direto se ele morrer antes
-    const far = { ...createTrainingTarget({ x: near.x, y: ROOM_FLOOR.top + 140 }), id: 'longe' }
+    const far = { ...createDummyTarget({ x: near.x, y: ROOM_FLOOR.top + 140 }), id: 'longe' }
     run.targets = [{ ...near, health: 3 }, far]
     run = swing(run)
     assert.equal(run.targets[0].dead, true)
@@ -198,8 +200,8 @@ describe('Concha Longa', () => {
   })
 
   test('alvo dentro da poça fica lento (enemySpeedMultiplier); fora, não', () => {
-    const inside = createTrainingTarget({ x: 500, y: 500 })
-    const outside = createTrainingTarget({ x: 700, y: 500 })
+    const inside = createDummyTarget({ x: 500, y: 500 })
+    const outside = createDummyTarget({ x: 700, y: 500 })
     const run = { ...runWith(['concha-longa']), puddles: [{ x: 500, y: 505, ms: 2000, ageMs: 0 }], targets: [inside, outside] }
     assert.equal(isInSaucePuddle(run.puddles[0], inside), true)
     const next = updatePuddles(run, STEP_MS)
@@ -290,15 +292,16 @@ describe('Achocolatado', () => {
 
 describe('Rolo de Bronze', () => {
   test('o golpe que acerta empurra o alvo pushDistance na direção do golpe', () => {
-    const run = swing(runWithTarget(['rolo-de-bronze']))
-    const target = run.targets[0]
-    assert.ok(Math.abs(target.y - (target.home.y - 60)) < 1e-6, `y ${target.y}`)
+    const before = runWithTarget(['rolo-de-bronze'])
+    const startY = before.targets[0].y
+    const target = swing(before).targets[0]
+    assert.ok(Math.abs(target.y - (startY - 60)) < 1e-6, `y ${target.y}`)
     assert.equal(target.health, 27, 'sem parede no caminho, só o dano do golpe')
   })
 
   test('batendo na parede, o alvo leva wallExtraDamage a mais e aparece o impacto', () => {
     let run = runWith(['rolo-de-bronze'])
-    run.targets = [createTrainingTarget({ x: 800, y: 320 })] // perto da parede de cima
+    run.targets = [createDummyTarget({ x: 800, y: 320 })] // perto da parede de cima
     run.player = createPlayer({ x: 800, y: 365 })
     run = updateRun(run, { movement: { x: 0, y: 0 }, attackDirection: 'up' }, STEP)
     let sawImpact = false
@@ -378,7 +381,7 @@ describe('Dente de Tubarão', () => {
     assert.ok(ms >= 630 / 1.3 && ms <= 630 / 1.3 + 2 * STEP_MS, `golpe de ${ms} ms`)
   })
 
-  test('o golpe que mata o alvo de treino liga o frenesi', () => {
+  test('o golpe que mata o boneco liga o frenesi', () => {
     let run = runWithTarget(['dente-de-tubarao'])
     run.targets = [{ ...run.targets[0], health: 3 }]
     run = swing(run)
@@ -431,10 +434,10 @@ describe('Caldo da Mamãe', () => {
 })
 
 describe('Elixir Elétrico', () => {
-  // Alvos a mais em volta do alvo de treino, para o raio saltar
+  // Alvos a mais em volta do boneco, para o raio saltar
   function withExtraTargets(run, offsets) {
     const main = run.targets[0]
-    const extras = offsets.map((dx, index) => ({ ...createTrainingTarget({ x: main.x + dx, y: main.y }), id: `extra-${index}` }))
+    const extras = offsets.map((dx, index) => ({ ...createDummyTarget({ x: main.x + dx, y: main.y }), id: `extra-${index}` }))
     return { ...run, targets: [main, ...extras] }
   }
 
@@ -472,14 +475,15 @@ describe('Elixir Elétrico', () => {
 })
 
 describe('bônus de velocidade do golpe de itens diferentes', () => {
-  test('somam (Achocolatado + Estalinhos + Dente com 3 cargas), com o teto do frenesi', () => {
+  test('somam (Achocolatado + Estalinhos + Dente com 3 cargas), com o teto do frenesi e o teto da velocidade', () => {
     const run = runWith(['achocolatado', 'estalinhos', 'dente-de-tubarao'])
     run.effects = { ...createItemEffects(), sugarMs: 1000, frenzyStacks: 3, frenzyMs: 1000 }
     run.swing = { ...run.swing, fast: true }
     run.player = { ...run.player, attack: { direction: 'up', elapsed: 0 } }
     const bonuses = getItemBonuses(run).filter((bonus) => bonus.stat === 'attackSpeed')
     assert.equal(bonuses.length, 3)
-    assert.ok(Math.abs(getRunStats(run).attackSpeed - 1.95) < 1e-9, '1 + 0,25 + 0,4 + 0,3 (teto do frenesi)')
+    // 1 + 0,25 + 0,4 + 0,3 (teto do frenesi) = 1,95, cortado no teto da velocidade do golpe (STAT_LIMITS: 1,8)
+    assert.ok(Math.abs(getRunStats(run).attackSpeed - 1.8) < 1e-9, `${getRunStats(run).attackSpeed}`)
   })
 })
 
@@ -487,7 +491,7 @@ describe('efeitos secundários (valem sempre, enquanto o jogador tem o item)', (
   test('Muçarela: +maxHealthBonus de vida máxima, que já vem cheia ao pegar e continua ao continuar a run', () => {
     let run = runWith([], { catalog: { mucarela: TEST_CATALOG.mucarela }, health: 4 })
     assert.equal(getRunStats(run).maxHealth, 6)
-    run = giveNextItem(run)
+    run = giveItem(run, 'mucarela')
     assert.deepEqual(run.items, ['mucarela'])
     assert.equal(getRunStats(run).maxHealth, 8, '4 corações')
     assert.equal(run.health, 6, 'tinha 2 corações de 3; ganhou o 4º cheio')
@@ -548,7 +552,7 @@ describe('efeitos secundários (valem sempre, enquanto o jogador tem o item)', (
   test('Concha: o golpe alcança um alvo que fica 5 u além do golpe normal', () => {
     // O Tung abaixo do alvo, com o topo da caixa do golpe normal 5 u abaixo do pé do alvo
     function belowTarget(items) {
-      const run = toggleTrainingTarget(runWith(items))
+      const run = placeDummyTarget(runWith(items))
       const target = run.targets[0]
       run.player = createPlayer({ x: target.x, y: target.y + 5 - ATTACK_HITBOXES.up.y })
       return run

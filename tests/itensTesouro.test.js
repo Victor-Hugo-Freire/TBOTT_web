@@ -6,9 +6,9 @@ import { createItemEffects, startSwing, updateProjectiles } from '../src/utils/i
 import { ATTACK_DURATION_MS, createPlayer, FLY_HOVER, getAttackArc } from '../src/utils/player.js'
 import { PLAYER_FEET_BOX, ROOM_FLOOR, ROOM_PLAYER_SPEED } from '../src/utils/roomMovement.js'
 import { STICKY_SPEED } from '../src/utils/roomObstacles.js'
-import { createRun, getRunStats, giveNextItem, toggleTrainingTarget, updateRun } from '../src/utils/run.js'
-import { createTrainingTarget } from '../src/utils/targets.js'
+import { createRun, getRunStats, giveItem, updateRun } from '../src/utils/run.js'
 import { TEST_CATALOG } from './helpers/testCatalog.js'
+import { createDummyTarget, placeDummyTarget } from './helpers/dummyTarget.js'
 
 // Os 7 itens novos da Sala do Tesouro (leva A): Bambolê, Estilingue, Tênis de Mola, Marmita, Macarrão de Piscina,
 // Dicionário e Lupa. Mesmo padrão dos testes de itemEffects.test.js.
@@ -28,9 +28,9 @@ function runWith(items, fields = {}) {
   return createRun({ seed: 1, characterId: 'x', catalog: TEST_CATALOG, items, ...fields })
 }
 
-// Run com o alvo de treino e o Tung logo abaixo dele (o golpe para cima acerta)
+// Run com o boneco dos testes e o Tung logo abaixo dele (o golpe para cima acerta)
 function runWithTarget(items, fields = {}) {
-  const run = toggleTrainingTarget(runWith(items, fields))
+  const run = placeDummyTarget(runWith(items, fields))
   const target = run.targets[0]
   run.player = createPlayer({ x: target.x, y: target.y + 45 })
   return run
@@ -50,9 +50,9 @@ function swingUntilHit(run, direction = 'up') {
   return run
 }
 
-// Um alvo de treino a mais, com outro id, em (x, y)
+// Um boneco a mais, com outro id, em (x, y)
 function extraTarget(id, x, y) {
-  return { ...createTrainingTarget({ x, y }), id }
+  return { ...createDummyTarget({ x, y }), id }
 }
 
 function closeTo(actual, expected, message) {
@@ -325,14 +325,14 @@ describe('Marmita', () => {
   })
 
   test('ao pegar, enche toda a vida e mostra os corações subindo', () => {
-    const run = giveNextItem(runWith([], { catalog: ONLY_MARMITA, health: 2 }))
+    const run = giveItem(runWith([], { catalog: ONLY_MARMITA, health: 2 }), 'marmita')
     assert.deepEqual(run.items, ['marmita'])
     assert.equal(run.health, 8)
     assert.ok(run.flashes.some((flash) => flash.variant === 'cura'))
   })
 
   test('o teto de 5 corações corta o aumento, e a cura vale: Sabor 4 corações + Marmita = 5 cheios', () => {
-    const run = giveNextItem(runWith([], { catalog: ONLY_MARMITA, characterId: 'tung-tung-sabor', health: 1 }))
+    const run = giveItem(runWith([], { catalog: ONLY_MARMITA, characterId: 'tung-tung-sabor', health: 1 }), 'marmita')
     assert.equal(getRunStats(run).maxHealth, 10)
     assert.equal(run.health, 10)
     const full = runWith(['marmita', 'mucarela', 'dente-de-tubarao'], { characterId: 'tung-tung-sabor' })

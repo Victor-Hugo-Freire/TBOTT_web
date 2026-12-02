@@ -1,9 +1,9 @@
-import { FIRST_STATE_TIMEOUT_MS, HOST_SILENCE_TAKEOVER_MS, HOST_STALL_MS, INPUT_RESEND_MS, INPUT_STALE_MS, RATE_WINDOW_MS, STATE_SEND_INTERVAL_MS } from '../data/coop.js'
+import { FIRST_STATE_TIMEOUT_MS, HOST_SILENCE_TAKEOVER_MS, HOST_STALL_MS, INPUT_RESEND_MS, INPUT_STALE_MS, STATE_SEND_INTERVAL_MS } from '../data/coop.js'
 import { IDLE_INPUT } from './coopRun.js'
 import { encodeRunParts } from './coopSnapshot.js'
 
-// Lógica da partida online que não depende de tela nem de relógio: as teclas do convidado, o estado que o host manda,
-// o ping e o contador do painel F3. Quem chama passa o instante (ms).
+// Lógica da partida online que não depende de tela nem de relógio: as teclas do convidado e o estado que o host manda.
+// Quem chama passa o instante (ms).
 
 const sameInput = (left, right) => left.movement.x === right.movement.x
   && left.movement.y === right.movement.y
@@ -12,7 +12,7 @@ const sameInput = (left, right) => left.movement.x === right.movement.x
 // ---------- convidado: as teclas ----------
 
 // O convidado manda as teclas quando mudam e, de qualquer jeito, a cada INPUT_RESEND_MS (o host sabe que ele está vivo).
-// Cada envio leva um número (seq): o host devolve o último que recebeu no estado (ack), e a diferença de tempo é o ping.
+// Cada envio leva um número (seq): o host devolve o último que recebeu no estado (ack).
 export function createInputSender() {
   let last = null // { input, sentAt }
   let seq = 0
@@ -24,10 +24,6 @@ export function createInputSender() {
       seq += 1
       last = { input, sentAt: now }
       return { t: 'game:input', seq, movement: { x: input.movement.x, y: input.movement.y }, attackDirection: input.attackDirection }
-    },
-    // Uma entrada com a ferramenta de teste do F3 (debug): reaproveita o último seq (não conta como tecla nova)
-    withDebug(input, debug) {
-      return { t: 'game:input', seq: seq, movement: { x: input.movement.x, y: input.movement.y }, attackDirection: input.attackDirection, debug }
     },
     lastSeq: () => seq,
   }
@@ -43,14 +39,11 @@ export function createGuestInput() {
 
   return {
     receive(message, now) {
-      // debug (ferramenta de teste do F3) não é tecla: quem usa é o host, à parte
       current = { input: { movement: message.movement, attackDirection: message.attackDirection }, at: now }
       if (message.seq > ack) ack = message.seq
     },
     current: (now) => (current && now - current.at <= INPUT_STALE_MS ? current.input : IDLE_INPUT),
     ack: () => ack,
-    // Há quanto tempo chegou a última tecla (null = nunca): o painel F3 do host mostra
-    age: (now) => (current ? Math.round(now - current.at) : null),
   }
 }
 
@@ -78,45 +71,6 @@ export function isStateSendDue(now, lastSentAt, intervalMs = STATE_SEND_INTERVAL
 export function buildInitMessage({ run, elapsedMs }) {
   const parts = encodeRunParts(run)
   return { message: { t: 'game:init', fixed: parts.fixed, floor: parts.floor, state: parts.state, elapsedMs: Math.round(elapsedMs) }, texts: parts.texts }
-}
-
-// ---------- ping e taxa ----------
-
-// Ping do convidado até o host e de volta, medido no jogo: o instante em que mandou o seq e o em que o host devolveu
-// o ack dele. Média móvel, para o número do painel não pular.
-export function createPingTracker() {
-  const sentAt = new Map()
-  let rtt = null
-
-  return {
-    sent(seq, now) {
-      sentAt.set(seq, now)
-      if (sentAt.size > 200) sentAt.delete(sentAt.keys().next().value)
-    },
-    acked(ack, now) {
-      const at = sentAt.get(ack)
-      if (at === undefined) return
-      for (const seq of sentAt.keys()) if (seq <= ack) sentAt.delete(seq)
-      const sample = now - at
-      rtt = rtt === null ? sample : rtt * 0.8 + sample * 0.2
-    },
-    rtt: () => (rtt === null ? null : Math.round(rtt)),
-  }
-}
-
-// Quantas vezes por segundo algo acontece (quadros recebidos, enviados...), numa janela deslizante
-export function createRateCounter(windowMs = RATE_WINDOW_MS) {
-  const times = []
-
-  return {
-    tick(now) {
-      times.push(now)
-    },
-    perSecond(now) {
-      while (times.length > 0 && now - times[0] > windowMs) times.shift()
-      return Math.round((times.length * 1000) / windowMs)
-    },
-  }
 }
 
 // O passo da simulação do host demorou demais desde o anterior: a página dele travou ou foi congelada

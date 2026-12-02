@@ -9,4 +9,4 @@ Tudo aqui é proposta para o Victor avaliar. Os números vêm do plano de itens 
 - **Efeito visual:** Nenhum por enquanto.
 - **Sinergias:** Em salas cheias o veneno corre de inimigo em inimigo. Não conta como golpe (não solta luz nem respingo).
 - **Riscos de bug ou de desequilíbrio:** O veneno que passa de um morto para outro só vale se o morto ainda estava envenenado.
-- **Como testar no jogo:** Bater uma vez no alvo de treino: ele perde 1 por segundo por 3 s. (F3 + L dá o próximo item de Loja, Adega ou Palco.)
+- **Como testar no jogo:** Bater uma vez num inimigo: ele perde 1 por segundo por 3 s.

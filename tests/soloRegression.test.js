@@ -31,37 +31,41 @@ import { hashSoloScenario, SOLO_CHECKPOINTS, SOLO_SCENARIOS } from './helpers/so
 // Regravados no merge da leva D (Pacto) com a Loja, a Adega e o Palco (01/12/2026): o catálogo tem os 59 itens e o sorteio das listas mudou.
 // Regravados com o Dado (Fliperama) no catálogo, que tem 60 itens (01/12/2026): com o catálogo sem o Dado os 14 hashes de antes deram iguais,
 // ou seja, o código novo não muda o solo; mudou só o sorteio da lista do Fliperama (run.itemPools), que está no estado.
+// Regravados na revisão final de balanceamento (01/12/2026, docs/revisao-balanceamento.md): escala por andar dos inimigos e dos
+// chefes, teto do acúmulo de dano, Barril sem invencibilidade contínua e números novos no catálogo. Conferido antes de regravar: com o
+// catálogo antigo, a escala zerada, os tetos desligados, a regra antiga do Barril e sem o campo novo warningTempo, os 14 hashes de antes
+// batiam, ou seja, só as regras pedidas mudaram o solo.
 // Os números são arredondados na 6ª casa. Se só trocar a versão do Node e os hashes mudarem sem nenhuma mudança
 // no código, a conta de ponto flutuante do motor mudou: confira com o git stash antes de regravar.
 const EXPECTED_HASHES = [
   // andar 1, seed 1
-  ['b2d8a4921f322a7b', 'c87a1f3a594e8c45', 'b5a9c7fa136ff390', '4f3e32b50b458040'],
+  ['3bb3849dcaf41dd0', 'af7abefe82e81156', 'f7cd6c7eafa1936d', '3d1bf46731a9527d'],
   // andar 2, seed 7
-  ['1dce24f48305280e', '15bdd044b6369ffe', '47b71c02e6da2522', '01bf789cf310b326'],
+  ['c316c924c9ea1f14', '262c427ae03cf5f6', '252a87411e308096', 'ee1b8721f0a57348'],
   // andar 3, seed 42, com itens e grãos
-  ['102c34e1aaa49744', '85d680186288ddf8', 'b58eb4ac31d6e161', '32300ecff2201a7d'],
+  ['f1a1157d8567afa6', '32f5404e78074fd5', 'a061429894269994', '5dc38e77cf42e05c'],
   // andar 4, seed 99
-  ['de876ce2fdeb5dd3', '145f854fc9a64565', '655a306e3c71a974', 'fa9ead54231d722b'],
+  ['b3b1a8d8e878f762', '218dd9cc5f030dcd', '7ec1a3848740f5a4', 'abf2ceee6f4a9b2e'],
   // andar 5, seed 1234, sala do chefe final
-  ['e04aa552f9ed67c3', '4558c011004f82bb', 'd355bd4be03adc76', 'd355bd4be03adc76'],
+  ['f761048c75a334ec', '9aeef5e00aadc2bb', '927535401b73abf4', '16409803294b5add'],
   // andar 1, seed 5, sala do chefe
-  ['75cf8b226dcfd6b1', '70c38e069f74774b', '027cec9a8b715a0b', '9fb4d907b91f79b8'],
+  ['b5c951f9cc1724b2', 'c282e104f1e810bb', 'db237871c3e1376e', 'b37cd8213ee296ec'],
   // andar 2, seed 3, todos os itens
-  ['b7c25fb0efef0521', '7524fb44370f9135', 'c0c89f8b2ce18bbe', '40499fcd771e4ac9'],
+  ['f5f59aab2957e719', 'dcc445ed6cd5dbb2', '3dfdd75aa405b98d', '66f30c07e8abf5db'],
   // andar 1, seed 11, sem proteção (morre)
-  ['2b7954bdc64aaa20', '5c78b41ee0c50ac7', '5c78b41ee0c50ac7', '5c78b41ee0c50ac7'],
+  ['f981ada731f39644', 'f526a79f3464c027', 'f526a79f3464c027', 'f526a79f3464c027'],
   // andar 2, seed 7, começa na sala do tesouro (pega o item)
-  ['92f66ca6ab204977', 'b4b04f2c868ee36a', '279a650c11a1c163', '696819377d6918ff'],
+  ['a224f34e922ba31c', '9bd62f2357c12893', '7713c40f8abb23b4', 'b2242b17890ce887'],
   // andar 3, seed 21, começa na Loja (compra)
-  ['215f9d6cea24c65d', '1209d685c3e8c71b', 'b93bf4ed6f9b224d', 'e3f664cc4a868825'],
+  ['bb908c65b0e39bfa', '285444205aab2be0', '16c5f15a58ad2000', '3f25da1027b56f37'],
   // andar 1, seed 2, Cinquecento Turbo
-  ['e64ea16dd34ec19c', 'fea8b2fb278c6a91', '1290d41c941be578', '6f4ed06933a80ad0'],
+  ['a43e3ccfdc175a59', '193f3d465f80f357', '9c6336ebc9d89cbb', '6d8a31ecff31f76f'],
   // andar 4, seed 1, Bombardiro Crocodilo
-  ['b8021494de3667a2', '125637e583285535', 'b600e1ce1ff83907', 'adcaefd6a8193769'],
+  ['b007063ac91c201a', '8d5fdc9fa01cb9e9', 'c6be8d6df0cb856b', 'd84ec0b263450712'],
   // andar 3, seed 42, Cappuccino Assassino
-  ['89edaa5620be3054', '16a0bfb152ff8d14', '1304b8dbe97b518e', '6cac271231452b88'],
+  ['fd0d63d1ba4d33e3', 'a95e106ff59f5a1c', '10398582579a7376', 'ba2d87a4c3801a76'],
   // andar 2, seed 3, itens das levas A e B
-  ['f332564f832962bb', 'a5cba03c49859485', 'd4fa5081bd3d062d', 'c11891a647e890cc'],
+  ['1ad3efdc834f9862', '343f8d3c4230b229', 'ad01cf18ba94c2d2', 'd49fb439fcc53e1e'],
 ]
 
 describe('solo igual antes e depois do co-op', () => {
