@@ -1,0 +1,38 @@
+{
+  "id": "estrelada",
+  "arquivo": "estrelada_sheet.png",
+  "frameWidth": 168,
+  "frameHeight": 144,
+  "quadros": 5,
+  "ms": [
+    60,
+    60,
+    60,
+    60,
+    60
+  ],
+  "framesPerRow": 5,
+  "escalaGrade": 3,
+  "pivo": "centro da celula (efeito: o jogo posiciona no ponto do disparo)",
+  "camadas": {
+    "efeito": "estrelada_sheet.png"
+  },
+  "camadas1x": {
+    "efeito": "estrelada_sheet@1x.png"
+  },
+  "animacoes": {
+    "estrelada": {
+      "linha": 0,
+      "quadros": 5,
+      "ms": [
+        60,
+        60,
+        60,
+        60,
+        60
+      ],
+      "acertos": [],
+      "emite": null
+    }
+  }
+}

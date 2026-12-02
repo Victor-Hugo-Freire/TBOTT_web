@@ -68,7 +68,7 @@ describe('efeitos sonoros do Tung Tung Sahur', () => {
     const next = captureCharacterAudioState(createRun({
       player: { walkDistance: 0, lastDamageEvent: { sequence: 1, cause: 'cannolo-carica' } },
       items: ['cafe-duplo'],
-      flashes: [{ itemId: 'palitos-de-pao', variant: 'estalo', elapsedMs: 0 }],
+      flashes: [{ itemId: 'estalinhos', variant: 'estalo', elapsedMs: 0 }],
     }))
 
     assert.deepEqual(getCharacterInteractionSounds(previous, next), [
@@ -87,7 +87,7 @@ describe('efeitos sonoros do Tung Tung Sahur', () => {
         { itemId: 'caldo-da-mamae', cue: 'escudo', sequence: 1 },
         { itemId: 'caldo-da-mamae', cue: 'cura', sequence: 2 },
         { itemId: 'cafe-duplo', cue: 'impulso', sequence: 3 },
-        { itemId: 'tiramisu', cue: 'ativacao', sequence: 4 },
+        { itemId: 'achocolatado', cue: 'ativacao', sequence: 4 },
         { itemId: 'concha-longa', cue: 'poca', sequence: 5 },
         { itemId: 'parmesao-curado', cue: 'lancamento', sequence: 6 },
         { itemId: 'parmesao-curado', cue: 'impacto', sequence: 7 },

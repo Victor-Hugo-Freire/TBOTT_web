@@ -299,7 +299,7 @@ function updateSong(fish, world) {
 
 // Pauta: nos quadros de acerto, quem está nela leva o dano (uma vez)
 function updateStaff(fish, world) {
-  if (isHitFrame(fish) && !fish.staffHit && overlaps(getFeetBox(world.player), fish.staff)) {
+  if (isHitFrame(fish) && !fish.staffHit && overlaps(getFeetBox(world.player, world.player.hurtMargin ?? 0), fish.staff)) {
     world.hits.push({ damage: getAttackDamage(fish, 'pauta'), cause: fish.enemyId })
     fish = { ...fish, staffHit: true }
   }

@@ -1,5 +1,6 @@
 import { ITEM_SPRITES } from '../../../data/itemSprites.js'
 import { DESCRIPTION_FONT } from './fonts.js'
+import { getPlaceholderIcon } from './drawItemPlaceholder.js'
 import { getImage, isImageReady } from './images.js'
 
 // Caixa de descrição do item (como a caixa preta do Isaac, em português): aparece com o Tung perto de um pedestal
@@ -32,7 +33,7 @@ export function drawItemInfo(ctx, { item, left, top, maxWidth, fontSize }) {
   ctx.strokeRect(left, top, maxWidth, height)
 
   // Ícone do item e o nome ao lado dele
-  const iconPath = item.icon ?? ITEM_SPRITES[item.id]?.icon
+  const iconPath = item.icon ?? ITEM_SPRITES[item.id]?.icon ?? getPlaceholderIcon(item.id)
   const icon = iconPath ? getImage(iconPath) : null
   if (icon && isImageReady(icon)) {
     const fit = iconSize / Math.max(icon.naturalWidth, icon.naturalHeight)

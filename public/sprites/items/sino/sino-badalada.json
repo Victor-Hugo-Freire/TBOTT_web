@@ -1,0 +1,38 @@
+{
+  "id": "badalada",
+  "arquivo": "badalada_sheet.png",
+  "frameWidth": 192,
+  "frameHeight": 144,
+  "quadros": 5,
+  "ms": [
+    70,
+    70,
+    70,
+    70,
+    70
+  ],
+  "framesPerRow": 5,
+  "escalaGrade": 3,
+  "pivo": "centro da celula (efeito: o jogo posiciona no ponto do disparo)",
+  "camadas": {
+    "efeito": "badalada_sheet.png"
+  },
+  "camadas1x": {
+    "efeito": "badalada_sheet@1x.png"
+  },
+  "animacoes": {
+    "badalada": {
+      "linha": 0,
+      "quadros": 5,
+      "ms": [
+        70,
+        70,
+        70,
+        70,
+        70
+      ],
+      "acertos": [],
+      "emite": null
+    }
+  }
+}

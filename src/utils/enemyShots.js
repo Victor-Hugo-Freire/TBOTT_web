@@ -305,7 +305,7 @@ export function updateEnemyShots(shots, world) {
     const near = players ? nearestPlayer(players, shot) : null
     if (near) world.player = near
     const hitsBefore = world.hits.length
-    const feet = getFeetBox(world.player)
+    const feet = getFeetBox(world.player, world.player.hurtMargin ?? 0) // Trembolona: o Tung maior é mais fácil de acertar
     let moved = null
     if (shot.kind === 'caroco') moved = updateSeed(shot, world, feet)
     if (shot.kind === 'pizza') moved = updatePizza(shot, world, feet)

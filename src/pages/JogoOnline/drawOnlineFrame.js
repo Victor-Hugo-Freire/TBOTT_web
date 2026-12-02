@@ -3,6 +3,8 @@ import { CONSUMABLE_SPRITES } from '../../data/itemSprites.js'
 import { findNearbyPedestal, getRoomPedestals } from '../../utils/pedestals.js'
 import { formatRunTime } from '../../utils/formatDuration.js'
 import { getHeartStates } from '../../utils/health.js'
+import { getDiceRoll } from '../../utils/itensFliperama.js'
+import { getExtraLives } from '../../utils/itensPacto.js'
 import { getCurrentRoom, getEnterFade, getRunStats } from '../../utils/run.js'
 import { drawBossBar, getBossBar } from '../SalaInicial/scene/drawBossBar.js'
 import { drawDebug, drawDebugPanel } from '../SalaInicial/scene/drawDebug.js'
@@ -56,6 +58,8 @@ export function drawOnlineFrame(ctx, frame) {
   drawHud(ctx, hudImages, {
     health: run.health,
     maxHealth: getRunStats(run).maxHealth,
+    extraLives: getExtraLives(run),
+    diceRoll: getDiceRoll(run),
     grains: run.grains,
     forks: run.forks,
     left: toScreenX(screen.left + 20),
@@ -67,7 +71,7 @@ export function drawOnlineFrame(ctx, frame) {
   // Os corações do outro jogador (co-op): uma linha menor, logo abaixo dos contadores, uma linha por jogador
   const partnerHeartSize = Math.max(1, Math.floor(pixelSize / 2))
   const partnerRowHeight = getHeartsHeight(partnerHeartSize) + partnerHeartSize * 2
-  let partnerRowsBottom = getHudBottom(hudTop, pixelSize)
+  let partnerRowsBottom = getHudBottom(hudTop, pixelSize, getDiceRoll(run) !== null)
   for (const other of run.partners ?? []) {
     const maxHealth = getRunStats({ ...run, characterId: other.characterId, items: other.items }).maxHealth
     drawHearts(ctx, getHeartStates(other.health, maxHealth), toScreenX(screen.left + 20), partnerRowsBottom + partnerHeartSize * 2, partnerHeartSize)

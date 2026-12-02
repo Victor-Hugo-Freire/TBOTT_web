@@ -2,12 +2,12 @@ import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 import { FORK_UNLOCK_MS, getEntryPosition, getRoomDoors, OPPOSITE_SIDE, SIDE_VECTORS } from '../src/utils/doors.js'
 import { generateFloor, LAST_FLOOR } from '../src/utils/floorGenerator.js'
-import { DAMAGE_LIGHT } from '../src/utils/health.js'
+import { DAMAGE_LIGHT, getDeathCauseLabel } from '../src/utils/health.js'
 import { createPlayer, DEATH_DURATION_MS, getAttackHitbox, killPlayer } from '../src/utils/player.js'
 import { normalizeProgressPayload } from '../src/utils/progress.js'
 import { FIN_LAP_MS, getHammockBox, PUDDLE, SHARK_DEATH_MS, SLEEP_MS } from '../src/utils/roomInteractions.js'
 import { BREAK_MS, CONVEYOR_SPEED, getFloorEffect, SHARDS_SPEED, SLIP_SPEED, STICKY_SPEED, toShards } from '../src/utils/roomObstacles.js'
-import { PLAYER_FEET_BOX, ROOM_PLAYER_BOUNDS, ROOM_PLAYER_START } from '../src/utils/roomMovement.js'
+import { PLAYER_FEET_BOX, ROOM_PLAYER_BOUNDS, ROOM_PLAYER_SPEED, ROOM_PLAYER_START } from '../src/utils/roomMovement.js'
 import {
   BANNER_TOTAL_MS,
   createRun,
@@ -130,6 +130,7 @@ function saveAndContinue(run) {
   return createRun({
     catalog: run.catalog,
     items: progress.items,
+    seenItems: progress.seenItems,
     seed: progress.seed,
     floorNumber: progress.floor,
     roomId: progress.roomId,
@@ -255,8 +256,11 @@ describe('createRun', () => {
       grains: 0,
       items: [],
       floorHealsUsed: 0,
+      breadHealFloor: 0,
+      catUsed: 0,
+      glassBrokenFloor: 0,
       pactRoomType: null,
-      branchOffered: [],
+      seenItems: [],
     })
   })
 
@@ -368,6 +372,18 @@ describe('parede secreta: de longe, nada', () => {
 })
 
 describe('golpes: tambor e parede secreta', () => {
+  test('Retrovisor: o golpe de trás também conta no tambor (sem o item, não)', () => {
+    const { seed, roomId } = findSeed(1, (room) => room.type === 'chefe')
+    for (const [items, hits] of [[['retrovisor'], 1], [[], 0]]) {
+      let run = createRun({ seed, roomId, characterId: 'x', catalog: TEST_CATALOG, items })
+      while (run.drumDrop) run = updateRun(run, IDLE, STEP)
+      const drum = getDrumBox()
+      run.player = createPlayer({ x: drum.x + drum.width / 2, y: drum.y + drum.height + 45 }) // o tambor fica acima dele
+      run = swing(run, 'down').run // bate para baixo: o tambor está atrás
+      assert.equal(getCurrentRoom(run).hits, hits, items.join() || 'sem o item')
+    }
+  })
+
   test('cada golpe conta uma vez no tambor; 3 golpes trocam de andar com a faixa', () => {
     const { seed, roomId } = findSeed(1, (room) => room.type === 'chefe')
     let run = createRun({ seed, roomId, characterId: 'x' })
@@ -691,12 +707,12 @@ describe('mecânicas do piso na run', () => {
     const belt = obstacle('esteira', { x: 700, y: 500, width: 105, height: 75 })
     const run = updateRun(runWith([belt], { x: 750, y: 540 }), { movement: { x: -1, y: 0 }, attackDirection: null }, STEP)
     const walked = 750 - run.player.x
-    assert.ok(walked > 0 && walked < 260 * STEP * 0.25, `andou ${walked} u contra a esteira`)
+    assert.ok(walked > 0 && walked < ROOM_PLAYER_SPEED * STEP * 0.25, `andou ${walked} u contra a esteira`)
   })
 
   test('grudento deixa lento', () => {
     const run = updateRun(runWith([obstacle('grudento', { x: 600, y: 450, width: 300, height: 200 })], { x: 700, y: 540 }), right, STEP)
-    assert.ok(Math.abs(run.player.x - (700 + 260 * STICKY_SPEED * STEP)) < 1e-6)
+    assert.ok(Math.abs(run.player.x - (700 + ROOM_PLAYER_SPEED * STICKY_SPEED * STEP)) < 1e-6)
   })
 
   const ice = () => obstacle('escorregadio', { x: 500, y: 400, width: 600, height: 300 })
@@ -705,7 +721,7 @@ describe('mecânicas do piso na run', () => {
     let run = runWith([ice()], { x: 600, y: 540 })
     run = updateRun(run, right, STEP)
     assert.deepEqual(run.slip, { x: SLIP_SPEED, y: 0 }, 'ao pisar, a velocidade pula para a do escorregão')
-    assert.ok(Math.abs(run.player.x - (600 + 260 * SLIP_SPEED * STEP)) < 1e-6)
+    assert.ok(Math.abs(run.player.x - (600 + ROOM_PLAYER_SPEED * SLIP_SPEED * STEP)) < 1e-6)
 
     const before = run.player.x
     run = updateRun(run, IDLE, STEP)
@@ -725,7 +741,7 @@ describe('mecânicas do piso na run', () => {
     run = updateRun(run, up, STEP)
     assert.ok(run.player.x > x, 'ainda vai para a direita')
     assert.ok(run.player.y < y, 'e já começa a subir')
-    assert.ok(y - run.player.y < 260 * STEP * 0.5, 'mas sobe menos que a metade do passo cheio')
+    assert.ok(y - run.player.y < ROOM_PLAYER_SPEED * STEP * 0.5, 'mas sobe menos que a metade do passo cheio')
   })
 
   test('escorregadio: ao sair do líquido a sobra de velocidade some sem tranco e as teclas voltam', () => {
@@ -738,7 +754,7 @@ describe('mecânicas do piso na run', () => {
     assert.ok(run.player.x - exit > 80, 'saiu embalado: andou bastante sem tecla')
     const x = run.player.x
     run = updateRun(run, right, STEP)
-    assert.ok(Math.abs(run.player.x - (x + 260 * STEP)) < 1e-6, 'fora do líquido vale o andar normal')
+    assert.ok(Math.abs(run.player.x - (x + ROOM_PLAYER_SPEED * STEP)) < 1e-6, 'fora do líquido vale o andar normal')
   })
 
   test('escorregadio: o deslize sozinho não atravessa a porta, só com a tecla apertada', () => {
@@ -803,7 +819,7 @@ describe('estado das salas no progresso: o que quebrou não volta', () => {
     const jar = run.obstacles.find((obstacle) => obstacle.kind === 'garrafao')
     run.player = createPlayer({ x: jar.box.x + jar.box.width / 2, y: jar.box.y + jar.box.height + 30 })
     run = swing(run, 'up').run
-    assert.deepEqual(getRoomStates(run.floor), { [room.id]: { removed: [jar.id], hits: 0, unlocked: false, slept: false, emptied: [], drops: [], rewards: 0, plays: 0, prize: null } })
+    assert.deepEqual(getRoomStates(run.floor), { [room.id]: { removed: [jar.id], hits: 0, unlocked: false, slept: false, emptied: [], drops: [], rewards: 0, plays: 0, prize: null, offered: null } })
 
     const back = saveAndContinue(run)
     assert.equal(back.roomId, room.id)
@@ -1360,6 +1376,55 @@ describe('pedestais: coleta, banner e custo do Pacto', () => {
     assert.equal(run.pickup.itemId, pedestal.itemId)
   })
 
+  test('ao ver a sala (começar a run nela), ela sorteia os itens e eles entram nos vistos; as outras salas não gastam item', () => {
+    const run = runInRoom(1, 'tesouro')
+    const room = getCurrentRoom(run)
+    assert.ok(room.offered.length > 0)
+    assert.deepEqual(run.seenItems, room.offered)
+    for (const other of run.floor.rooms) {
+      if (other.id !== room.id) assert.equal(other.offered, null, `a sala ${other.id} (${other.type}) ainda não foi vista`)
+    }
+  })
+
+  test('cruzar a porta já sorteia os itens da sala nova: ela desliza para dentro com os pedestais', () => {
+    let found = null
+    for (let seed = 1; seed < 300 && !found; seed++) {
+      const floor = generateFloor(seed, 1)
+      const treasure = floor.rooms.find((room) => room.type === 'tesouro')
+      const next = floor.rooms.find((room) => ['inicial', 'comum'].includes(room.type) && Object.values(room.neighbors).includes(treasure?.id))
+      if (treasure && next) found = { seed, roomId: next.id, treasureId: treasure.id }
+    }
+    assert.ok(found, 'nenhuma seed serviu')
+    let run = createRun({ seed: found.seed, floorNumber: 1, roomId: found.roomId, characterId: 'x', catalog: TEST_CATALOG })
+    const treasure = run.floor.rooms.find((room) => room.id === found.treasureId)
+    assert.equal(treasure.offered, null, 'ainda não viu a sala')
+    const { side } = getRoomDoors(run.floor, getCurrentRoom(run)).find((door) => door.targetId === found.treasureId)
+    run.player = createPlayer(DOOR_EDGES[side])
+    run = updateRun(run, { movement: SIDE_VECTORS[side], attackDirection: null }, STEP)
+    assert.equal(run.transition?.type, 'room')
+    assert.ok(treasure.offered.length > 0, 'a sala já tem os itens enquanto desliza')
+    assert.deepEqual(run.seenItems, treasure.offered)
+    assert.equal(getRoomPedestals(run, treasure).length, treasure.offered.length)
+  })
+
+  test('salvar e continuar sem pegar o item: a sala mostra os mesmos itens e eles continuam vistos', () => {
+    const run = runInRoom(1, 'tesouro')
+    const before = getRoomPedestals(run, getCurrentRoom(run)).map((pedestal) => pedestal.itemId)
+    assert.ok(before.length > 0)
+    const back = saveAndContinue(run)
+    assert.deepEqual(getRoomPedestals(back, getCurrentRoom(back)).map((pedestal) => pedestal.itemId), before)
+    assert.deepEqual(back.seenItems, run.seenItems)
+  })
+
+  test('save sem a lista de vistos: os itens que ele tem contam como vistos e não aparecem de novo', () => {
+    const run = runInRoom(1, 'tesouro')
+    const [first] = getCurrentRoom(run).offered
+    const { seed, roomId } = run
+    const old = createRun({ seed, floorNumber: 1, roomId, characterId: 'x', catalog: TEST_CATALOG, items: [first] })
+    assert.ok(old.seenItems.includes(first))
+    assert.equal(getCurrentRoom(old).offered.includes(first), false)
+  })
+
   test('o pedestal é sólido, cheio ou vazio, e o item não é pego duas vezes', () => {
     let run = walkIntoPedestal(runInRoom(1, 'tesouro'))
     const [pedestal] = getRoomPedestals(run, getCurrentRoom(run))
@@ -1388,8 +1453,9 @@ describe('pedestais: coleta, banner e custo do Pacto', () => {
     assert.deepEqual(run.vanishing.map((item) => [item.pedestalId, item.itemId]), [[second.id, second.itemId]])
     run = steps(run, Math.ceil(VANISH_MS / STEP_MS))
     assert.deepEqual(run.vanishing, [])
-    // o outro item não está em nenhum outro pedestal da run
-    const elsewhere = Object.entries(run.pedestalItems).filter(([key, items]) => !key.endsWith(`:${run.roomId}`) && items.includes(second.itemId))
+    // o outro item não volta: ele já foi visto, então nenhuma outra sala do andar o sorteia
+    assert.ok(run.seenItems.includes(second.itemId))
+    const elsewhere = run.floor.rooms.filter((room) => room.id !== run.roomId && (room.offered ?? []).includes(second.itemId))
     assert.deepEqual(elsewhere, [])
     // salvar e continuar: os pedestais vazios não estão mais lá, e o item continua com ele
     run = saveAndContinue(run)
@@ -1417,7 +1483,8 @@ describe('pedestais: coleta, banner e custo do Pacto', () => {
 
   test('Sala do Pacto: o Dente custa 1 coração de vida máxima, e a vida acima do novo máximo cai junto', () => {
     let run = walkIntoPedestal(runInRoom(2, 'pacto'))
-    assert.deepEqual(run.items, ['dente-de-tubarao'])
+    assert.equal(run.items.length, 1) // a sala sorteia o item entre os da lista do Pacto
+    assert.ok(TEST_CATALOG[run.items[0]].roomTypes.includes('pacto'), run.items[0])
     assert.equal(getRunStats(run).maxHealth, MAX_HEALTH - 2)
     assert.equal(run.health, MAX_HEALTH - 2)
     // com a vida baixa, ela não muda
@@ -1453,11 +1520,17 @@ describe('pedestais: coleta, banner e custo do Pacto', () => {
     assert.equal(getRunStats(run).maxHealth, MAX_HEALTH - 4, 'pagou os dois custos')
   })
 
-  test('Sala do Pacto: não deixa pegar se a vida máxima ficar menor que 1 coração', () => {
-    const tooExpensive = { ...TEST_CATALOG, 'dente-de-tubarao': { ...TEST_CATALOG['dente-de-tubarao'], effect: { maxHealthCost: 6 } } }
+  test('Sala do Pacto: sem vida máxima para pagar, o Tung pega o item e morre ao pegar', () => {
+    // todos os itens do Pacto custam 6 (3 corações): com a vida máxima de 3 corações, não sobra vida para pagar
+    const tooExpensive = { ...TEST_CATALOG }
+    for (const id of Object.keys(TEST_CATALOG)) {
+      if (TEST_CATALOG[id].roomTypes.includes('pacto')) tooExpensive[id] = { ...TEST_CATALOG[id], effect: { maxHealthCost: 6 } }
+    }
     const run = walkIntoPedestal(runInRoom(2, 'pacto', { catalog: tooExpensive }))
-    assert.deepEqual(run.items, [])
-    assert.equal(getRoomPedestals(run, getCurrentRoom(run))[0].itemId, 'dente-de-tubarao')
+    assert.equal(run.items.length, 1, 'pegou o item')
+    assert.equal(run.health, 0)
+    assert.equal(run.death.cause, 'custo-do-pacto')
+    assert.equal(getDeathCauseLabel(run.death.cause), 'o custo do Pacto')
   })
 
   test('a vida máxima menor continua depois de salvar e continuar', () => {
@@ -1466,14 +1539,16 @@ describe('pedestais: coleta, banner e custo do Pacto', () => {
     assert.equal(run.health, MAX_HEALTH - 2)
   })
 
-  test('sala do chefe: o Rolo de Bronze aparece com a sala limpa (hoje, ao entrar)', () => {
+  test('sala do chefe: um item da lista do Chefe aparece com a sala limpa (hoje, ao entrar)', () => {
     const run = runInRoom(1, 'chefe')
-    assert.equal(getRoomPedestals(run, getCurrentRoom(run))[0].itemId, 'rolo-de-bronze')
+    const { itemId } = getRoomPedestals(run, getCurrentRoom(run))[0]
+    assert.ok(TEST_CATALOG[itemId].roomTypes.includes('chefe'), itemId)
   })
 
   test('tecla I também mostra o banner, e o item dado não aparece mais no pedestal da sala dele', () => {
     let run = runInRoom(1, 'chefe')
-    for (let i = 0; i < 11; i++) run = giveNextItem(run) // na ordem do catálogo, o Rolo é o 11º
+    const position = Object.keys(TEST_CATALOG).indexOf('rolo-de-bronze') + 1 // a API ordena por nome: o Rolo é o 12º
+    for (let i = 0; i < position; i++) run = giveNextItem(run)
     assert.ok(run.items.includes('rolo-de-bronze'))
     assert.equal(run.banner.subtitle, ITEM_BANNERS['rolo-de-bronze'])
     assert.deepEqual(getRoomPedestals(run, getCurrentRoom(run)), [])

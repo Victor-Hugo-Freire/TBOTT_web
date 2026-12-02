@@ -1,4 +1,4 @@
-import { APPEARANCE_SPRITES, getAppearancePath } from '../../../data/appearanceSprites.js'
+import { APPEARANCE_SPRITES, getAppearancePath, getLayerList } from '../../../data/appearanceSprites.js'
 import { BOSS_SPRITES } from '../../../data/bossSprites.js'
 import { getCharacterSheets } from '../../../data/characterSprites.js'
 import { ENEMY_SPRITES } from '../../../data/enemySprites.js'
@@ -15,8 +15,11 @@ export function loadSheets(characterId) {
   }
   // Camadas dos itens no personagem (drawPlayer.js): pedidas já agora, para não sumirem na primeira vez que ele vira
   for (const item of Object.values(APPEARANCE_SPRITES)) {
-    for (const layer of Object.values(item.layers)) {
-      if (layer) getImage(getAppearancePath(layer, item, characterId))
+    for (const direction of Object.keys(item.layers)) {
+      for (const layer of getLayerList(item, direction)) {
+        getImage(getAppearancePath(layer, item, characterId))
+        for (const frame of layer.frames ?? []) getImage(frame) // os quadros do bater de asas
+      }
     }
   }
   // Camadas dos inimigos e dos chefes (@1x, pequenas): pedidas já agora, para não aparecerem sem desenho na primeira sala

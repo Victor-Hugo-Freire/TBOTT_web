@@ -1,5 +1,5 @@
 // O ciclo do andar tem 12 quadros (2 passos) e se repete a cada 80 u andadas (um quadro a cada 6,67 u:
-// 39 quadros por segundo a 260 u/s, ou 6,5 passos por segundo).
+// 49,5 quadros por segundo a 330 u/s, ou 8,25 passos por segundo).
 // Era 130 u, mas a perna da folha percorre bem menos chão que isso a cada passo: o pé parecia patinar e o andar
 // ficava duro. Com 80 u e a passada maior da folha nova, o pé quase acompanha o chão.
 // O quadro depende da distância, e não do tempo: se o personagem para, ou empurra a

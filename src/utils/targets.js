@@ -7,6 +7,7 @@ import { isLineBlocked, moveAndCollide, overlaps } from './collision.js'
 // A posição (x, y) é o meio da base do alvo (os "pés"), como a do jogador. Dano em pontos (veja characterStats.js).
 
 export const DAMAGE_TEXT_MS = 700 // os números de dano sobem e somem neste tempo
+export const POISON_TICK_MS = 1000 // o veneno tira o dano dele a cada tanto tempo
 export const PUSH_MS = 150 // o empurrão percorre a distância toda neste tempo
 export const TRAINING_HEALTH = 30 // vida do alvo de treino (10 golpes de 3)
 export const TRAINING_RESPAWN_MS = 1000 // o alvo de treino volta com a vida cheia este tempo depois de morrer
@@ -29,6 +30,7 @@ export function createTarget({ id, x, y, width, height, health }) {
     whiskyMs: 0, // respingo de whisky do Sabor: ms que faltam (só desenho: tinge e pinga; a lentidão é o slowMs)
     stunMs: 0, // preso: ms que faltam (não anda nem ataca)
     stunImmuneMs: 0, // ms até poder ser preso de novo (Muçarela)
+    markMs: 0, // Colher de Pau: ms que faltam da marca (o próximo golpe leva dano a mais)
     hurtMs: Infinity, // ms desde o último dano (a animação "dano" dos inimigos toca no começo)
     push: null, // empurrão: { x, y } em u/s e os ms que faltam
     damageTexts: [], // { amount, ageMs }: números de dano subindo
@@ -95,6 +97,19 @@ export function stunTarget(target, ms, immuneMs = 0) {
   return { ...target, stunMs: Math.max(target.stunMs, stunMs), stunImmuneMs: immuneMs }
 }
 
+// Veneno (Gorgonzola): o alvo perde `damage` de vida por segundo durante `ms`; o veneno pode passar para quem está a até `spreadRange` se ele
+// morrer envenenado (itensEspeciais.js). Envenenar de novo renova o tempo. O chefe também se envenena.
+export function poisonTarget(target, ms, damage, spreadRange) {
+  if (!isTargetable(target)) return target
+  return { ...target, poisonMs: ms, poisonDamage: damage, poisonSpread: spreadRange }
+}
+
+// Medo (Lanterna): o alvo foge do Tung por `ms`; de novo só depois de `immuneMs` (contado agora). O chefe não foge.
+export function scareTarget(target, ms, immuneMs = 0) {
+  if (!isTargetable(target) || target.boss || target.fearImmuneMs > 0) return target
+  return { ...target, fearMs: Math.max(target.fearMs ?? 0, ms), fearImmuneMs: immuneMs }
+}
+
 // Empurrão: desliza `distance` na direção (directionX, directionY) em PUSH_MS, parando no que bloqueia.
 // A direção tem tamanho 1: { x: 1, y: 0 } empurra para a direita.
 // wallDamage = dano a mais se ele bater numa parede ou obstáculo no caminho (Rolo de Bronze); 0 = nenhum.
@@ -129,6 +144,7 @@ function respawn(target) {
     whiskyMs: 0,
     stunMs: 0,
     stunImmuneMs: 0,
+    markMs: 0,
     push: null,
   }
 }
@@ -145,11 +161,23 @@ export function updateTarget(target, deltaSeconds, solids) {
     whiskyMs: Math.max(0, target.whiskyMs - stepMs),
     stunMs: Math.max(0, target.stunMs - stepMs),
     stunImmuneMs: Math.max(0, target.stunImmuneMs - stepMs),
+    markMs: Math.max(0, target.markMs - stepMs),
     hurtMs: target.hurtMs + stepMs,
     damageTexts: ageDamageTexts(target.damageTexts, stepMs),
     bumped: false,
   }
   if (next.slowMs === 0) next.slowMultiplier = 1
+  // Medo (Lanterna) e veneno (Gorgonzola): só existem nos alvos que os pegaram (campos opcionais)
+  if (target.fearMs > 0) next.fearMs = Math.max(0, target.fearMs - stepMs)
+  if (target.fearImmuneMs > 0) next.fearImmuneMs = Math.max(0, target.fearImmuneMs - stepMs)
+  if (target.poisonMs > 0 && !target.dead) {
+    next.poisonMs = Math.max(0, target.poisonMs - stepMs)
+    next.poisonTickMs = (target.poisonTickMs ?? 0) + stepMs
+    if (next.poisonTickMs >= POISON_TICK_MS) {
+      next.poisonTickMs -= POISON_TICK_MS
+      next = damageTarget(next, target.poisonDamage ?? 1)
+    }
+  }
 
   if (target.push) {
     const seconds = Math.min(stepMs, target.push.ms) / 1000

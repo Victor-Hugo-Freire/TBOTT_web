@@ -14,7 +14,7 @@ export const PLAYER_SCALE = 1.18
 export const PLAYER_FEET_BOX = { width: Math.round(44 * PLAYER_SCALE), height: Math.round(18 * PLAYER_SCALE) } // 52 x 21
 
 // Paredes (sólidos), em unidades da sala. Elas passam da borda da sala e têm mais de
-// 100 de espessura, bem mais que o passo máximo (260 x 0,05 = 13), então nada atravessa.
+// 100 de espessura, bem mais que o passo máximo (330 x 0,05 = 16,5), então nada atravessa.
 // A sala é uma caixa fechada de tamanho fixo (igual em qualquer tela), com parede dos quatro lados.
 // ROOM_FLOOR é a borda do piso, medida no protótipo da sala inicial: o desenho e a colisão usam a mesma.
 export const ROOM_FLOOR = { left: 118, top: 265, right: ROOM_SIZE.width - 118, bottom: 786 }
@@ -39,7 +39,9 @@ export const ROOM_PLAYER_BOUNDS = {
 // Onde o personagem começa (pés)
 export const ROOM_PLAYER_START = { x: ROOM_SIZE.width / 2, y: 560 }
 
-export const ROOM_PLAYER_SPEED = 260
+// Velocidade base de andar, em u/s (o multiplicador moveSpeed de cada personagem vale em cima dela). Era 260: a sala era
+// atravessada em uns 5 s, devagar demais; com 330 são uns 4 s.
+export const ROOM_PLAYER_SPEED = 330
 
 // Teclas pelo código físico (event.code), que não muda com o layout do teclado.
 // WASD movem o personagem; as setas atacam na direção delas.

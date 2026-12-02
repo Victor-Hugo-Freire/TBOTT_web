@@ -9,24 +9,25 @@ const ROOM = { col: 3, row: 4 }
 
 describe('prêmio do Fliperama (rollArcadePrize)', () => {
   test('a mesma seed, sala e jogada dão sempre o mesmo prêmio', () => {
-    for (let play = 0; play < 10; play++) assert.deepEqual(rollArcadePrize(77, 2, ROOM, play, true), rollArcadePrize(77, 2, ROOM, play, true))
+    for (let play = 0; play < 10; play++) assert.deepEqual(rollArcadePrize(77, 2, ROOM, play, 'dado'), rollArcadePrize(77, 2, ROOM, play, 'dado'))
   })
 
   test('em 1000 jogadas, as chances ficam perto das de economy.js', () => {
     const counts = { item: 0, graos: 0, garfo: 0, nada: 0 }
-    for (let play = 0; play < 1000; play++) counts[rollArcadePrize(5, 1, ROOM, play, true).kind]++
+    for (let play = 0; play < 1000; play++) counts[rollArcadePrize(5, 1, ROOM, play, 'dado').kind]++
     for (const [kind, expected] of Object.entries(ARCADE_PRIZE_CHANCES)) {
       assert.ok(Math.abs(counts[kind] / 1000 - expected) < 0.05, `${kind}: ${counts[kind]} em 1000`)
     }
   })
 
-  test('grão dá ARCADE_GRAIN_PRIZE; com o item já saído, o prêmio do item vira ARCADE_ITEM_REPEAT_GRAINS grãos', () => {
+  test('grão dá ARCADE_GRAIN_PRIZE; sem item para sair (já tem todos, ou já saiu um nesta sala), o prêmio do item vira ARCADE_ITEM_REPEAT_GRAINS grãos', () => {
     let itemPlay = 0
-    while (rollArcadePrize(5, 1, ROOM, itemPlay, true).kind !== 'item') itemPlay++
-    assert.deepEqual(rollArcadePrize(5, 1, ROOM, itemPlay, false), { kind: 'graos', amount: ARCADE_ITEM_REPEAT_GRAINS })
+    while (rollArcadePrize(5, 1, ROOM, itemPlay, 'dado').kind !== 'item') itemPlay++
+    assert.deepEqual(rollArcadePrize(5, 1, ROOM, itemPlay, 'dado'), { kind: 'item', amount: 1, itemId: 'dado' }, 'o prêmio traz o item que sai')
+    assert.deepEqual(rollArcadePrize(5, 1, ROOM, itemPlay, null), { kind: 'graos', amount: ARCADE_ITEM_REPEAT_GRAINS })
     let grainPlay = 0
-    while (rollArcadePrize(5, 1, ROOM, grainPlay, true).kind !== 'graos') grainPlay++
-    assert.equal(rollArcadePrize(5, 1, ROOM, grainPlay, true).amount, ARCADE_GRAIN_PRIZE)
+    while (rollArcadePrize(5, 1, ROOM, grainPlay, 'dado').kind !== 'graos') grainPlay++
+    assert.equal(rollArcadePrize(5, 1, ROOM, grainPlay, 'dado').amount, ARCADE_GRAIN_PRIZE)
   })
 })
 

@@ -39,8 +39,11 @@ function findStage() {
 const { seed: SEED, stageId: STAGE_ID, neighborId: NEIGHBOR_ID, neighborSide: NEIGHBOR_SIDE } = findStage()
 const PUSH_TO_STAGE = { movement: SIDE_VECTORS[NEIGHBOR_SIDE], attackDirection: null }
 
+// O Palco tem 6 itens; estes testes são da luta das ondas e usam a Batuta como único item do Palco
+const STAGE_CATALOG = Object.fromEntries(Object.entries(TEST_CATALOG).filter(([id, item]) => !item.roomTypes.includes('palco') || id === 'batuta-do-maestro'))
+
 function runIn(roomId, fields = {}) {
-  return createRun({ seed: SEED, floorNumber: 2, roomId, characterId: 'tung-tung-sahur', catalog: TEST_CATALOG, enemyCatalog: TEST_ENEMIES, ...fields })
+  return createRun({ seed: SEED, floorNumber: 2, roomId, characterId: 'tung-tung-sahur', catalog: STAGE_CATALOG, enemyCatalog: TEST_ENEMIES, ...fields })
 }
 
 function steps(run, count) {

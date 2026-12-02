@@ -1,0 +1,40 @@
+{
+  "id": "pirueta",
+  "arquivo": "pirueta_sheet.png",
+  "frameWidth": 192,
+  "frameHeight": 132,
+  "quadros": 6,
+  "ms": [
+    25,
+    25,
+    25,
+    25,
+    25,
+    25
+  ],
+  "framesPerRow": 6,
+  "escalaGrade": 3,
+  "pivo": "centro da celula (efeito: o jogo posiciona no ponto do disparo)",
+  "camadas": {
+    "efeito": "pirueta_sheet.png"
+  },
+  "camadas1x": {
+    "efeito": "pirueta_sheet@1x.png"
+  },
+  "animacoes": {
+    "pirueta": {
+      "linha": 0,
+      "quadros": 6,
+      "ms": [
+        25,
+        25,
+        25,
+        25,
+        25,
+        25
+      ],
+      "acertos": [],
+      "emite": null
+    }
+  }
+}

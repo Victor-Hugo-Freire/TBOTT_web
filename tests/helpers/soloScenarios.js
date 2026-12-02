@@ -6,8 +6,14 @@ import { createScenarioRun, stepScenario } from './runDriver.js'
 // vira um hash, e o hash esperado fica em tests/soloRegression.test.js.
 
 const ALL_ITEMS = [
-  'cafe-duplo', 'concha-longa', 'mucarela', 'palitos-de-pao', 'parmesao-curado', 'tiramisu',
+  'cafe-duplo', 'concha-longa', 'mucarela', 'estalinhos', 'parmesao-curado', 'achocolatado',
   'elixir-eletrico', 'dente-de-tubarao', 'rolo-de-bronze', 'batuta-do-maestro', 'caldo-da-mamae', 'chifre-da-sorte',
+]
+
+// Os itens das levas A e B (Tesouro e Chefe), que usam projéteis, giro, golpe para trás e marca
+const NEW_ITEMS = [
+  'bambole', 'estilingue', 'tenis-de-mola', 'marmita', 'macarrao-de-piscina', 'dicionario', 'lupa',
+  'retrovisor', 'bumerangue-de-banana', 'colher-de-pau', 'sapatilha-de-ponta', 'coco-do-patapim', 'capuz-do-assassino',
 ]
 
 export const SOLO_CHECKPOINTS = [500, 1000, 1500, 2000]
@@ -27,6 +33,9 @@ export const SOLO_SCENARIOS = [
   { name: 'andar 3, seed 21, começa na Loja (compra)', seed: 21, floorNumber: 3, startRoom: 'loja', shop: true, grains: 30 },
   { name: 'andar 1, seed 2, Cinquecento Turbo', seed: 2, floorNumber: 1, startRoom: 'chefe' },
   { name: 'andar 4, seed 1, Bombardiro Crocodilo', seed: 1, floorNumber: 4, startRoom: 'chefe' },
+  // Com os itens novos o mapa e o ritmo mudaram e o robô não chega mais ao Cappuccino Assassino no andar 3 (seed 42): este começa nele
+  { name: 'andar 3, seed 42, Cappuccino Assassino', seed: 42, floorNumber: 3, startRoom: 'chefe' },
+  { name: 'andar 2, seed 3, itens das levas A e B', seed: 3, floorNumber: 2, items: NEW_ITEMS, grains: 9 },
 ]
 
 // As opções do robô (runDriver.js) de um cenário

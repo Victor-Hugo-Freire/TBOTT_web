@@ -5,7 +5,7 @@ import { getArcadeMachineBox, rollArcadePrize } from '../src/utils/arcade.js'
 import { getRoomDoors, SIDE_VECTORS } from '../src/utils/doors.js'
 import { DROP_APPEAR_MS } from '../src/utils/drops.js'
 import { generateFloor } from '../src/utils/floorGenerator.js'
-import { getRoomPedestals } from '../src/utils/pedestals.js'
+import { getArcadeItem, getRoomPedestals } from '../src/utils/pedestals.js'
 import { createPlayer } from '../src/utils/player.js'
 import { normalizeProgressPayload } from '../src/utils/progress.js'
 import { getCellRect } from '../src/utils/roomLayout.js'
@@ -153,13 +153,19 @@ describe('Loja: comprar com grãos', () => {
     assert.deepEqual([run.grains, run.forks], [9 - SHOP_PRICES.garfo, 1], 'cada pedestal vende uma vez')
   })
 
+  // O item que esta Loja vende é o primeiro da lista da seed (a Loja tem 7 itens): o teste lê o preço dele no catálogo
+  const shopItemOf = (run) => shopPedestals(run)[1].itemId
+
   test('sem grãos suficientes, não compra e mostra "Faltam grãos"', () => {
-    let run = runIn('loja', { grains: TEST_CATALOG.tiramisu.price - 1 })
-    const tiramisu = shopPedestals(run)[1]
-    run = touch(run, tiramisu.x, tiramisu.y + 21)
+    let run = runIn('loja', { grains: 0 })
+    const itemId = shopItemOf(run)
+    const price = TEST_CATALOG[itemId].price
+    run = runIn('loja', { grains: price - 1 })
+    const shopItem = shopPedestals(run)[1]
+    run = touch(run, shopItem.x, shopItem.y + 21)
     assert.equal(run.notice.text, 'Faltam grãos')
-    assert.deepEqual([run.grains, run.items], [TEST_CATALOG.tiramisu.price - 1, []])
-    assert.equal(shopPedestals(run)[1].itemId, 'tiramisu')
+    assert.deepEqual([run.grains, run.items], [price - 1, []])
+    assert.equal(shopPedestals(run)[1].itemId, itemId)
   })
 
   test('coração com a vida cheia: não compra e mostra "Vida cheia"; ferido, cura 1 coração', () => {
@@ -174,12 +180,12 @@ describe('Loja: comprar com grãos', () => {
     assert.deepEqual([run.health, run.grains], [5, 9 - SHOP_PRICES.coracao])
   })
 
-  test('o Tiramisu custa o preço do catálogo, entra nos itens com o banner, e a compra fica no save', () => {
+  test('o item da Loja custa o preço do catálogo, entra nos itens com o banner, e a compra fica no save', () => {
     let run = runIn('loja', { grains: 20 })
-    const tiramisu = shopPedestals(run)[1]
-    run = touch(run, tiramisu.x, tiramisu.y + 21)
-    assert.deepEqual(run.items, ['tiramisu'])
-    assert.equal(run.grains, 20 - TEST_CATALOG.tiramisu.price)
+    const shopItem = shopPedestals(run)[1]
+    run = touch(run, shopItem.x, shopItem.y + 21)
+    assert.deepEqual(run.items, [shopItem.itemId])
+    assert.equal(run.grains, 20 - TEST_CATALOG[shopItem.itemId].price)
     assert.ok(run.banner.subtitle)
     const back = saveAndContinue(run)
     const ids = getRoomPedestals(back, getCurrentRoom(back)).map((pedestal) => pedestal.id)
@@ -258,14 +264,15 @@ describe('Fliperama: o tambor', () => {
     assert.equal(getCurrentRoom(run).plays, 0)
   })
 
-  test('o prêmio só aparece quando o tambor para; "nada" avisa; o Chifre sai uma vez e cai no pedestal', () => {
+  test('o prêmio só aparece quando o tambor para; "nada" avisa; o item do Fliperama sai uma vez e cai no pedestal', () => {
     let run = runIn('fliperama', { grains: 99 })
     const room = getCurrentRoom(run)
     const { seed } = run
+    const prizeId = getArcadeItem(run) // o 1º item da lista do Fliperama nesta seed (o Chifre da Sorte ou o Dado)
     let sawNothing = false
     let sawDrop = false
     for (let turn = 0; turn < 20 && !(room.prize && sawNothing && sawDrop); turn++) {
-      const expected = rollArcadePrize(seed, 1, room, room.plays, !room.prize)
+      const expected = rollArcadePrize(seed, 1, room, room.plays, room.prize ? null : prizeId)
       const dropsBefore = room.drops.length
       run = play(run)
       if (expected.kind === 'graos' || expected.kind === 'garfo') {
@@ -278,18 +285,52 @@ describe('Fliperama: o tambor', () => {
         assert.equal(room.drops.length, dropsBefore)
         sawNothing = true
       }
-      if (expected.kind === 'item') assert.equal(getRoomPedestals(run, room)[0].itemId, 'chifre-da-sorte')
+      if (expected.kind === 'item') assert.equal(getRoomPedestals(run, room)[0].itemId, prizeId)
     }
-    assert.equal(room.prize, 'chifre-da-sorte', 'em 20 jogadas, o Chifre saiu')
+    assert.equal(room.prize, prizeId, 'em 20 jogadas, o item saiu')
     assert.ok(sawNothing && sawDrop)
 
-    // pegar o Chifre: entra nos itens; depois disso, o prêmio do item vira grãos
+    // pegar o item: entra nos itens; depois disso, o prêmio do item vira grãos
     const pedestal = getRoomPedestals(run, room)[0]
     run = touch(run, pedestal.x, pedestal.y + 21)
-    assert.ok(run.items.includes('chifre-da-sorte'))
+    assert.ok(run.items.includes(prizeId))
     for (let play = room.plays; play < room.plays + 30; play++) {
-      assert.notEqual(rollArcadePrize(seed, 1, room, play, false).kind, 'item')
+      assert.notEqual(rollArcadePrize(seed, 1, room, play, null).kind, 'item')
     }
+  })
+
+  // Catálogo com dois itens no Fliperama (o do jogo terá dois: o Chifre da Sorte e mais um)
+  const TWO_ITEMS = { ...TEST_CATALOG, dado: { id: 'dado', name: 'Dado', rarity: 'incomum', roomTypes: ['fliperama'], effect: {} } }
+
+  // Joga 60 vezes e conta quantas vezes o prêmio foi um item (com grãos de sobra)
+  function countItemPrizes(run) {
+    let items = 0
+    for (let turn = 0; turn < 60; turn++) {
+      run.grains = 99
+      run = play(run)
+      if (run.arcadeSpin?.prize.kind === 'item') items += 1
+      run = steps(run, ARCADE_SPIN_MS / STEP_MS + 2)
+    }
+    return items
+  }
+
+  test('só sai um item por Fliperama, mesmo com dois na lista: o outro fica para o andar seguinte', () => {
+    const run = runIn('fliperama', { grains: 99, catalog: TWO_ITEMS })
+    const room = getCurrentRoom(run)
+    assert.equal(countItemPrizes(run), 1)
+    assert.ok(['chifre-da-sorte', 'dado'].includes(room.prize))
+  })
+
+  test('quem já tem os dois itens do Fliperama só ganha grãos no lugar do prêmio de item', () => {
+    const run = runIn('fliperama', { grains: 99, catalog: TWO_ITEMS, items: ['chifre-da-sorte', 'dado'] })
+    assert.equal(countItemPrizes(run), 0)
+    assert.equal(getCurrentRoom(run).prize, null)
+  })
+
+  test('o item que sai é um dos que ele ainda não tem', () => {
+    const run = runIn('fliperama', { grains: 99, catalog: TWO_ITEMS, items: ['dado'] })
+    countItemPrizes(run)
+    assert.equal(getCurrentRoom(run).prize, 'chifre-da-sorte')
   })
 
   test('jogadas e o item no pedestal ficam no save', () => {

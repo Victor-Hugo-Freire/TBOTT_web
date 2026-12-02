@@ -77,10 +77,11 @@ function normalizeCount(value, max) {
 }
 
 // Estado das salas do andar salvo: { idDaSala: { removed: [ids dos obstáculos quebrados], hits: batidas, unlocked, slept,
-// emptied, drops, rewards, plays, prize } }. Só entram as salas em que algo mudou. hits conta as batidas na parede da
+// emptied, drops, rewards, plays, prize, offered } }. Só entram as salas em que algo mudou. hits conta as batidas na parede da
 // adega ou no tambor (até 3); unlocked diz que a sala trancada já foi aberta (garfo ou grão); slept, que ele já dormiu
 // na rede (Sala de Descanso); emptied, as casas dos pedestais de onde o item já foi pego; drops, o que está no chão;
-// rewards, as recompensas de sala limpa já dadas; plays e prize, as jogadas e o item no pedestal do Fliperama.
+// rewards, as recompensas de sala limpa já dadas; plays e prize, as jogadas e o item no pedestal do Fliperama; offered, os
+// itens que a sala sorteou quando o jogador a viu (null = ele ainda não a viu; lista vazia = ela não tinha item).
 function normalizeRoomStates(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {}
   const states = {}
@@ -94,13 +95,25 @@ function normalizeRoomStates(value) {
     const drops = normalizeDrops(state.drops)
     const rewards = normalizeCount(state.rewards, MAX_COUNT)
     const plays = normalizeCount(state.plays, MAX_COUNT)
-    const prize = typeof state.prize === 'string' && ITEM_ID.test(state.prize) ? state.prize : null
+    const prize = typeof state.prize === 'string' && ITEM_ID.test(state.prize) ? getCurrentItemId(state.prize) : null
+    const offered = Array.isArray(state.offered) ? normalizeItems(state.offered) : null
     const changed = removed.length > 0 || hits > 0 || unlocked || slept || emptied.length > 0
-    if (changed || drops !== null || rewards > 0 || plays > 0 || prize !== null) {
-      states[id] = { removed, hits, unlocked, slept, emptied, drops, rewards, plays, prize }
+    if (changed || drops !== null || rewards > 0 || plays > 0 || prize !== null || offered !== null) {
+      states[id] = { removed, hits, unlocked, slept, emptied, drops, rewards, plays, prize, offered }
     }
   }
   return states
+}
+
+// Itens que mudaram de id (2026-11-28: o Tiramisu virou o Achocolatado e os Palitos de Pão viraram os Estalinhos).
+// Um save de antes da troca continua valendo, com o id novo.
+const RENAMED_ITEMS = new Map([
+  ['tiramisu', 'achocolatado'],
+  ['palitos-de-pao', 'estalinhos'],
+])
+
+function getCurrentItemId(id) {
+  return RENAMED_ITEMS.get(id) ?? id
 }
 
 // Itens pegos, na ordem: lista de ids sem repetição. Save antigo, sem o campo, começa sem itens.
@@ -108,8 +121,10 @@ function normalizeRoomStates(value) {
 function normalizeItems(value) {
   if (!Array.isArray(value)) return []
   const items = []
-  for (const id of value) {
-    if (typeof id === 'string' && ITEM_ID.test(id) && !items.includes(id)) items.push(id)
+  for (const savedId of value) {
+    if (typeof savedId !== 'string' || !ITEM_ID.test(savedId)) continue
+    const id = getCurrentItemId(savedId)
+    if (!items.includes(id)) items.push(id)
   }
   return items.slice(0, MAX_ITEMS)
 }
@@ -156,12 +171,18 @@ export function normalizeProgressPayload(value) {
     items: normalizeItems(source.items),
     // Curas do Caldo da Mamãe já usadas neste andar (o limite por andar vem do catálogo). Save antigo: nenhuma.
     floorHealsUsed: Number.isInteger(source.floorHealsUsed) ? clamp(source.floorHealsUsed, 0, MAX_FLOOR_USES) : 0,
+    // O andar em que a cura do Pão Bento na Sala do Chefe já foi usada (0 = nenhuma): no mesmo andar ela não se repete. Save antigo: 0.
+    breadHealFloor: Number.isInteger(source.breadHealFloor) ? clamp(source.breadHealFloor, 0, MAX_FLOOR_USES) : 0,
+    // O Gato Preto já foi usado na run (0 ou 1) e o andar em que o Taco de Vidro quebrou (0 = não quebrou). Save antigo: 0 e 0.
+    catUsed: source.catUsed === 1 ? 1 : 0,
+    glassBrokenFloor: Number.isInteger(source.glassBrokenFloor) ? clamp(source.glassBrokenFloor, 0, MAX_FLOOR_USES) : 0,
     // A sala ao lado do chefe deste andar, decidida na morte dele: 'god' (venceu sem perder vida) ou 'pacto'.
     // null = o chefe ainda não morreu, o andar não tem essa sala, ou save antigo (vale o tipo da geração do andar).
     pactRoomType: PACT_ROOM_TYPES.includes(source.pactRoomType) ? source.pactRoomType : null,
-    // Itens que as salas do Pacto/God dos andares anteriores já ofereceram (cada um aparece em uma sala só da run).
-    // Save antigo, sem o campo: nenhum.
-    branchOffered: normalizeItems(source.branchOffered),
+    // Itens que o jogador já viu na run (cada um aparece em uma sala só): saem das listas de itens. Save antigo, sem o campo:
+    // nenhum (a run junta a ele os itens que o jogador tem). Os saves que tinham o branchOffered (só do Pacto e do God)
+    // seguem valendo, porque aqueles itens também foram vistos.
+    seenItems: normalizeItems(source.seenItems ?? source.branchOffered),
   }
 }
 
@@ -184,8 +205,11 @@ export function createProgressSnapshot({
   grains,
   items,
   floorHealsUsed,
+  breadHealFloor,
+  catUsed,
+  glassBrokenFloor,
   pactRoomType,
-  branchOffered,
+  seenItems,
 }) {
   return normalizeProgressPayload({
     roomId,
@@ -205,8 +229,11 @@ export function createProgressSnapshot({
     grains,
     items,
     floorHealsUsed,
+    breadHealFloor,
+    catUsed,
+    glassBrokenFloor,
     pactRoomType,
-    branchOffered,
+    seenItems,
   })
 }
 

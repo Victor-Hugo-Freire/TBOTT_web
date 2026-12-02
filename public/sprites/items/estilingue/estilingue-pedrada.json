@@ -1,0 +1,36 @@
+{
+  "id": "pedrada",
+  "arquivo": "pedrada_sheet.png",
+  "frameWidth": 120,
+  "frameHeight": 96,
+  "quadros": 4,
+  "ms": [
+    70,
+    70,
+    70,
+    70
+  ],
+  "framesPerRow": 4,
+  "escalaGrade": 3,
+  "pivo": "centro da celula (efeito: o jogo posiciona no ponto do disparo)",
+  "camadas": {
+    "efeito": "pedrada_sheet.png"
+  },
+  "camadas1x": {
+    "efeito": "pedrada_sheet@1x.png"
+  },
+  "animacoes": {
+    "pedrada": {
+      "linha": 0,
+      "quadros": 4,
+      "ms": [
+        70,
+        70,
+        70,
+        70
+      ],
+      "acertos": [],
+      "emite": null
+    }
+  }
+}

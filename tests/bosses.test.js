@@ -9,7 +9,7 @@ import { createRoomBoss } from '../src/utils/enemies.js'
 import { generateFloor, getPactRoomType, LAST_FLOOR, setPactRoomType } from '../src/utils/floorGenerator.js'
 import { getDeathCauseLabel } from '../src/utils/health.js'
 import { buildBossCatalog } from '../src/utils/itemCatalog.js'
-import { getBranchItems, getRoomPedestals } from '../src/utils/pedestals.js'
+import { getRoomPedestals, offerRoomItems } from '../src/utils/pedestals.js'
 import { createPlayer, getAttackHitbox } from '../src/utils/player.js'
 import { normalizeProgressPayload } from '../src/utils/progress.js'
 import { getCellPoint, getLayout, getLayoutPoints } from '../src/utils/roomLayout.js'
@@ -100,7 +100,7 @@ function continueRun(run, change = (saved) => saved) {
     enemyCatalog: TEST_ENEMIES,
     bossCatalog: TEST_BOSSES,
     pactRoomType: saved.pactRoomType,
-    branchOffered: saved.branchOffered,
+    seenItems: saved.seenItems,
   })
 }
 
@@ -227,7 +227,9 @@ describe('luta na sala do chefe', () => {
     run = waitDrum(run)
     assert.ok(run.drumDrop, 'o tambor está caindo')
     assert.ok(run.obstacles.some((obstacle) => obstacle.mechanic === 'tambor'))
-    assert.deepEqual(getRoomPedestals(run, room).map((pedestal) => pedestal.itemId), ['rolo-de-bronze'])
+    const rewards = getRoomPedestals(run, room).map((pedestal) => pedestal.itemId)
+    assert.equal(rewards.length, 1)
+    assert.ok(TEST_CATALOG[rewards[0]].roomTypes.includes('chefe'), 'a recompensa é um item da lista do Chefe')
     run = steps(run, 40)
     assert.equal(run.drumDrop, null, 'o tambor terminou de cair')
   })
@@ -489,82 +491,126 @@ describe('itens da sala do Pacto/God (só o tipo final, uma sala só da run)', (
     while (run.transition) run = updateRun(run, IDLE, STEP)
     return run
   }
-  const itemsOf = (run) => getRoomPedestals(run, run.floor.rooms.find((room) => ['pacto', 'god'].includes(room.type))).map((pedestal) => pedestal.itemId)
+  const branchRoomOf = (run) => run.floor.rooms.find((room) => ['pacto', 'god'].includes(room.type))
+  // O jogador entra na sala do Pacto/God: só então ela sorteia os itens (do tipo final, decidido pela luta com o chefe)
+  const enterBranchRoom = (run) => ({ ...run, seenItems: offerRoomItems(run, run.floor.number, branchRoomOf(run)) })
+  const itemsOf = (run) => getRoomPedestals(enterBranchRoom(run), branchRoomOf(run)).map((pedestal) => pedestal.itemId)
   // Seed em que o andar 2 sorteou o God e o andar 3 também tem a sala (a geração do 3 nem importa: o tipo final vem da luta)
   const SEED = findSeed(2, (room) => room.type === 'god')
   const ROOM_GOD_LAYOUT = 'god'
 
-  test('a geração do andar não dá item à sala do Pacto/God: ele depende de como a luta termina', () => {
+  test('a geração do andar não dá item à sala do Pacto/God: ele depende de como a luta termina e de o jogador entrar na sala', () => {
     const run = bossRun(SEED, 2)
-    const room = run.floor.rooms.find((item) => ['pacto', 'god'].includes(item.type))
-    assert.equal(run.pedestalItems[`2:${room.id}`], undefined)
+    assert.equal(branchRoomOf(run).offered, null)
+    assert.deepEqual(getRoomPedestals(run, branchRoomOf(run)), [], 'sem entrar, não tem pedestal')
   })
 
-  test('vencendo sem perder vida a sala é a do God e mostra o item do God; perdendo vida, a do Pacto e o do Pacto', () => {
+  // A sala do God tem 2 pedestais (2 casas 't' no layout) e sorteia os 2 da lista dos itens do God
+  const GOD_IDS = Object.keys(TEST_CATALOG).filter((id) => TEST_CATALOG[id].roomTypes.includes('god'))
+  const isGodPair = (ids) => ids.length === 2 && ids[0] !== ids[1] && ids.every((id) => GOD_IDS.includes(id))
+  // A sala do Pacto sorteia os itens dela entre os da lista do Pacto (11 depois da leva D)
+  const PACT_IDS = Object.keys(TEST_CATALOG).filter((id) => TEST_CATALOG[id].roomTypes.includes('pacto'))
+  const isPactItems = (ids) => ids.length >= 1 && new Set(ids).size === ids.length && ids.every((id) => PACT_IDS.includes(id))
+
+  test('vencendo sem perder vida a sala é a do God e mostra 2 itens do God; perdendo vida, a do Pacto e o do Pacto', () => {
     const won = killBoss(bossRun(SEED, 2))
-    assert.deepEqual(itemsOf(won), ['caldo-da-mamae'])
+    assert.ok(isGodPair(itemsOf(won)), itemsOf(won).join(', '))
     const hurt = killBoss(touchBoss(bossRun(SEED, 2)))
-    assert.deepEqual(itemsOf(hurt), ['dente-de-tubarao'])
+    assert.ok(isPactItems(itemsOf(hurt)), itemsOf(hurt).join(', '))
   })
 
   test('sempre do tipo final, nas duas trocas possíveis (geração do God virando Pacto e a do Pacto virando God)', () => {
     for (const generated of ['pacto', 'god']) {
       const seed = findSeed(2, (room) => room.type === generated)
       const won = killBoss(bossRun(seed, 2))
-      assert.deepEqual(getBranchItems(won, getCurrentBranchRoom(won)), ['caldo-da-mamae'], `gerada ${generated}, vencida sem dano`)
+      assert.ok(isGodPair(itemsOf(won)), `gerada ${generated}, vencida sem dano`)
       const pact = killBoss(touchBoss(bossRun(seed, 2)))
-      assert.deepEqual(getBranchItems(pact, getCurrentBranchRoom(pact)), ['dente-de-tubarao'], `gerada ${generated}, com dano`)
+      assert.ok(isPactItems(itemsOf(pact)), `gerada ${generated}, com dano`)
     }
   })
 
-  function getCurrentBranchRoom(run) {
-    return run.floor.rooms.find((room) => ['pacto', 'god'].includes(room.type))
-  }
+  test('ao trocar de andar, o que a sala mostrou fica guardado e não volta (mesmo recusado)', () => {
+    let run = enterBranchRoom(killBoss(bossRun(SEED, 2))) // venceu sem dano e entrou na sala: viu os 2 itens do God, que não pegou
+    const shown = run.seenItems
+    assert.ok(isGodPair(shown))
+    run = finishFloor(run) // o tambor caiu: o item do chefe também foi visto
+    assert.equal(run.floor.number, 3)
+    assert.equal(run.seenItems.length, 3)
+    assert.deepEqual(run.seenItems.slice(0, 2), shown)
+    assert.ok(TEST_CATALOG[run.seenItems[2]].roomTypes.includes('chefe'), 'o item do chefe')
+    // salva e continua num andar adiante: o que foi visto continua no save
+    const saved = normalizeProgressPayload(JSON.parse(JSON.stringify(createRunSnapshot(run, 5000))))
+    assert.deepEqual(saved.seenItems, run.seenItems)
+  })
 
-  test('ao trocar de andar, o que a sala ofereceu fica guardado e não volta (mesmo recusado)', () => {
-    let run = killBoss(bossRun(SEED, 2)) // venceu sem dano: ofereceu o Caldo, que ele não pegou
+  test('a sala do Pacto/God que ele nem visitou não gasta o item: ele continua nas listas', () => {
+    let run = killBoss(bossRun(SEED, 2)) // venceu sem dano, mas não entrou na sala do God
     run = finishFloor(run)
     assert.equal(run.floor.number, 3)
-    assert.deepEqual(run.branchOffered, ['caldo-da-mamae'])
-    // salva e continua num andar adiante: o que foi oferecido continua no save
-    const saved = normalizeProgressPayload(JSON.parse(JSON.stringify(createRunSnapshot(run, 5000))))
-    assert.deepEqual(saved.branchOffered, ['caldo-da-mamae'])
+    assert.equal(run.seenItems.length, 1, 'só o item do chefe (o tambor caiu) foi visto')
+    assert.ok(TEST_CATALOG[run.seenItems[0]].roomTypes.includes('chefe'))
+    assert.equal(run.seenItems.some((id) => GOD_IDS.includes(id)), false, 'os itens do God continuam para outro andar')
+    assert.ok(GOD_IDS.every((id) => run.itemPools.god.includes(id)))
+  })
+
+  test('salvar e continuar dentro da sala do Pacto/God: ela mostra os mesmos itens e eles contam como vistos', () => {
+    const run = enterBranchRoom(killBoss(bossRun(SEED, 2)))
+    const back = continueRun(run)
+    const offered = branchRoomOf(back).offered
+    assert.ok(isGodPair(offered))
+    assert.ok(offered.every((id) => back.seenItems.includes(id)))
+    assert.deepEqual(getRoomPedestals(back, branchRoomOf(back)).map((pedestal) => pedestal.itemId), offered)
   })
 
   test('no andar seguinte, o item já oferecido não volta: o God fica sem pedestal e o Pacto ainda oferece o dele', () => {
     const floor3Seed = findSeed(3, (room) => room.type === 'god')
-    const boss = (fields) => bossRun(floor3Seed, 3, { branchOffered: ['caldo-da-mamae'], ...fields })
+    const boss = (fields) => bossRun(floor3Seed, 3, { seenItems: GOD_IDS, ...fields })
     const god = killBoss(boss())
     assert.equal(getPactRoomType(god.floor), 'god')
-    assert.deepEqual(itemsOf(god), [], 'o Caldo já foi oferecido no andar 2')
+    assert.deepEqual(itemsOf(god), [], 'todos os itens do God já foram oferecidos')
     const pact = killBoss(touchBoss(boss()))
-    assert.deepEqual(itemsOf(pact), ['dente-de-tubarao'], 'o do Pacto ainda não foi oferecido')
+    assert.ok(isPactItems(itemsOf(pact)), 'os do Pacto ainda não foram oferecidos')
   })
 
-  test('o Dente oferecido num andar não volta no seguinte, e o item do Pacto pego fecha o God', () => {
+  test('os itens do Pacto já oferecidos não voltam no seguinte, e o item do Pacto pego fecha o God', () => {
     const floor3Seed = findSeed(3, (room) => room.type === 'pacto')
-    const run = killBoss(bossRun(floor3Seed, 3, { items: ['dente-de-tubarao'], branchOffered: ['dente-de-tubarao'] }))
+    const run = killBoss(bossRun(floor3Seed, 3, { items: ['dente-de-tubarao'], seenItems: PACT_IDS }))
     assert.equal(getPactRoomType(run.floor), 'pacto', 'com o item do Pacto, vencer sem dano ainda dá o Pacto')
     assert.deepEqual(itemsOf(run), [], 'sem item para oferecer')
   })
 
-  test('save antigo, sem branchOffered: começa sem nada oferecido', () => {
-    assert.deepEqual(normalizeProgressPayload({}).branchOffered, [])
-    assert.deepEqual(normalizeProgressPayload({ branchOffered: 'x' }).branchOffered, [])
-    assert.deepEqual(normalizeProgressPayload({ branchOffered: ['caldo-da-mamae', 'caldo-da-mamae', 3] }).branchOffered, ['caldo-da-mamae'])
+  test('save antigo, sem seenItems: começa sem nada visto (e o branchOffered antigo conta como visto)', () => {
+    assert.deepEqual(normalizeProgressPayload({}).seenItems, [])
+    assert.deepEqual(normalizeProgressPayload({ seenItems: 'x' }).seenItems, [])
+    assert.deepEqual(normalizeProgressPayload({ seenItems: ['caldo-da-mamae', 'caldo-da-mamae', 3] }).seenItems, ['caldo-da-mamae'])
+    assert.deepEqual(normalizeProgressPayload({ branchOffered: ['caldo-da-mamae'] }).seenItems, ['caldo-da-mamae'])
   })
 
-  test('getBranchItems: um item por casa do layout atual, só do tipo da sala, sem os já oferecidos', () => {
-    const pools = { pacto: ['a', 'b', 'c'], god: ['x', 'y'] }
-    const room = (type, layoutId) => ({ type, layoutId })
+  test('offerRoomItems não oferece o item que o jogador já tem (a tecla I dá itens sem ele ter visto numa sala): mostra o próximo', () => {
+    const room = { type: 'tesouro', layoutId: 'tesouro-05', offered: null } // dois pedestais
+    const seen = offerRoomItems({ itemPools: { tesouro: ['a', 'b', 'c'] }, seenItems: [], items: ['a'] }, 1, room)
+    assert.deepEqual(room.offered, ['b', 'c'], 'sem o "a", que ele já tem')
+    assert.deepEqual(seen, ['b', 'c'])
+    const chefe = { type: 'chefe', layoutId: 'chefe', drumDropped: true, offered: null }
+    offerRoomItems({ itemPools: { chefe: ['x', 'y'] }, seenItems: [], items: ['x'] }, 1, chefe)
+    assert.deepEqual(chefe.offered, ['y'], 'a sala do chefe também')
+  })
+
+  test('offerRoomItems no Pacto e no God: um item por casa do layout atual, só do tipo da sala, sem os já vistos', () => {
+    const itemPools = { pacto: ['a', 'b', 'c'], god: ['x', 'y'] }
     const count = (id) => getLayoutPoints(id).items.length
-    const pactLayout = ['pacto', 'pacto-02', 'pacto-03'].map((id) => ({ id, n: count(id) }))
-    for (const { id, n } of pactLayout) {
-      assert.deepEqual(getBranchItems({ branchPools: pools, branchOffered: [] }, room('pacto', id)), pools.pacto.slice(0, n), id)
+    // a sala sorteia os itens e guarda em room.offered
+    const offer = (seenItems, type, layoutId, pools = itemPools) => {
+      const room = { type, layoutId, offered: null }
+      offerRoomItems({ itemPools: pools, seenItems, items: [] }, 2, room)
+      return room.offered
     }
-    assert.deepEqual(getBranchItems({ branchPools: pools, branchOffered: ['a'] }, room('pacto', 'pacto-03')), ['b', 'c'].slice(0, count('pacto-03')))
-    assert.deepEqual(getBranchItems({ branchPools: pools, branchOffered: ['x', 'y'] }, room('god', ROOM_GOD_LAYOUT)), [])
-    assert.deepEqual(getBranchItems({ branchPools: pools }, room('god', ROOM_GOD_LAYOUT)), pools.god.slice(0, count(ROOM_GOD_LAYOUT)), 'sem branchOffered')
-    assert.deepEqual(getBranchItems({}, room('god', ROOM_GOD_LAYOUT)), [], 'sem catálogo')
+    for (const id of ['pacto', 'pacto-02', 'pacto-03']) {
+      assert.deepEqual(offer([], 'pacto', id), itemPools.pacto.slice(0, count(id)), id)
+    }
+    assert.deepEqual(offer(['a'], 'pacto', 'pacto-03'), ['b', 'c'].slice(0, count('pacto-03')))
+    assert.deepEqual(offer(['x', 'y'], 'god', ROOM_GOD_LAYOUT), [])
+    assert.deepEqual(offer([], 'god', ROOM_GOD_LAYOUT), itemPools.god.slice(0, count(ROOM_GOD_LAYOUT)))
+    assert.deepEqual(offer([], 'god', ROOM_GOD_LAYOUT, {}), [], 'sem catálogo')
   })
 })

@@ -1,0 +1,36 @@
+{
+  "id": "bicada",
+  "arquivo": "bicada_sheet.png",
+  "frameWidth": 120,
+  "frameHeight": 120,
+  "quadros": 4,
+  "ms": [
+    60,
+    60,
+    60,
+    60
+  ],
+  "framesPerRow": 4,
+  "escalaGrade": 3,
+  "pivo": "centro da celula (efeito: o jogo posiciona no ponto do disparo)",
+  "camadas": {
+    "efeito": "bicada_sheet.png"
+  },
+  "camadas1x": {
+    "efeito": "bicada_sheet@1x.png"
+  },
+  "animacoes": {
+    "bicada": {
+      "linha": 0,
+      "quadros": 4,
+      "ms": [
+        60,
+        60,
+        60,
+        60
+      ],
+      "acertos": [],
+      "emite": null
+    }
+  }
+}

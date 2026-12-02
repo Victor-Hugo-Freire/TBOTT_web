@@ -18,15 +18,16 @@ export const HEART_HEAL = 2
 // Adega: no chão, sempre um grupo de grãos e um garfo
 export const CELLAR_GRAINS = 3
 
-// Loja: preço, em grãos, do garfo e do coração (o item tem o preço do catálogo da API: o Tiramisu custa 15)
+// Loja: preço, em grãos, do garfo e do coração (o item tem o preço do catálogo da API: o Achocolatado custa 15)
 export const SHOP_PRICES = { garfo: 7, coracao: 5 }
 
 // Fliperama: a porta abre pagando grão; cada jogada no tambor custa grãos e gira por um tempo antes do prêmio
 export const ARCADE_DOOR_PRICE = 1
 export const ARCADE_PLAY_PRICE = 1
 export const ARCADE_SPIN_MS = 1000
-// Prêmio da jogada. As chances somam 1. "item" = o item do Fliperama (Chifre da Sorte), só um por run:
-// depois que ele já saiu, esse prêmio vira ARCADE_ITEM_REPEAT_GRAINS grãos.
+// Prêmio da jogada. As chances somam 1. "item" = um dos itens do Fliperama que o jogador ainda não tem, sorteado pela
+// seed, e só um por Fliperama (ou seja, por andar): quem já tem todos, ou já ganhou um item nesta sala, recebe
+// ARCADE_ITEM_REPEAT_GRAINS grãos no lugar.
 export const ARCADE_PRIZE_CHANCES = { item: 0.15, graos: 0.25, garfo: 0.15, nada: 0.45 }
 export const ARCADE_GRAIN_PRIZE = 3
 export const ARCADE_ITEM_REPEAT_GRAINS = 5

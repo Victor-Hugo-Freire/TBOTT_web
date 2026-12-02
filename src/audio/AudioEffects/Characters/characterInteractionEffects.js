@@ -6,7 +6,7 @@ const STEP_DISTANCE = WALK_CYCLE_DISTANCE / 2
 const ITEM_AUDIO_CUES = {
   'caldo-da-mamae': { escudo: 'escudo', cura: 'cura' },
   'cafe-duplo': { impulso: 'cafe-impulso' },
-  tiramisu: { ativacao: 'tiramisu' },
+  achocolatado: { ativacao: 'tiramisu' }, // o id do item mudou (era o Tiramisu); o nome do som continua
   'concha-longa': { poca: 'concha-poca' },
   'parmesao-curado': {
     lancamento: 'parmesao-lancamento',

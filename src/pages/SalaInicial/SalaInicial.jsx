@@ -7,6 +7,8 @@ import { getDeathCauseLabel } from '../../utils/health.js'
 import { CONSUMABLE_INFO } from '../../data/economy.js'
 import { CONSUMABLE_SPRITES } from '../../data/itemSprites.js'
 import { buildBossCatalog, buildEnemyCatalog, buildItemCatalog } from '../../utils/itemCatalog.js'
+import { getDiceRoll } from '../../utils/itensFliperama.js'
+import { getExtraLives } from '../../utils/itensPacto.js'
 import { findNearbyPedestal, getRoomPedestals } from '../../utils/pedestals.js'
 import { applyEndedRun, ENDED_RUN_STORAGE_KEY, normalizeProgressPayload } from '../../utils/progress.js'
 import { getSleepFade, getSleepText } from '../../utils/roomInteractions.js'
@@ -32,6 +34,7 @@ import {
   giveRoomReward,
   removeTrainingTarget,
   RESTART_HOLD_MS,
+  SPECIAL_ROOM_TYPES,
   toggleTrainingTarget,
   updateRestartHold,
   updateRestartKey,
@@ -56,6 +59,7 @@ import AvisoPersonagem, { AVISO_PERSONAGEM_MS } from '../../components/AvisoPers
 import { ELIXIR_ITEM_ID, GOD_ID, SABOR_ID, SAHUR_ID } from '../../data/characterUnlocks.js'
 import { retryPendingUnlocks, unlockCharacter } from '../../services/unlocks.js'
 import { ITEM_SPRITES } from '../../data/itemSprites.js'
+import { getPlaceholderIcon } from './scene/drawItemPlaceholder.js'
 import { getMenuNavigationAction } from '../../utils/menuKeyboard.js'
 import { canPauseRun } from '../../utils/pause.js'
 import { normalizePauseItemIcon } from '../../utils/pauseItemIcon.js'
@@ -358,9 +362,12 @@ export default function SalaInicial() {
         enemyCatalog,
         bossCatalog,
         pactRoomType: progress.pactRoomType,
-        branchOffered: progress.branchOffered,
+        seenItems: progress.seenItems,
         items: progress.items,
         floorHealsUsed: progress.floorHealsUsed,
+        breadHealFloor: progress.breadHealFloor,
+        catUsed: progress.catUsed,
+        glassBrokenFloor: progress.glassBrokenFloor,
       })
       elapsedMs = progress.elapsedMs
       enterMs = 0 // a sala surge do preto, com a faixa do andar (New game e Continue)
@@ -553,14 +560,16 @@ export default function SalaInicial() {
         return
       }
 
-      // Ferramentas de teste do F3: T põe ou tira o alvo de treino, I dá o próximo item que ele ainda não tem e G
-      // dá a recompensa de sala limpa nesta sala (contando os abates do alvo de treino). Segurar a tecla não repete.
-      const testKeys = ['KeyT', 'KeyI', 'KeyG']
+      // Ferramentas de teste do F3: T põe ou tira o alvo de treino, I dá o próximo item que ele ainda não tem, L dá o
+      // próximo item da Loja, da Adega ou do Palco e G dá a recompensa de sala limpa nesta sala (contando os abates do
+      // alvo de treino). Segurar a tecla não repete.
+      const testKeys = ['KeyT', 'KeyI', 'KeyL', 'KeyG']
       if (import.meta.env.DEV && showDebug && run && testKeys.includes(event.code)) {
         event.preventDefault()
         if (event.repeat) return
         if (event.code === 'KeyT') run = toggleTrainingTarget(run)
         if (event.code === 'KeyI') run = giveNextItem(run)
+        if (event.code === 'KeyL') run = giveNextItem(run, SPECIAL_ROOM_TYPES)
         if (event.code === 'KeyG') run = giveRoomReward(run)
         return
       }
@@ -605,7 +614,7 @@ export default function SalaInicial() {
       return (Array.isArray(run?.items) ? run.items : []).map((itemId) => {
         const item = run?.catalog?.[itemId]
         const sprite = ITEM_SPRITES[itemId]
-        const icon = item?.icon || sprite?.icon
+        const icon = item?.icon || sprite?.icon || getPlaceholderIcon(itemId)
         return icon ? { id: itemId, name: item?.name || itemId, icon } : null
       }).filter(Boolean)
     }
@@ -761,6 +770,8 @@ export default function SalaInicial() {
       drawHud(ctx, hudImages, {
         health: run.health,
         maxHealth: getRunStats(run).maxHealth,
+        extraLives: getExtraLives(run),
+        diceRoll: getDiceRoll(run),
         grains: run.grains,
         forks: run.forks,
         left: toScreenX(screen.left + 20),
@@ -780,7 +791,7 @@ export default function SalaInicial() {
         drawItemInfo(ctx, {
           item: getPedestalInfo(run, nearby),
           left: toScreenX(screen.left + 20),
-          top: getHudBottom(hudTop, pixelSize) + pixelSize * 4,
+          top: getHudBottom(hudTop, pixelSize, getDiceRoll(run) !== null) + pixelSize * 4,
           maxWidth: Math.round(Math.min(canvas.width * 0.34, 460 * pixelRatio)),
           fontSize: Math.round(Math.max(13, 17 * view.scale) * pixelRatio),
         })

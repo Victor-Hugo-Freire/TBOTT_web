@@ -12,7 +12,7 @@ A **aparência do Tung com itens** é uma proposta: camadas por cima do personag
 | aparência do Tung com itens (5 itens, proposta) | `characters/tung-tung-sahur/aparencia/` | `appearanceSprites.js` | `aparencia/` (`aparencia.md`, `ancoras.md`) |
 | inimigos (10) | `enemies/<id>/` | `enemySprites.js` | `enemies/<id>.md` |
 | chefes (8, com o final) | `bosses/<id>/` | `bossSprites.js` | `bosses/<id>.md` |
-| itens (12) | `items/<id>/` | `itemSprites.js` (`ITEM_SPRITES`) | `items/<id>/` (`item.md`, `efeitos.md`, `status.md`) |
+| itens (49) | `items/<id>/` | `itemSprites.js` (`ITEM_SPRITES`) | `items/<id>/` (`item.md`, `efeitos.md`, `status.md`) |
 | consumíveis (garfo, grão de café) | `items/consumables/<id>/` | `itemSprites.js` (`CONSUMABLE_SPRITES`) | `items/consumables/<id>/<id>.md` |
 | efeitos de inimigos e chefes (29) | `effects/<id>.png` (+ `efeitos.json`) | `effectSprites.js` | (não tem) |
 | pedestais dos itens (4) | `rooms/pedestals/` | `roomSprites.js` | (não tem) |
@@ -48,7 +48,7 @@ São cópias exatas dos JSONs da arte (md5 igual), então guardam os nomes e as 
 
 - as medidas estão em pixels da folha grande (3×); divida por 3 para a `@1x`;
 - `camadas` e `arquivo` citam os nomes de lá: `pernas.png` → `<id>-pernas.png`, `tronco.png` → `<id>-tronco.png`, `<id>_sheet.png` → `<id>.png`, `<efeito>_sheet.png` → `<item>-<efeito>.png`;
-- o `id` das folhas de efeito dos itens é só o do efeito (`po-de-cacau`); nos dados ele vira `tiramisu-po-de-cacau`.
+- o `id` das folhas de efeito dos itens é só o do efeito (`po-de-cacau`); nos dados ele vira `achocolatado-po-de-cacau`.
 
 O jogo deve ler os arquivos de `src/data/`, não esses JSONs.
 

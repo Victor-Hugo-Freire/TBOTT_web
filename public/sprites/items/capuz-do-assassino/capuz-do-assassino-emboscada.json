@@ -1,0 +1,38 @@
+{
+  "id": "emboscada",
+  "arquivo": "emboscada_sheet.png",
+  "frameWidth": 168,
+  "frameHeight": 144,
+  "quadros": 5,
+  "ms": [
+    60,
+    60,
+    60,
+    60,
+    60
+  ],
+  "framesPerRow": 5,
+  "escalaGrade": 3,
+  "pivo": "centro da celula (efeito: o jogo posiciona no ponto do disparo)",
+  "camadas": {
+    "efeito": "emboscada_sheet.png"
+  },
+  "camadas1x": {
+    "efeito": "emboscada_sheet@1x.png"
+  },
+  "animacoes": {
+    "emboscada": {
+      "linha": 0,
+      "quadros": 5,
+      "ms": [
+        60,
+        60,
+        60,
+        60,
+        60
+      ],
+      "acertos": [],
+      "emite": null
+    }
+  }
+}
